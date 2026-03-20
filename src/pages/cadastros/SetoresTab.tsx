@@ -33,16 +33,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useToast } from '@/hooks/use-toast'
+
+type Sector = {
+  id: number
+  name: string
+  description: string
+  manager: string
+  status: string
+  parentId: number | null
+}
 
 const managers = ['Ana Souza', 'Roberto Almeida', 'Carlos Eduardo', 'Mariana Costa']
 
-const initialSectors = [
+const initialSectors: Sector[] = [
   {
     id: 1,
     name: 'Financeiro',
     description: 'Gestão de recursos financeiros, contas a pagar e receber.',
     manager: 'Ana Souza',
     status: 'Ativo',
+    parentId: null,
   },
   {
     id: 2,
@@ -50,6 +61,7 @@ const initialSectors = [
     description: 'Gestão de pessoas, recrutamento e desenvolvimento.',
     manager: 'Mariana Costa',
     status: 'Ativo',
+    parentId: null,
   },
   {
     id: 3,
@@ -57,30 +69,45 @@ const initialSectors = [
     description: 'Desenvolvimento de sistemas e infraestrutura de TI.',
     manager: 'Roberto Almeida',
     status: 'Ativo',
+    parentId: null,
   },
 ]
 
 export default function SetoresTab() {
-  const [sectors, setSectors] = useState(initialSectors)
+  const { toast } = useToast()
+  const [sectors, setSectors] = useState<Sector[]>(initialSectors)
   const [searchTerm, setSearchTerm] = useState('')
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string
+    description: string
+    manager: string
+    status: string
+    parentId: number | null
+  }>({
     name: '',
     description: '',
     manager: '',
     status: 'Ativo',
+    parentId: null,
   })
 
   const filtered = sectors.filter((s) => s.name.toLowerCase().includes(searchTerm.toLowerCase()))
 
-  const openDialog = (sector?: (typeof initialSectors)[0]) => {
+  const openDialog = (sector?: Sector) => {
     if (sector) {
       setEditingId(sector.id)
-      setFormData(sector)
+      setFormData({
+        name: sector.name,
+        description: sector.description,
+        manager: sector.manager,
+        status: sector.status,
+        parentId: sector.parentId,
+      })
     } else {
       setEditingId(null)
-      setFormData({ name: '', description: '', manager: '', status: 'Ativo' })
+      setFormData({ name: '', description: '', manager: '', status: 'Ativo', parentId: null })
     }
     setIsDialogOpen(true)
   }
@@ -89,14 +116,26 @@ export default function SetoresTab() {
     if (!formData.name) return
     if (editingId) {
       setSectors(sectors.map((s) => (s.id === editingId ? { ...formData, id: editingId } : s)))
+      toast({
+        title: 'Setor atualizado',
+        description: 'As informações do setor foram salvas com sucesso.',
+      })
     } else {
       setSectors([...sectors, { ...formData, id: Date.now() }])
+      toast({
+        title: 'Setor adicionado',
+        description: 'O novo setor foi cadastrado com sucesso.',
+      })
     }
     setIsDialogOpen(false)
   }
 
   const handleDelete = (id: number) => {
     setSectors(sectors.filter((s) => s.id !== id))
+    toast({
+      title: 'Setor removido',
+      description: 'O setor foi excluído com sucesso.',
+    })
   }
 
   return (
@@ -127,6 +166,7 @@ export default function SetoresTab() {
                 <TableHead className="text-[#6b7280]">Nome</TableHead>
                 <TableHead className="text-[#6b7280]">Descrição</TableHead>
                 <TableHead className="text-[#6b7280]">Gestor Responsável</TableHead>
+                <TableHead className="text-[#6b7280]">Setor Pai</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -142,6 +182,11 @@ export default function SetoresTab() {
                     {sector.description}
                   </TableCell>
                   <TableCell>{sector.manager}</TableCell>
+                  <TableCell className="text-[#6b7280]">
+                    {sector.parentId
+                      ? sectors.find((s) => s.id === sector.parentId)?.name || '-'
+                      : '-'}
+                  </TableCell>
                   <TableCell>
                     {sector.status === 'Ativo' ? (
                       <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none">
@@ -183,7 +228,7 @@ export default function SetoresTab() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={6} className="text-center py-8 text-[#6b7280]">
                     Nenhum setor encontrado.
                   </TableCell>
                 </TableRow>
@@ -234,6 +279,29 @@ export default function SetoresTab() {
                       {m}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[#6b7280]">Setor Pai (Opcional)</Label>
+              <Select
+                value={formData.parentId ? formData.parentId.toString() : 'none'}
+                onValueChange={(v) =>
+                  setFormData({ ...formData, parentId: v === 'none' ? null : Number(v) })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um setor pai" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhum</SelectItem>
+                  {sectors
+                    .filter((s) => s.status === 'Ativo' && s.id !== editingId)
+                    .map((s) => (
+                      <SelectItem key={s.id} value={s.id.toString()}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
