@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Search, Edit2, ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { Search, Edit2, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -10,12 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -47,23 +41,6 @@ import { useToast } from '@/hooks/use-toast'
 import { RichTextEditor } from '@/components/RichTextEditor'
 import { cn } from '@/lib/utils'
 
-const performanceOptions = [
-  'Atingimento de Metas',
-  'Qualidade Técnica',
-  'Resolução de Problemas',
-  'Entrega no Prazo',
-  'Trabalho em Equipe',
-  'Satisfação do Cliente',
-]
-const potentialOptions = [
-  'Liderança',
-  'Proatividade',
-  'Inovação',
-  'Adaptabilidade',
-  'Inteligência Emocional',
-  'Visão Sistêmica',
-]
-
 const DIMENSIONS = ['Comportamental', 'Técnica', 'Liderança', 'Visão Estratégica']
 
 type Criterion = {
@@ -76,8 +53,6 @@ type Descritivo = {
   id: number
   cargoName: string
   competencies: string
-  performance: string[]
-  potential: string[]
   criteria: Criterion[]
   missao?: string
   atividadesEspecificas?: string
@@ -101,8 +76,6 @@ const initialData: Descritivo[] = [
     id: 1,
     cargoName: 'Desenvolvedor Frontend Sênior',
     competencies: 'React, TypeScript, UI/UX, CSS',
-    performance: ['Qualidade Técnica', 'Resolução de Problemas'],
-    potential: ['Proatividade', 'Inovação'],
     criteria: [
       { id: 'c1', title: 'Qualidade do Código e Boas Práticas', dimension: 'Técnica' },
       { id: 'c2', title: 'Comunicação e Trabalho em Equipe', dimension: 'Comportamental' },
@@ -123,8 +96,6 @@ const initialData: Descritivo[] = [
     id: 2,
     cargoName: 'Gerente de Recursos Humanos',
     competencies: 'Gestão de Conflitos, Recrutamento, Feedback',
-    performance: ['Trabalho em Equipe', 'Atingimento de Metas'],
-    potential: ['Liderança', 'Inteligência Emocional'],
     criteria: [
       { id: 'c3', title: 'Engajamento da Equipe', dimension: 'Liderança' },
       { id: 'c4', title: 'Planejamento de Contratações', dimension: 'Visão Estratégica' },
@@ -135,73 +106,10 @@ const initialData: Descritivo[] = [
     id: 3,
     cargoName: 'Analista Financeiro Pleno',
     competencies: 'Excel Avançado, Conciliação, Matemática Financeira',
-    performance: ['Entrega no Prazo', 'Resolução de Problemas'],
-    potential: ['Visão Sistêmica'],
     criteria: [{ id: 'c5', title: 'Acuracidade nos Relatórios', dimension: 'Técnica' }],
     ...defaultDescFields,
   },
 ]
-
-function MultiSelect({
-  label,
-  options,
-  selected,
-  onChange,
-}: {
-  label: string
-  options: string[]
-  selected: string[]
-  onChange: (val: string[]) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <Label className="text-[#6b7280]">{label}</Label>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            className="w-full justify-between font-normal text-[#6b7280] focus-visible:ring-[#ea5543] border-[#f9c3ad]/50 hover:border-[#ea5543]/50 hover:bg-[#f9c3ad]/10"
-          >
-            {selected.length > 0 ? `${selected.length} selecionados` : 'Selecione...'}
-            <ChevronDown className="h-4 w-4 opacity-50" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-full min-w-[300px] border-[#f9c3ad]">
-          {options.map((opt) => (
-            <DropdownMenuCheckboxItem
-              key={opt}
-              checked={selected.includes(opt)}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={(checked) =>
-                checked ? onChange([...selected, opt]) : onChange(selected.filter((i) => i !== opt))
-              }
-              className="focus:bg-[#f9c3ad]/30 focus:text-[#ea5543]"
-            >
-              {opt}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-}
-
-const RenderBadges = ({ items }: { items: string[] }) => (
-  <div className="flex flex-wrap gap-1">
-    {items.length > 0 ? (
-      items.map((item, i) => (
-        <Badge
-          key={i}
-          className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium text-xs shadow-none"
-        >
-          {item}
-        </Badge>
-      ))
-    ) : (
-      <span className="text-[#6b7280] text-xs">Não definido</span>
-    )}
-  </div>
-)
 
 export default function DescritivosTab() {
   const { toast } = useToast()
@@ -227,8 +135,6 @@ export default function DescritivosTab() {
         id: Date.now(),
         cargoName: '',
         competencies: '',
-        performance: [],
-        potential: [],
         criteria: [],
         ...defaultDescFields,
       })
@@ -337,10 +243,6 @@ export default function DescritivosTab() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280] min-w-[200px]">Cargo</TableHead>
                 <TableHead className="text-[#6b7280] min-w-[250px]">Competências</TableHead>
-                <TableHead className="text-[#6b7280] min-w-[200px]">
-                  Critérios Performance
-                </TableHead>
-                <TableHead className="text-[#6b7280] min-w-[200px]">Critérios Potencial</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -353,12 +255,6 @@ export default function DescritivosTab() {
                   <TableCell className="font-medium text-foreground">{desc.cargoName}</TableCell>
                   <TableCell className="text-[#6b7280] text-sm">
                     {desc.competencies || '-'}
-                  </TableCell>
-                  <TableCell>
-                    <RenderBadges items={desc.performance} />
-                  </TableCell>
-                  <TableCell>
-                    <RenderBadges items={desc.potential} />
                   </TableCell>
                   <TableCell className="text-right">
                     <Button
@@ -374,7 +270,7 @@ export default function DescritivosTab() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={3} className="text-center py-8 text-[#6b7280]">
                     Nenhum descritivo encontrado.
                   </TableCell>
                 </TableRow>
@@ -440,20 +336,6 @@ export default function DescritivosTab() {
                       onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
                       placeholder="Ex: Liderança, Comunicação, React..."
                       className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <MultiSelect
-                      label="Critérios de Performance"
-                      options={performanceOptions}
-                      selected={formData.performance}
-                      onChange={(val) => setFormData({ ...formData, performance: val })}
-                    />
-                    <MultiSelect
-                      label="Critérios de Potencial"
-                      options={potentialOptions}
-                      selected={formData.potential}
-                      onChange={(val) => setFormData({ ...formData, potential: val })}
                     />
                   </div>
                 </div>
