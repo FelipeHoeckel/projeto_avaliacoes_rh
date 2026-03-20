@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -33,43 +33,38 @@ import { useToast } from '@/hooks/use-toast'
 interface Cycle {
   id: string
   name: string
-  type: 'Normal' | '30 dias' | '90 dias'
-  startDate: string
-  endDate: string
+  type: 'Normal' | 'Início da Experiência' | 'Fim da Experiência'
+  durationDays: number
   status: 'Ativo' | 'Inativo'
 }
 
 const mockData: Cycle[] = [
   {
     id: '1',
-    name: 'Avaliação Semestral H1',
+    name: 'Avaliação Semestral',
     type: 'Normal',
-    startDate: '2026-01-01',
-    endDate: '2026-06-30',
+    durationDays: 180,
     status: 'Ativo',
   },
   {
     id: '2',
     name: 'Feedback de Experiência (1º Mês)',
-    type: '30 dias',
-    startDate: '2026-01-01',
-    endDate: '2026-12-31',
+    type: 'Início da Experiência',
+    durationDays: 30,
     status: 'Ativo',
   },
   {
     id: '3',
     name: 'Avaliação Efetivação (3º Mês)',
-    type: '90 dias',
-    startDate: '2026-01-01',
-    endDate: '2026-12-31',
+    type: 'Fim da Experiência',
+    durationDays: 90,
     status: 'Ativo',
   },
   {
     id: '4',
-    name: 'Avaliação Semestral H2',
+    name: 'Avaliação Anual',
     type: 'Normal',
-    startDate: '2026-07-01',
-    endDate: '2026-12-31',
+    durationDays: 365,
     status: 'Inativo',
   },
 ]
@@ -89,29 +84,22 @@ export default function CiclosTab() {
     })
   }
 
-  const formatDate = (dateString: string) => {
-    if (!dateString) return '-'
-    const [year, month, day] = dateString.split('-')
-    return `${day}/${month}/${year}`
-  }
-
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="pb-4">
-        <CardTitle className="text-xl">Ciclos de Avaliação</CardTitle>
+        <CardTitle className="text-xl text-[#ea5543]">Ciclos de Avaliação</CardTitle>
         <CardDescription>
-          Gerencie os períodos e ative ou inative as campanhas de desempenho.
+          Gerencie as durações em dias e a disponibilidade dos ciclos no sistema.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0 md:px-6">
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
-          <Table className="min-w-[700px]">
+          <Table className="min-w-[600px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Tipo</TableHead>
-                <TableHead>Data Início</TableHead>
-                <TableHead>Data Fim</TableHead>
+                <TableHead>Tempo (Dias)</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -120,16 +108,20 @@ export default function CiclosTab() {
               {cycles.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell>{c.type}</TableCell>
-                  <TableCell>{formatDate(c.startDate)}</TableCell>
-                  <TableCell>{formatDate(c.endDate)}</TableCell>
+                  <TableCell className="text-muted-foreground">{c.type}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5 text-foreground font-medium">
+                      <Clock className="w-4 h-4 text-[#ea5543]" />
+                      {c.durationDays} dias
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant="outline"
                       className={
                         c.status === 'Ativo'
                           ? 'text-[#ea5543] border-[#ea5543] bg-[#f9c3ad]/20'
-                          : 'text-muted-foreground'
+                          : 'text-muted-foreground bg-muted/50'
                       }
                     >
                       {c.status}
@@ -140,7 +132,7 @@ export default function CiclosTab() {
                       variant="ghost"
                       size="sm"
                       onClick={() => setEditing(c)}
-                      className="text-[#ea5543] hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
+                      className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
                     >
                       <Pencil className="h-4 w-4 mr-2" /> Editar
                     </Button>
@@ -155,9 +147,9 @@ export default function CiclosTab() {
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-[450px]">
           <DialogHeader>
-            <DialogTitle>Editar Ciclo de Avaliação</DialogTitle>
+            <DialogTitle className="text-[#ea5543]">Editar Ciclo de Avaliação</DialogTitle>
             <DialogDescription>
-              Ajuste as datas e a disponibilidade deste ciclo no sistema.
+              Ajuste a duração e a disponibilidade deste ciclo no sistema.
             </DialogDescription>
           </DialogHeader>
 
@@ -168,58 +160,50 @@ export default function CiclosTab() {
                 <Input value={editing.name} disabled className="bg-muted cursor-not-allowed" />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Tipo</Label>
-                  <Input value={editing.type} disabled className="bg-muted cursor-not-allowed" />
-                </div>
-                {['30 dias', '90 dias'].includes(editing.type) && (
-                  <div className="space-y-2">
-                    <Label className="text-[#ea5543]">Dias Após Admissão</Label>
-                    <Input
-                      value={editing.type === '30 dias' ? '30' : '90'}
-                      disabled
-                      className="bg-[#f9c3ad]/10 border-[#ee725f] text-[#ea5543] font-semibold text-center"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Data Início</Label>
-                  <Input
-                    type="date"
-                    value={editing.startDate}
-                    onChange={(e) => setEditing({ ...editing, startDate: e.target.value })}
-                    className="focus-visible:ring-[#ea5543]"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Data Fim</Label>
-                  <Input
-                    type="date"
-                    value={editing.endDate}
-                    onChange={(e) => setEditing({ ...editing, endDate: e.target.value })}
-                    className="focus-visible:ring-[#ea5543]"
-                  />
-                </div>
-              </div>
-
               <div className="space-y-2">
-                <Label>Status do Ciclo</Label>
-                <Select
-                  value={editing.status}
-                  onValueChange={(v: any) => setEditing({ ...editing, status: v })}
-                >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Ativo">Ativo</SelectItem>
-                    <SelectItem value="Inativo">Inativo</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Tipo</Label>
+                <Input value={editing.type} disabled className="bg-muted cursor-not-allowed" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[#ea5543] font-semibold">Tempo (Dias)</Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="1"
+                      value={editing.durationDays}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          durationDays: e.target.value ? Number(e.target.value) : 0,
+                        })
+                      }
+                      className="focus-visible:ring-[#ea5543] border-[#f9c3ad] pr-12"
+                    />
+                    <span className="absolute right-3 top-2.5 text-muted-foreground text-sm">
+                      dias
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Status do Ciclo</Label>
+                  <Select
+                    value={editing.status}
+                    onValueChange={(v: 'Ativo' | 'Inativo') =>
+                      setEditing({ ...editing, status: v })
+                    }
+                  >
+                    <SelectTrigger className="focus:ring-[#ea5543]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Ativo">Ativo</SelectItem>
+                      <SelectItem value="Inativo">Inativo</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           )}
