@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Server, Shield, MapPin, Save, MailCheck, Loader2 } from 'lucide-react'
+import { Server, Shield, Save, MailCheck, Loader2, Mail } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -12,12 +12,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 
 export default function ComunicacaoTab() {
   const { toast } = useToast()
   const [isTesting, setIsTesting] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
 
   const [smtp, setSmtp] = useState({
     email: 'no-reply@empresa.com.br',
@@ -27,17 +28,7 @@ export default function ComunicacaoTab() {
     tls: true,
   })
 
-  const [address, setAddress] = useState({
-    rua: 'Av. Paulista',
-    numero: '1000',
-    complemento: 'Andar 15',
-    cep: '01310-100',
-    cidade: 'São Paulo',
-    estado: 'SP',
-    pais: 'Brasil',
-    telefone: '+55 11 3000-0000',
-    emailRh: 'rh@empresa.com.br',
-  })
+  const [hrEmails, setHrEmails] = useState('rh@empresa.com.br,\nrecrutamento@empresa.com.br')
 
   const handleTestConnection = async () => {
     setIsTesting(true)
@@ -60,243 +51,171 @@ export default function ComunicacaoTab() {
     }
   }
 
-  const handleSaveSmtp = (e: React.FormEvent) => {
+  const handleSaveAll = async (e: React.FormEvent) => {
     e.preventDefault()
-    toast({
-      title: 'Configurações SMTP salvas',
-      description: 'As credenciais de envio de email foram atualizadas.',
-    })
-  }
+    setIsSaving(true)
 
-  const handleSaveAddress = (e: React.FormEvent) => {
-    e.preventDefault()
-    toast({
-      title: 'Endereço RH salvo',
-      description: 'As informações de contato do departamento foram atualizadas.',
-    })
+    // Simulate API request
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    setIsSaving(false)
+
+    if (smtp.email && hrEmails) {
+      toast({
+        title: 'Configurações salvas',
+        description: 'Todas as configurações de comunicação foram atualizadas com sucesso.',
+      })
+    } else {
+      toast({
+        title: 'Erro ao salvar',
+        description: 'Preencha todos os campos obrigatórios antes de salvar.',
+        variant: 'destructive',
+      })
+    }
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <form onSubmit={handleSaveAll} className="space-y-6 animate-fade-in">
       <Card>
-        <form onSubmit={handleSaveSmtp}>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
-                <Server className="h-5 w-5 text-[#ea5543]" />
-              </div>
-              <div>
-                <CardTitle>Configuração SMTP (Office 365)</CardTitle>
-                <CardDescription>
-                  Parâmetros para envio de notificações transacionais pelo sistema.
-                </CardDescription>
-              </div>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
+              <Server className="h-5 w-5 text-[#ea5543]" />
             </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="smtp-email">Email da Conta</Label>
-                <Input
-                  id="smtp-email"
-                  type="email"
-                  value={smtp.email}
-                  onChange={(e) => setSmtp({ ...smtp, email: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="smtp-password">Senha ou App Token</Label>
-                <Input
-                  id="smtp-password"
-                  type="password"
-                  value={smtp.password}
-                  onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="smtp-server">Servidor SMTP</Label>
-                <Input
-                  id="smtp-server"
-                  value={smtp.server}
-                  onChange={(e) => setSmtp({ ...smtp, server: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="smtp-port">Porta</Label>
-                <Input
-                  id="smtp-port"
-                  type="number"
-                  value={smtp.port}
-                  onChange={(e) => setSmtp({ ...smtp, port: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
+            <div>
+              <CardTitle>Configuração SMTP (Office 365)</CardTitle>
+              <CardDescription>
+                Parâmetros para envio de notificações transacionais pelo sistema.
+              </CardDescription>
             </div>
-            <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/20">
-              <div className="flex items-center gap-3">
-                <Shield className="h-5 w-5 text-muted-foreground" />
-                <div className="space-y-0.5">
-                  <Label>Requer conexão segura (TLS/SSL)</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Criptografa a comunicação com o servidor de email.
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={smtp.tls}
-                onCheckedChange={(checked) => setSmtp({ ...smtp, tls: checked })}
-                className="data-[state=checked]:bg-[#ea5543]"
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="smtp-email">Email da Conta</Label>
+              <Input
+                id="smtp-email"
+                type="email"
+                value={smtp.email}
+                onChange={(e) => setSmtp({ ...smtp, email: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                required
               />
             </div>
-          </CardContent>
-          <CardFooter className="bg-muted/30 pt-6 flex flex-col sm:flex-row justify-between gap-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleTestConnection}
-              disabled={isTesting}
-              className="w-full sm:w-auto text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20"
-            >
-              {isTesting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <MailCheck className="h-4 w-4 mr-2" />
-              )}
-              Testar Conexão
-            </Button>
-            <Button
-              type="submit"
-              className="w-full sm:w-auto bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
-            >
-              <Save className="h-4 w-4 mr-2" /> Salvar Configurações
-            </Button>
-          </CardFooter>
-        </form>
+            <div className="space-y-2">
+              <Label htmlFor="smtp-password">Senha ou App Token</Label>
+              <Input
+                id="smtp-password"
+                type="password"
+                value={smtp.password}
+                onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp-server">Servidor SMTP</Label>
+              <Input
+                id="smtp-server"
+                value={smtp.server}
+                onChange={(e) => setSmtp({ ...smtp, server: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp-port">Porta</Label>
+              <Input
+                id="smtp-port"
+                type="number"
+                value={smtp.port}
+                onChange={(e) => setSmtp({ ...smtp, port: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                required
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/20">
+            <div className="flex items-center gap-3">
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              <div className="space-y-0.5">
+                <Label>Requer conexão segura (TLS/SSL)</Label>
+                <p className="text-sm text-muted-foreground">
+                  Criptografa a comunicação com o servidor de email.
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={smtp.tls}
+              onCheckedChange={(checked) => setSmtp({ ...smtp, tls: checked })}
+              className="data-[state=checked]:bg-[#ea5543]"
+            />
+          </div>
+        </CardContent>
+        <CardFooter className="bg-muted/30 pt-6">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleTestConnection}
+            disabled={isTesting}
+            className="w-full sm:w-auto text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20"
+          >
+            {isTesting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <MailCheck className="h-4 w-4 mr-2" />
+            )}
+            Testar Conexão
+          </Button>
+        </CardFooter>
       </Card>
 
       <Card>
-        <form onSubmit={handleSaveAddress}>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
-                <MapPin className="h-5 w-5 text-[#ea5543]" />
-              </div>
-              <div>
-                <CardTitle>Endereço e Contato do RH</CardTitle>
-                <CardDescription>
-                  Informações institucionais exibidas aos colaboradores.
-                </CardDescription>
-              </div>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
+              <Mail className="h-5 w-5 text-[#ea5543]" />
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-              <div className="space-y-2 md:col-span-4">
-                <Label>Rua/Logradouro</Label>
-                <Input
-                  value={address.rua}
-                  onChange={(e) => setAddress({ ...address, rua: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label>Número</Label>
-                <Input
-                  value={address.numero}
-                  onChange={(e) => setAddress({ ...address, numero: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2 md:col-span-3">
-                <Label>Complemento</Label>
-                <Input
-                  value={address.complemento}
-                  onChange={(e) => setAddress({ ...address, complemento: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-              <div className="space-y-2 md:col-span-3">
-                <Label>CEP</Label>
-                <Input
-                  value={address.cep}
-                  onChange={(e) => setAddress({ ...address, cep: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label>Cidade</Label>
-                <Input
-                  value={address.cidade}
-                  onChange={(e) => setAddress({ ...address, cidade: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label>Estado</Label>
-                <Input
-                  value={address.estado}
-                  onChange={(e) => setAddress({ ...address, estado: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label>País</Label>
-                <Input
-                  value={address.pais}
-                  onChange={(e) => setAddress({ ...address, pais: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
+            <div>
+              <CardTitle>Contatos do RH</CardTitle>
+              <CardDescription>
+                Endereços que receberão cópias ou responderão aos colaboradores.
+              </CardDescription>
             </div>
-
-            <Separator className="my-4" />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Telefone Institucional</Label>
-                <Input
-                  type="tel"
-                  value={address.telefone}
-                  onChange={(e) => setAddress({ ...address, telefone: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Email de Contato RH</Label>
-                <Input
-                  type="email"
-                  value={address.emailRh}
-                  onChange={(e) => setAddress({ ...address, emailRh: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  required
-                />
-              </div>
-            </div>
-          </CardContent>
-          <CardFooter className="bg-muted/30 pt-6">
-            <Button
-              type="submit"
-              className="ml-auto w-full sm:w-auto bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
-            >
-              <Save className="h-4 w-4 mr-2" /> Salvar Endereço
-            </Button>
-          </CardFooter>
-        </form>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            <Label htmlFor="hr-emails">E-mails do RH</Label>
+            <Textarea
+              id="hr-emails"
+              value={hrEmails}
+              onChange={(e) => setHrEmails(e.target.value)}
+              placeholder="rh@empresa.com.br, recrutamento@empresa.com.br"
+              className="focus-visible:ring-[#ea5543] min-h-[100px]"
+              required
+            />
+            <p className="text-sm text-muted-foreground">
+              Separe múltiplos e-mails por vírgula ou quebra de linha.
+            </p>
+          </div>
+        </CardContent>
       </Card>
-    </div>
+
+      <div className="flex justify-end pb-10">
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="w-full sm:w-auto bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
+        >
+          {isSaving ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Save className="h-4 w-4 mr-2" />
+          )}
+          Salvar Configurações
+        </Button>
+      </div>
+    </form>
   )
 }
