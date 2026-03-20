@@ -61,12 +61,12 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
   ]
 
   return (
-    <div className="border rounded-md overflow-hidden bg-background focus-within:ring-2 focus-within:ring-[#ea5543] focus-within:border-transparent transition-shadow">
+    <div className="border border-input rounded-md overflow-hidden bg-background focus-within:ring-2 focus-within:ring-[#ea5543] focus-within:border-transparent transition-all">
       <div className="flex flex-wrap items-center gap-1 p-1 border-b bg-muted/30">
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'bold')}
           title="Negrito"
         >
@@ -75,7 +75,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'italic')}
           title="Itálico"
         >
@@ -85,7 +85,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <div className="w-px h-4 bg-border mx-1" />
 
         <select
-          className="h-8 px-2 text-xs bg-transparent border border-transparent hover:bg-muted rounded cursor-pointer outline-none focus:ring-0 text-muted-foreground hover:text-foreground appearance-none"
+          className="h-8 px-2 text-xs bg-transparent border border-transparent hover:bg-[#f9c3ad]/20 rounded cursor-pointer outline-none focus:ring-0 text-muted-foreground hover:text-[#ea5543] appearance-none transition-colors"
           onChange={(e) => handleSelectChange('fontName', e.target.value)}
           defaultValue=""
           title="Fonte"
@@ -102,7 +102,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         </select>
 
         <select
-          className="h-8 px-2 text-xs bg-transparent border border-transparent hover:bg-muted rounded cursor-pointer outline-none focus:ring-0 text-muted-foreground hover:text-foreground appearance-none"
+          className="h-8 px-2 text-xs bg-transparent border border-transparent hover:bg-[#f9c3ad]/20 rounded cursor-pointer outline-none focus:ring-0 text-muted-foreground hover:text-[#ea5543] appearance-none transition-colors"
           onChange={(e) => handleSelectChange('fontSize', e.target.value)}
           defaultValue=""
           title="Tamanho"
@@ -126,19 +126,19 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
               title="Cor do Texto"
             >
               <Palette className="h-4 w-4" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-40 p-2" align="start">
+          <PopoverContent className="w-40 p-2 border-[#f9c3ad] shadow-md" align="start">
             <div className="grid grid-cols-4 gap-2">
               {COLORS.map((color) => (
                 <button
                   key={color}
                   type="button"
-                  className="w-6 h-6 rounded border border-border/50 cursor-pointer hover:scale-110 transition-transform shadow-sm"
+                  className="w-6 h-6 rounded border border-border/50 cursor-pointer hover:scale-110 hover:ring-2 hover:ring-[#ea5543] hover:ring-offset-1 transition-all shadow-sm"
                   style={{ backgroundColor: color }}
                   onPointerDown={(e) => execCmd(e, 'foreColor', color)}
                 />
@@ -152,7 +152,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'justifyLeft')}
           title="Alinhar à Esquerda"
         >
@@ -161,7 +161,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'justifyCenter')}
           title="Centralizar"
         >
@@ -170,7 +170,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'justifyRight')}
           title="Alinhar à Direita"
         >
@@ -179,7 +179,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
           onPointerDown={(e) => execCmd(e, 'justifyFull')}
           title="Justificar"
         >

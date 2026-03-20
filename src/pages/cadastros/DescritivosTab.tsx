@@ -42,12 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { RichTextEditor } from '@/components/RichTextEditor'
 import { cn } from '@/lib/utils'
@@ -145,24 +140,6 @@ const initialData: Descritivo[] = [
     criteria: [{ id: 'c5', title: 'Acuracidade nos Relatórios', dimension: 'Técnica' }],
     ...defaultDescFields,
   },
-  {
-    id: 4,
-    cargoName: 'Diretor de Tecnologia (CTO)',
-    competencies: 'Estratégia de TI, Arquitetura de Sistemas, Gestão de Pessoas',
-    performance: ['Atingimento de Metas', 'Satisfação do Cliente'],
-    potential: ['Liderança', 'Inovação', 'Visão Sistêmica'],
-    criteria: [],
-    ...defaultDescFields,
-  },
-  {
-    id: 5,
-    cargoName: 'Assistente de Marketing',
-    competencies: 'Redes Sociais, Canva, Copywriting',
-    performance: ['Entrega no Prazo'],
-    potential: ['Adaptabilidade', 'Proatividade'],
-    criteria: [],
-    ...defaultDescFields,
-  },
 ]
 
 function MultiSelect({
@@ -183,13 +160,13 @@ function MultiSelect({
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            className="w-full justify-between font-normal text-[#6b7280] focus-visible:ring-[#ea5543]"
+            className="w-full justify-between font-normal text-[#6b7280] focus-visible:ring-[#ea5543] border-[#f9c3ad]/50 hover:border-[#ea5543]/50 hover:bg-[#f9c3ad]/10"
           >
             {selected.length > 0 ? `${selected.length} selecionados` : 'Selecione...'}
             <ChevronDown className="h-4 w-4 opacity-50" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-full min-w-[300px]">
+        <DropdownMenuContent className="w-full min-w-[300px] border-[#f9c3ad]">
           {options.map((opt) => (
             <DropdownMenuCheckboxItem
               key={opt}
@@ -198,6 +175,7 @@ function MultiSelect({
               onCheckedChange={(checked) =>
                 checked ? onChange([...selected, opt]) : onChange(selected.filter((i) => i !== opt))
               }
+              className="focus:bg-[#f9c3ad]/30 focus:text-[#ea5543]"
             >
               {opt}
             </DropdownMenuCheckboxItem>
@@ -214,7 +192,7 @@ const RenderBadges = ({ items }: { items: string[] }) => (
       items.map((item, i) => (
         <Badge
           key={i}
-          className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium text-xs"
+          className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium text-xs shadow-none"
         >
           {item}
         </Badge>
@@ -303,14 +281,12 @@ export default function DescritivosTab() {
     }
 
     if (critFormData.id) {
-      // Edit
       setFormData((prev) => ({
         ...prev,
         criteria: prev.criteria.map((c) => (c.id === critFormData.id ? critFormData : c)),
       }))
       toast({ title: 'Sucesso', description: 'Critério atualizado com sucesso.' })
     } else {
-      // Add
       const newCrit = { ...critFormData, id: Math.random().toString() }
       setFormData((prev) => ({
         ...prev,
@@ -341,7 +317,7 @@ export default function DescritivosTab() {
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
           <Input
             placeholder="Buscar por cargo..."
-            className="pl-9 focus-visible:ring-[#ea5543]"
+            className="pl-9 focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -354,11 +330,11 @@ export default function DescritivosTab() {
         </Button>
       </div>
 
-      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-xl border border-[#f9c3ad]/30 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280] min-w-[200px]">Cargo</TableHead>
                 <TableHead className="text-[#6b7280] min-w-[250px]">Competências</TableHead>
                 <TableHead className="text-[#6b7280] min-w-[200px]">
@@ -370,7 +346,10 @@ export default function DescritivosTab() {
             </TableHeader>
             <TableBody>
               {filtered.map((desc) => (
-                <TableRow key={desc.id} className="hover:bg-muted/50 transition-colors">
+                <TableRow
+                  key={desc.id}
+                  className="hover:bg-[#f9c3ad]/10 transition-colors border-[#f9c3ad]/20"
+                >
                   <TableCell className="font-medium text-foreground">{desc.cargoName}</TableCell>
                   <TableCell className="text-[#6b7280] text-sm">
                     {desc.competencies || '-'}
@@ -386,7 +365,7 @@ export default function DescritivosTab() {
                       variant="ghost"
                       size="sm"
                       onClick={() => openDialog(desc)}
-                      className="text-[#6b7280] hover:text-[#ea5543]"
+                      className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
                     >
                       <Edit2 className="h-4 w-4 mr-2" /> Editar
                     </Button>
@@ -407,243 +386,266 @@ export default function DescritivosTab() {
 
       {/* Main Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[800px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
-          <DialogHeader className="p-6 pb-4 border-b shrink-0 bg-background">
-            <DialogTitle className="text-xl text-foreground">
+        <DialogContent className="sm:max-w-[850px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
+          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 shrink-0 bg-background">
+            <DialogTitle className="text-xl text-foreground flex items-center gap-2">
+              <div className="w-2 h-6 bg-[#ea5543] rounded-sm" />
               {isEditingExisting ? 'Editar Descritivo de Função' : 'Novo Descritivo de Função'}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-background">
-            {/* Basic Info */}
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">Cargo</Label>
-                <Input
-                  value={formData.cargoName}
-                  onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
-                  readOnly={isEditingExisting}
-                  placeholder="Ex: Analista de Sistemas"
-                  className={cn(
-                    'focus-visible:ring-[#ea5543]',
-                    isEditingExisting &&
-                      'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
-                <Input
-                  value={formData.competencies}
-                  onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
-                  placeholder="Ex: Liderança, Comunicação, React..."
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <MultiSelect
-                  label="Critérios de Performance"
-                  options={performanceOptions}
-                  selected={formData.performance}
-                  onChange={(val) => setFormData({ ...formData, performance: val })}
-                />
-                <MultiSelect
-                  label="Critérios de Potencial"
-                  options={potentialOptions}
-                  selected={formData.potential}
-                  onChange={(val) => setFormData({ ...formData, potential: val })}
-                />
-              </div>
+          <Tabs defaultValue="details" className="flex-1 flex flex-col overflow-hidden">
+            <div className="px-6 pt-4 shrink-0 bg-background">
+              <TabsList className="grid w-full grid-cols-2 bg-muted/40 p-1">
+                <TabsTrigger
+                  value="details"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Detalhes do Cargo
+                </TabsTrigger>
+                <TabsTrigger
+                  value="criteria"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Critérios de Avaliação
+                </TabsTrigger>
+              </TabsList>
             </div>
 
-            {/* Advanced Rich Text Sections */}
-            <div className="space-y-3">
-              <div>
-                <Label className="text-base font-semibold text-foreground">
-                  Detalhamento Avançado
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  Preencha as informações ricas sobre a função para maior clareza.
-                </p>
-              </div>
-              <Accordion
-                type="multiple"
-                className="w-full bg-muted/20 border rounded-lg px-4 shadow-sm"
+            <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
+              <TabsContent
+                value="details"
+                className="m-0 space-y-8 animate-fade-in focus-visible:outline-none"
               >
-                <AccordionItem value="missao">
-                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
-                    Missão do Cargo
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-4">
-                    <RichTextEditor
-                      value={formData.missao || ''}
-                      onChange={(val) => setFormData({ ...formData, missao: val })}
-                      placeholder="Descreva a missão principal do cargo..."
+                {/* Basic Info */}
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Cargo</Label>
+                    <Input
+                      value={formData.cargoName}
+                      onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
+                      readOnly={isEditingExisting}
+                      placeholder="Ex: Analista de Sistemas"
+                      className={cn(
+                        'focus-visible:ring-[#ea5543] border-[#f9c3ad]/50',
+                        isEditingExisting &&
+                          'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
+                      )}
                     />
-                  </AccordionContent>
-                </AccordionItem>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
+                    <Input
+                      value={formData.competencies}
+                      onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
+                      placeholder="Ex: Liderança, Comunicação, React..."
+                      className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <MultiSelect
+                      label="Critérios de Performance"
+                      options={performanceOptions}
+                      selected={formData.performance}
+                      onChange={(val) => setFormData({ ...formData, performance: val })}
+                    />
+                    <MultiSelect
+                      label="Critérios de Potencial"
+                      options={potentialOptions}
+                      selected={formData.potential}
+                      onChange={(val) => setFormData({ ...formData, potential: val })}
+                    />
+                  </div>
+                </div>
 
-                <AccordionItem value="atividades">
-                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
-                    Atividades
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-6 pb-4">
+                {/* Advanced Rich Text Sections */}
+                <div className="space-y-6 pt-8 border-t border-[#f9c3ad]/30">
+                  <div>
+                    <Label className="text-lg font-semibold text-foreground">
+                      Detalhamentos Avançados
+                    </Label>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Preencha as informações ricas sobre a função para documentação profissional.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-8">
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">Atividades Específicas</Label>
+                      <Label className="text-sm font-semibold text-[#ea5543]">
+                        Missão do Cargo
+                      </Label>
+                      <RichTextEditor
+                        value={formData.missao || ''}
+                        onChange={(val) => setFormData({ ...formData, missao: val })}
+                        placeholder="Descreva a missão principal do cargo..."
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-[#ea5543]">
+                        Atividades Específicas
+                      </Label>
                       <RichTextEditor
                         value={formData.atividadesEspecificas || ''}
                         onChange={(val) => setFormData({ ...formData, atividadesEspecificas: val })}
-                        placeholder="Quais são as atividades específicas..."
+                        placeholder="Liste as atividades diárias e específicas do cargo..."
                       />
                     </div>
+
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">Atividades Gerais</Label>
+                      <Label className="text-sm font-semibold text-[#ea5543]">
+                        Atividades Gerais
+                      </Label>
                       <RichTextEditor
                         value={formData.atividadesGerais || ''}
                         onChange={(val) => setFormData({ ...formData, atividadesGerais: val })}
-                        placeholder="Quais são as atividades gerais..."
+                        placeholder="Liste as atividades gerais e transversais..."
                       />
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
 
-                <AccordionItem value="requisitos" className="border-b-0">
-                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
-                    Requisitos e Perfil
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-6 pb-4">
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">
+                      <Label className="text-sm font-semibold text-[#ea5543]">
                         Competência Técnica (Escolaridade/Experiência)
                       </Label>
                       <RichTextEditor
                         value={formData.competenciaTecnica || ''}
                         onChange={(val) => setFormData({ ...formData, competenciaTecnica: val })}
-                        placeholder="Escolaridade, cursos, experiência necessária..."
+                        placeholder="Especifique escolaridade, cursos, vivências e ferramentas..."
                       />
                     </div>
+
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">Habilidades/Aptidões/Atitudes</Label>
+                      <Label className="text-sm font-semibold text-[#ea5543]">
+                        Habilidades/Aptidões/Atitudes
+                      </Label>
                       <RichTextEditor
                         value={formData.habilidades || ''}
                         onChange={(val) => setFormData({ ...formData, habilidades: val })}
-                        placeholder="Soft skills e atitudes desejadas..."
+                        placeholder="Descreva as soft skills, postura e atitudes esperadas..."
                       />
                     </div>
+
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">Autonomia</Label>
+                      <Label className="text-sm font-semibold text-[#ea5543]">Autonomia</Label>
                       <RichTextEditor
                         value={formData.autonomia || ''}
                         onChange={(val) => setFormData({ ...formData, autonomia: val })}
-                        placeholder="Qual o nível de autonomia do cargo..."
+                        placeholder="Especifique o nível de autonomia e tomada de decisão..."
                       />
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </div>
-
-            {/* Criteria Management Section */}
-            <div className="pt-6 border-t border-border space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    Critérios de Avaliação
-                  </Label>
-                  <p className="text-sm text-muted-foreground">
-                    Defina os padrões de desempenho específicos para este cargo.
-                  </p>
+                  </div>
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setCritFormData({ id: '', title: '', dimension: '' })
-                    setIsCritDialogOpen(true)
-                  }}
-                  className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
-                  size="sm"
-                >
-                  <Plus className="w-4 h-4 mr-1.5" /> Adicionar
-                </Button>
-              </div>
+              </TabsContent>
 
-              <div className="border rounded-md overflow-hidden bg-background">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="font-medium">Título</TableHead>
-                      <TableHead className="font-medium w-[150px]">Dimensão</TableHead>
-                      <TableHead className="font-medium text-right w-[100px]">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {Object.keys(groupedCriteria).length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground py-6">
-                          Nenhum critério cadastrado para este cargo.
-                        </TableCell>
+              <TabsContent
+                value="criteria"
+                className="m-0 space-y-6 animate-fade-in focus-visible:outline-none"
+              >
+                <div className="flex items-center justify-between mt-2">
+                  <div>
+                    <Label className="text-lg font-semibold text-foreground">
+                      Critérios de Avaliação
+                    </Label>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Defina os padrões de desempenho específicos para este cargo.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setCritFormData({ id: '', title: '', dimension: '' })
+                      setIsCritDialogOpen(true)
+                    }}
+                    className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                    size="sm"
+                  >
+                    <Plus className="w-4 h-4 mr-1.5" /> Adicionar Critério
+                  </Button>
+                </div>
+
+                <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableHead className="font-medium text-[#6b7280]">Título</TableHead>
+                        <TableHead className="font-medium text-[#6b7280] w-[150px]">
+                          Dimensão
+                        </TableHead>
+                        <TableHead className="font-medium text-[#6b7280] text-right w-[120px]">
+                          Ações
+                        </TableHead>
                       </TableRow>
-                    )}
-                    {Object.entries(groupedCriteria).map(([dimension, items]) => (
-                      <React.Fragment key={dimension}>
-                        {/* Group Header */}
-                        <TableRow className="bg-muted/30 hover:bg-muted/30">
-                          <TableCell
-                            colSpan={3}
-                            className="font-semibold text-sm text-foreground py-2 shadow-[inset_0_1px_0_hsl(var(--border))]"
-                          >
-                            {dimension}
+                    </TableHeader>
+                    <TableBody>
+                      {Object.keys(groupedCriteria).length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                            Nenhum critério cadastrado para este cargo.
                           </TableCell>
                         </TableRow>
-                        {/* Group Items */}
-                        {items.map((crit) => (
-                          <TableRow
-                            key={crit.id}
-                            className="hover:bg-muted/50 group transition-colors"
-                          >
-                            <TableCell className="pl-6 text-sm font-medium">{crit.title}</TableCell>
-                            <TableCell>
-                              <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
-                                {crit.dimension}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                  onClick={() => {
-                                    setCritFormData(crit)
-                                    setIsCritDialogOpen(true)
-                                  }}
-                                >
-                                  <Edit2 className="w-4 h-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                  onClick={() => setCritToDelete(crit.id)}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
+                      )}
+                      {Object.entries(groupedCriteria).map(([dimension, items]) => (
+                        <React.Fragment key={dimension}>
+                          <TableRow className="bg-muted/10 hover:bg-muted/10">
+                            <TableCell
+                              colSpan={3}
+                              className="font-semibold text-sm text-[#ea5543] py-2 border-y border-[#f9c3ad]/20 bg-[#f9c3ad]/5"
+                            >
+                              {dimension}
                             </TableCell>
                           </TableRow>
-                        ))}
-                      </React.Fragment>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                          {items.map((crit) => (
+                            <TableRow
+                              key={crit.id}
+                              className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
+                            >
+                              <TableCell className="pl-6 text-sm font-medium">
+                                {crit.title}
+                              </TableCell>
+                              <TableCell>
+                                <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
+                                  {crit.dimension}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                    onClick={() => {
+                                      setCritFormData(crit)
+                                      setIsCritDialogOpen(true)
+                                    }}
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                    onClick={() => setCritToDelete(crit.id)}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </React.Fragment>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
             </div>
-          </div>
-          <DialogFooter className="p-6 pt-4 border-t shrink-0 bg-muted/10">
+          </Tabs>
+
+          <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 shrink-0 bg-muted/10">
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
-              className="text-[#6b7280]"
+              className="text-[#6b7280] border-transparent hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
             >
               Cancelar
             </Button>
@@ -656,9 +658,12 @@ export default function DescritivosTab() {
 
       {/* Criterion Add/Edit Dialog */}
       <Dialog open={isCritDialogOpen} onOpenChange={setIsCritDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
           <DialogHeader>
-            <DialogTitle>{critFormData.id ? 'Editar Critério' : 'Adicionar Critério'}</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              {critFormData.id ? 'Editar Critério' : 'Adicionar Critério'}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
@@ -667,7 +672,7 @@ export default function DescritivosTab() {
                 placeholder="Ex: Qualidade de Entrega"
                 value={critFormData.title}
                 onChange={(e) => setCritFormData({ ...critFormData, title: e.target.value })}
-                className="focus-visible:ring-[#ea5543]"
+                className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
               />
             </div>
             <div className="space-y-2">
@@ -676,12 +681,16 @@ export default function DescritivosTab() {
                 value={critFormData.dimension}
                 onValueChange={(val) => setCritFormData({ ...critFormData, dimension: val })}
               >
-                <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
                   <SelectValue placeholder="Selecione uma dimensão" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="border-[#f9c3ad]">
                   {DIMENSIONS.map((dim) => (
-                    <SelectItem key={dim} value={dim}>
+                    <SelectItem
+                      key={dim}
+                      value={dim}
+                      className="focus:bg-[#f9c3ad]/30 focus:text-[#ea5543]"
+                    >
                       {dim}
                     </SelectItem>
                   ))}
@@ -690,7 +699,11 @@ export default function DescritivosTab() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCritDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsCritDialogOpen(false)}
+              className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10"
+            >
               Cancelar
             </Button>
             <Button onClick={handleSaveCrit} className="bg-[#ea5543] hover:bg-[#ee725f] text-white">
@@ -702,7 +715,7 @@ export default function DescritivosTab() {
 
       {/* Delete Confirmation Alert */}
       <AlertDialog open={!!critToDelete} onOpenChange={(open) => !open && setCritToDelete(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-[#ea5543]/20">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Critério?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -711,7 +724,9 @@ export default function DescritivosTab() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteCrit}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
