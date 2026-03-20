@@ -1,8 +1,9 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Building2, Users, Briefcase } from 'lucide-react'
+import { Building2, Users, Briefcase, FileText } from 'lucide-react'
 import ColaboradoresTab from './cadastros/ColaboradoresTab'
 import SetoresTab from './cadastros/SetoresTab'
 import CargosTab from './cadastros/CargosTab'
+import DescritivosTab from './cadastros/DescritivosTab'
 
 export default function Cadastros() {
   return (
@@ -26,6 +27,10 @@ export default function Cadastros() {
             <Briefcase className="w-4 h-4 mr-2" />
             Cargos
           </TabsTrigger>
+          <TabsTrigger value="descritivos" className="data-[state=active]:text-[#ea5543]">
+            <FileText className="w-4 h-4 mr-2" />
+            Descritivos de Função
+          </TabsTrigger>
           <TabsTrigger value="colaboradores" className="data-[state=active]:text-[#ea5543]">
             <Users className="w-4 h-4 mr-2" />
             Colaboradores
@@ -37,6 +42,9 @@ export default function Cadastros() {
           </TabsContent>
           <TabsContent value="cargos" className="animate-fade-in mt-0">
             <CargosTab />
+          </TabsContent>
+          <TabsContent value="descritivos" className="animate-fade-in mt-0">
+            <DescritivosTab />
           </TabsContent>
           <TabsContent value="colaboradores" className="animate-fade-in mt-0">
             <ColaboradoresTab />
