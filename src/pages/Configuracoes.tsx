@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Bell, Shield, User, ListChecks, Scale, CalendarRange } from 'lucide-react'
+import { Bell, Shield, User, ListChecks, Scale, CalendarRange, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import PerfilTab from '@/pages/configuracoes/PerfilTab'
 import CriteriosTab from '@/pages/configuracoes/CriteriosTab'
 import PesosTab from '@/pages/configuracoes/PesosTab'
 import CiclosTab from '@/pages/configuracoes/CiclosTab'
+import ComunicacaoTab from '@/pages/configuracoes/ComunicacaoTab'
 
 export default function Configuracoes() {
   const [activeTab, setActiveTab] = useState('perfil')
@@ -66,6 +67,17 @@ export default function Configuracoes() {
           </Button>
           <Button
             variant="ghost"
+            className={`w-full justify-start transition-colors ${
+              activeTab === 'comunicacao'
+                ? 'bg-muted font-medium text-[#ea5543]'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            }`}
+            onClick={() => setActiveTab('comunicacao')}
+          >
+            <Send className="mr-2 h-4 w-4" /> Comunicação
+          </Button>
+          <Button
+            variant="ghost"
             className="w-full justify-start text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
             <Bell className="mr-2 h-4 w-4" /> Notificações
@@ -83,6 +95,7 @@ export default function Configuracoes() {
           {activeTab === 'criterios' && <CriteriosTab />}
           {activeTab === 'pesos' && <PesosTab />}
           {activeTab === 'ciclos' && <CiclosTab />}
+          {activeTab === 'comunicacao' && <ComunicacaoTab />}
         </div>
       </div>
     </div>
