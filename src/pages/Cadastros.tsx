@@ -1,7 +1,8 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Building2, Users } from 'lucide-react'
+import { Building2, Users, Briefcase } from 'lucide-react'
 import ColaboradoresTab from './cadastros/ColaboradoresTab'
 import SetoresTab from './cadastros/SetoresTab'
+import CargosTab from './cadastros/CargosTab'
 
 export default function Cadastros() {
   return (
@@ -10,28 +11,37 @@ export default function Cadastros() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Cadastros</h2>
           <p className="text-muted-foreground">
-            Gerencie o quadro de funcionários e a estrutura departamental da empresa.
+            Gerencie o quadro de funcionários, a estrutura departamental e os cargos da empresa.
           </p>
         </div>
       </div>
 
       <Tabs defaultValue="setores" className="w-full">
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 flex flex-wrap h-auto justify-start w-full sm:w-auto bg-muted/50 p-1">
           <TabsTrigger value="setores" className="data-[state=active]:text-[#ea5543]">
             <Building2 className="w-4 h-4 mr-2" />
             Setores
+          </TabsTrigger>
+          <TabsTrigger value="cargos" className="data-[state=active]:text-[#ea5543]">
+            <Briefcase className="w-4 h-4 mr-2" />
+            Cargos
           </TabsTrigger>
           <TabsTrigger value="colaboradores" className="data-[state=active]:text-[#ea5543]">
             <Users className="w-4 h-4 mr-2" />
             Colaboradores
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="setores" className="animate-fade-in mt-0">
-          <SetoresTab />
-        </TabsContent>
-        <TabsContent value="colaboradores" className="animate-fade-in mt-0">
-          <ColaboradoresTab />
-        </TabsContent>
+        <div className="mt-4">
+          <TabsContent value="setores" className="animate-fade-in mt-0">
+            <SetoresTab />
+          </TabsContent>
+          <TabsContent value="cargos" className="animate-fade-in mt-0">
+            <CargosTab />
+          </TabsContent>
+          <TabsContent value="colaboradores" className="animate-fade-in mt-0">
+            <ColaboradoresTab />
+          </TabsContent>
+        </div>
       </Tabs>
     </div>
   )
