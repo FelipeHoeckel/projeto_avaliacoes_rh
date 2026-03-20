@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Bell, Shield, User, ListChecks, CalendarRange, Send } from 'lucide-react'
+import { Bell, Shield, User, Layers, CalendarRange, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import PerfilTab from '@/pages/configuracoes/PerfilTab'
-import CriteriosTab from '@/pages/configuracoes/CriteriosTab'
+import DimensoesTab from '@/pages/configuracoes/DimensoesTab'
 import CiclosTab from '@/pages/configuracoes/CiclosTab'
 import ComunicacaoTab from '@/pages/configuracoes/ComunicacaoTab'
 
@@ -34,13 +34,13 @@ export default function Configuracoes() {
           <Button
             variant="ghost"
             className={`w-full justify-start transition-colors ${
-              activeTab === 'criterios'
+              activeTab === 'dimensoes'
                 ? 'bg-muted font-medium text-[#ea5543]'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
-            onClick={() => setActiveTab('criterios')}
+            onClick={() => setActiveTab('dimensoes')}
           >
-            <ListChecks className="mr-2 h-4 w-4" /> Critérios de Avaliação
+            <Layers className="mr-2 h-4 w-4" /> Dimensões de Avaliação
           </Button>
           <Button
             variant="ghost"
@@ -80,7 +80,7 @@ export default function Configuracoes() {
 
         <div className="md:col-span-3">
           {activeTab === 'perfil' && <PerfilTab />}
-          {activeTab === 'criterios' && <CriteriosTab />}
+          {activeTab === 'dimensoes' && <DimensoesTab />}
           {activeTab === 'ciclos' && <CiclosTab />}
           {activeTab === 'comunicacao' && <ComunicacaoTab />}
         </div>

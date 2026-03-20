@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
-import { Plus, Pencil, Trash2, ShieldAlert, UserIcon, Filter, Layers } from 'lucide-react'
+import { Plus, Pencil, Trash2, ShieldAlert, UserIcon, Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import {
   Table,
@@ -40,62 +41,59 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 
-interface Criterion {
+interface Dimension {
   id: string
   name: string
-  dimension: string
+  description: string
   type: 'Funcionário' | 'Gestor'
   weight: number
   status: 'Ativo' | 'Inativo'
 }
 
-const DIMENSIONS = {
-  Funcionário: ['Técnica', 'Comportamental', 'Cultura e Valores', 'Produtividade'],
-  Gestor: ['Liderança', 'Visão Estratégica', 'Gestão de Pessoas', 'Resultados de Negócio'],
-}
-
-const mockData: Criterion[] = [
+const mockData: Dimension[] = [
   {
     id: '1',
-    name: 'Comunicação Interpessoal',
-    dimension: 'Comportamental',
-    type: 'Funcionário',
-    weight: 20,
-    status: 'Ativo',
-  },
-  {
-    id: '2',
-    name: 'Alinhamento Estratégico',
-    dimension: 'Visão Estratégica',
-    type: 'Gestor',
-    weight: 30,
-    status: 'Ativo',
-  },
-  {
-    id: '3',
-    name: 'Qualidade das Entregas',
-    dimension: 'Técnica',
+    name: 'Comportamental',
+    description:
+      'Avaliação das atitudes, postura e relacionamento interpessoal no ambiente de trabalho.',
     type: 'Funcionário',
     weight: 40,
     status: 'Ativo',
   },
   {
-    id: '4',
-    name: 'Desenvolvimento da Equipe',
-    dimension: 'Gestão de Pessoas',
+    id: '2',
+    name: 'Técnica',
+    description:
+      'Nível de domínio das habilidades e conhecimentos específicos necessários para a função.',
+    type: 'Funcionário',
+    weight: 60,
+    status: 'Ativo',
+  },
+  {
+    id: '3',
+    name: 'Liderança',
+    description: 'Capacidade de engajar, motivar, desenvolver a equipe e atuar como facilitador.',
     type: 'Gestor',
-    weight: 25,
+    weight: 50,
+    status: 'Ativo',
+  },
+  {
+    id: '4',
+    name: 'Visão Estratégica',
+    description:
+      'Alinhamento com os objetivos da empresa e capacidade de planejamento a longo prazo.',
+    type: 'Gestor',
+    weight: 50,
     status: 'Inativo',
   },
 ]
 
-export default function CriteriosTab() {
+export default function DimensoesTab() {
   const { toast } = useToast()
-  const [criteria, setCriteria] = useState<Criterion[]>(mockData)
+  const [dimensions, setDimensions] = useState<Dimension[]>(mockData)
 
   // Filters
   const [filterType, setFilterType] = useState<string>('Todos')
-  const [filterDimension, setFilterDimension] = useState<string>('Todos')
 
   // Dialogs state
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -104,66 +102,41 @@ export default function CriteriosTab() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   // Form state
-  const [formData, setFormData] = useState<Omit<Criterion, 'id'>>({
+  const [formData, setFormData] = useState<Omit<Dimension, 'id'>>({
     name: '',
-    dimension: '',
+    description: '',
     type: 'Funcionário',
     weight: 0,
     status: 'Ativo',
   })
 
-  const availableFilterDimensions = useMemo(() => {
-    if (filterType === 'Todos') {
-      return Array.from(new Set([...DIMENSIONS['Funcionário'], ...DIMENSIONS['Gestor']])).sort()
-    }
-    return DIMENSIONS[filterType as 'Funcionário' | 'Gestor']
-  }, [filterType])
+  const filteredDimensions = useMemo(() => {
+    return dimensions.filter((d) => filterType === 'Todos' || d.type === filterType)
+  }, [dimensions, filterType])
 
-  // Handle filter type change to reset dimension filter if needed
-  const handleFilterTypeChange = (val: string) => {
-    setFilterType(val)
-    setFilterDimension('Todos')
-  }
-
-  const filteredCriteria = useMemo(() => {
-    return criteria.filter((c) => {
-      const matchType = filterType === 'Todos' || c.type === filterType
-      const matchDim = filterDimension === 'Todos' || c.dimension === filterDimension
-      return matchType && matchDim
-    })
-  }, [criteria, filterType, filterDimension])
-
-  const availableFormDimensions = useMemo(() => {
-    return DIMENSIONS[formData.type] || []
-  }, [formData.type])
-
-  const handleEdit = (c: Criterion) => {
+  const handleEdit = (d: Dimension) => {
     setFormData({
-      name: c.name,
-      dimension: c.dimension,
-      type: c.type,
-      weight: c.weight,
-      status: c.status,
+      name: d.name,
+      description: d.description,
+      type: d.type,
+      weight: d.weight,
+      status: d.status,
     })
-    setEditingId(c.id)
+    setEditingId(d.id)
     setDialogOpen(true)
   }
 
   const handleNew = () => {
-    setFormData({ name: '', dimension: '', type: 'Funcionário', weight: 0, status: 'Ativo' })
+    setFormData({ name: '', description: '', type: 'Funcionário', weight: 0, status: 'Ativo' })
     setEditingId(null)
     setDialogOpen(true)
   }
 
-  const handleTypeChange = (newType: 'Funcionário' | 'Gestor') => {
-    setFormData({ ...formData, type: newType, dimension: '' }) // Reset dimension when type changes
-  }
-
   const handleSave = () => {
-    if (!formData.name || !formData.dimension) {
+    if (!formData.name || !formData.description) {
       return toast({
         title: 'Campos Obrigatórios',
-        description: 'Preencha o nome e selecione uma dimensão.',
+        description: 'Preencha o nome e a descrição da dimensão.',
         variant: 'destructive',
       })
     }
@@ -177,46 +150,45 @@ export default function CriteriosTab() {
       })
     }
 
-    const newCriterionData = { ...formData, weight: weightValue }
+    const newDimensionData = { ...formData, weight: weightValue }
 
     if (editingId) {
-      setCriteria(
-        criteria.map((c) => (c.id === editingId ? { ...newCriterionData, id: editingId } : c)),
+      setDimensions(
+        dimensions.map((d) => (d.id === editingId ? { ...newDimensionData, id: editingId } : d)),
       )
     } else {
-      setCriteria([...criteria, { ...newCriterionData, id: Math.random().toString() }])
+      setDimensions([...dimensions, { ...newDimensionData, id: Math.random().toString() }])
     }
 
     toast({
       title: 'Sucesso',
       description: editingId
-        ? 'Critério atualizado com sucesso.'
-        : 'Novo critério adicionado ao sistema.',
+        ? 'Dimensão atualizada com sucesso.'
+        : 'Nova dimensão adicionada ao sistema.',
     })
     setDialogOpen(false)
   }
 
   const handleDelete = () => {
-    if (deletingId) setCriteria(criteria.filter((c) => c.id !== deletingId))
+    if (deletingId) setDimensions(dimensions.filter((d) => d.id !== deletingId))
     setDeleteDialogOpen(false)
-    toast({ title: 'Removido', description: 'O critério foi deletado permanentemente.' })
+    toast({ title: 'Removida', description: 'A dimensão foi deletada permanentemente.' })
   }
 
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
         <div>
-          <CardTitle className="text-xl">Critérios e Pesos</CardTitle>
+          <CardTitle className="text-xl">Dimensões de Avaliação</CardTitle>
           <CardDescription>
-            Gerencie os parâmetros, dimensões e o impacto percentual de cada critério nas
-            avaliações.
+            Gerencie as dimensões, descrições e o impacto percentual nas avaliações.
           </CardDescription>
         </div>
         <Button
           onClick={handleNew}
           className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto transition-transform active:scale-[0.98]"
         >
-          <Plus className="h-4 w-4 mr-2" /> Adicionar Critério
+          <Plus className="h-4 w-4 mr-2" /> Adicionar Dimensão
         </Button>
       </CardHeader>
       <CardContent className="space-y-4 px-0 md:px-6">
@@ -224,7 +196,7 @@ export default function CriteriosTab() {
         <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
           <div className="flex items-center gap-2 w-full sm:w-[200px]">
             <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
-            <Select value={filterType} onValueChange={handleFilterTypeChange}>
+            <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger className="focus:ring-[#ea5543]">
                 <SelectValue placeholder="Tipo de Avaliado" />
               </SelectTrigger>
@@ -232,23 +204,6 @@ export default function CriteriosTab() {
                 <SelectItem value="Todos">Todos os tipos</SelectItem>
                 <SelectItem value="Funcionário">Funcionário</SelectItem>
                 <SelectItem value="Gestor">Gestor</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-[220px]">
-            <Layers className="h-4 w-4 text-muted-foreground shrink-0" />
-            <Select value={filterDimension} onValueChange={setFilterDimension}>
-              <SelectTrigger className="focus:ring-[#ea5543]">
-                <SelectValue placeholder="Filtrar por Dimensão" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Todos">Todas as Dimensões</SelectItem>
-                {availableFilterDimensions.map((dim) => (
-                  <SelectItem key={dim} value={dim}>
-                    {dim}
-                  </SelectItem>
-                ))}
               </SelectContent>
             </Select>
           </div>
@@ -260,7 +215,7 @@ export default function CriteriosTab() {
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
-                <TableHead>Dimensão</TableHead>
+                <TableHead className="w-[35%]">Descrição</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Peso %</TableHead>
                 <TableHead>Status</TableHead>
@@ -268,19 +223,23 @@ export default function CriteriosTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredCriteria.length === 0 ? (
+              {filteredDimensions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                    Nenhum critério encontrado com os filtros atuais.
+                    Nenhuma dimensão encontrada com os filtros atuais.
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredCriteria.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.dimension}</TableCell>
+                filteredDimensions.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell className="font-medium">{d.name}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs max-w-[200px] sm:max-w-[300px]">
+                      <div className="line-clamp-2 whitespace-normal" title={d.description}>
+                        {d.description}
+                      </div>
+                    </TableCell>
                     <TableCell>
-                      {c.type === 'Gestor' ? (
+                      {d.type === 'Gestor' ? (
                         <Badge className="bg-[#ee725f]/10 text-[#ee725f] hover:bg-[#ee725f]/20 border-none">
                           <ShieldAlert className="w-3 h-3 mr-1" /> Gestor
                         </Badge>
@@ -295,11 +254,11 @@ export default function CriteriosTab() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground">{c.weight}%</span>
+                        <span className="font-semibold text-foreground">{d.weight}%</span>
                         <div className="h-1.5 w-12 bg-secondary/20 rounded-full overflow-hidden hidden lg:block">
                           <div
                             className="h-full bg-[#ea5543] rounded-full"
-                            style={{ width: `${c.weight}%` }}
+                            style={{ width: `${d.weight}%` }}
                           />
                         </div>
                       </div>
@@ -308,19 +267,19 @@ export default function CriteriosTab() {
                       <Badge
                         variant="outline"
                         className={
-                          c.status === 'Ativo'
+                          d.status === 'Ativo'
                             ? 'text-emerald-600 border-emerald-200 bg-emerald-50'
                             : 'text-muted-foreground'
                         }
                       >
-                        {c.status}
+                        {d.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => handleEdit(c)}
+                        onClick={() => handleEdit(d)}
                         className="hover:bg-muted/80 text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-4 w-4" />
@@ -329,7 +288,7 @@ export default function CriteriosTab() {
                         variant="ghost"
                         size="icon"
                         onClick={() => {
-                          setDeletingId(c.id)
+                          setDeletingId(d.id)
                           setDeleteDialogOpen(true)
                         }}
                         className="text-destructive hover:bg-destructive/10"
@@ -347,23 +306,33 @@ export default function CriteriosTab() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[450px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>
-              {editingId ? 'Editar Critério' : 'Novo Critério de Avaliação'}
+              {editingId ? 'Editar Dimensão' : 'Nova Dimensão de Avaliação'}
             </DialogTitle>
             <DialogDescription>
-              Configure os detalhes e o peso deste critério para o cálculo final.
+              Configure os detalhes e o peso desta dimensão para o cálculo final.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
-              <Label>Nome do Critério</Label>
+              <Label>Nome da Dimensão</Label>
               <Input
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ex: Comunicação Interpessoal"
+                placeholder="Ex: Comportamental"
                 className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Descrição</Label>
+              <Textarea
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Descreva o que será avaliado nesta dimensão..."
+                className="focus-visible:ring-[#ea5543] min-h-[80px]"
               />
             </div>
 
@@ -372,7 +341,9 @@ export default function CriteriosTab() {
                 <Label>Tipo de Avaliado</Label>
                 <Select
                   value={formData.type}
-                  onValueChange={(val: 'Funcionário' | 'Gestor') => handleTypeChange(val)}
+                  onValueChange={(val: 'Funcionário' | 'Gestor') =>
+                    setFormData({ ...formData, type: val })
+                  }
                 >
                   <SelectTrigger className="focus:ring-[#ea5543]">
                     <SelectValue />
@@ -384,27 +355,6 @@ export default function CriteriosTab() {
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label>Dimensão</Label>
-                <Select
-                  value={formData.dimension}
-                  onValueChange={(val) => setFormData({ ...formData, dimension: val })}
-                >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableFormDimensions.map((dim) => (
-                      <SelectItem key={dim} value={dim}>
-                        {dim}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Peso (%)</Label>
                 <div className="relative">
@@ -425,21 +375,22 @@ export default function CriteriosTab() {
                   <span className="absolute right-3 top-2.5 text-muted-foreground text-sm">%</span>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(val: any) => setFormData({ ...formData, status: val })}
-                >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Ativo">Ativo</SelectItem>
-                    <SelectItem value="Inativo">Inativo</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select
+                value={formData.status}
+                onValueChange={(val: any) => setFormData({ ...formData, status: val })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Ativo">Ativo</SelectItem>
+                  <SelectItem value="Inativo">Inativo</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
@@ -447,7 +398,7 @@ export default function CriteriosTab() {
               Cancelar
             </Button>
             <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white">
-              {editingId ? 'Salvar Alterações' : 'Criar Critério'}
+              {editingId ? 'Salvar Alterações' : 'Criar Dimensão'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -459,7 +410,7 @@ export default function CriteriosTab() {
           <AlertDialogHeader>
             <AlertDialogTitle>Tem certeza absoluta?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O critério será removido permanentemente e não
+              Esta ação não pode ser desfeita. A dimensão será removida permanentemente e não
               afetará avaliações passadas.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -469,7 +420,7 @@ export default function CriteriosTab() {
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Deletar Critério
+              Deletar Dimensão
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
