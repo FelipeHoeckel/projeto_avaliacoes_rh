@@ -1,4 +1,3 @@
-/* Main App Component - Handles routing (using react-router-dom), query client and other providers - use this file to add all routes */
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
@@ -6,9 +5,12 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import Index from './pages/Index'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
-
-// ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
-// AVOID REMOVING ANY CONTEXT PROVIDERS FROM THIS FILE (e.g. TooltipProvider, Toaster, Sonner)
+import Cadastros from './pages/Cadastros'
+import Avaliacoes from './pages/Avaliacoes'
+import PDI from './pages/PDI'
+import PDC from './pages/PDC'
+import Relatorios from './pages/Relatorios'
+import Configuracoes from './pages/Configuracoes'
 
 const App = () => (
   <BrowserRouter future={{ v7_startTransition: false, v7_relativeSplatPath: false }}>
@@ -16,9 +18,14 @@ const App = () => (
       <Toaster />
       <Sonner />
       <Routes>
+        <Route path="/" element={<Index />} />
         <Route element={<Layout />}>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES MUST BE ADDED HERE */}
+          <Route path="/cadastros" element={<Cadastros />} />
+          <Route path="/avaliacoes" element={<Avaliacoes />} />
+          <Route path="/pdi" element={<PDI />} />
+          <Route path="/pdc" element={<PDC />} />
+          <Route path="/relatorios" element={<Relatorios />} />
+          <Route path="/configuracoes" element={<Configuracoes />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>
