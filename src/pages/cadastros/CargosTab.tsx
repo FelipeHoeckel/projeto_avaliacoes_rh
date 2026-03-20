@@ -35,20 +35,10 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
-const sectorsList = [
-  'Financeiro',
-  'Recursos Humanos',
-  'Tecnologia',
-  'Marketing',
-  'Produto',
-  'Vendas',
-]
-
 const initialCargos = [
   {
     id: 1,
     name: 'Desenvolvedor Frontend Sênior',
-    sector: 'Tecnologia',
     description: 'Desenvolvimento e manutenção de interfaces web utilizando React e TypeScript.',
     isManager: false,
     status: 'Ativo',
@@ -56,7 +46,6 @@ const initialCargos = [
   {
     id: 2,
     name: 'Gerente de Recursos Humanos',
-    sector: 'Recursos Humanos',
     description: 'Gestão estratégica de pessoas, recrutamento, seleção e desenvolvimento.',
     isManager: true,
     status: 'Ativo',
@@ -64,7 +53,6 @@ const initialCargos = [
   {
     id: 3,
     name: 'Analista Financeiro Pleno',
-    sector: 'Financeiro',
     description: 'Gestão de contas a pagar e receber, fluxo de caixa e relatórios financeiros.',
     isManager: false,
     status: 'Ativo',
@@ -72,7 +60,6 @@ const initialCargos = [
   {
     id: 4,
     name: 'Diretor de Tecnologia (CTO)',
-    sector: 'Tecnologia',
     description: 'Liderança da estratégia tecnológica e gestão de todas as equipes de engenharia.',
     isManager: true,
     status: 'Ativo',
@@ -80,7 +67,6 @@ const initialCargos = [
   {
     id: 5,
     name: 'Assistente de Marketing',
-    sector: 'Marketing',
     description: 'Apoio em campanhas, redes sociais e criação de conteúdo básico.',
     isManager: false,
     status: 'Inativo',
@@ -95,17 +81,12 @@ export default function CargosTab() {
 
   const [formData, setFormData] = useState({
     name: '',
-    sector: '',
     description: '',
     isManager: false,
     status: 'Ativo',
   })
 
-  const filtered = cargos.filter(
-    (c) =>
-      c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.sector.toLowerCase().includes(searchTerm.toLowerCase()),
-  )
+  const filtered = cargos.filter((c) => c.name.toLowerCase().includes(searchTerm.toLowerCase()))
 
   const openDialog = (cargo?: (typeof initialCargos)[0]) => {
     if (cargo) {
@@ -113,13 +94,13 @@ export default function CargosTab() {
       setFormData(cargo)
     } else {
       setEditingId(null)
-      setFormData({ name: '', sector: '', description: '', isManager: false, status: 'Ativo' })
+      setFormData({ name: '', description: '', isManager: false, status: 'Ativo' })
     }
     setIsDialogOpen(true)
   }
 
   const handleSave = () => {
-    if (!formData.name || !formData.sector) return
+    if (!formData.name) return
     if (editingId) {
       setCargos(cargos.map((c) => (c.id === editingId ? { ...formData, id: editingId } : c)))
     } else {
@@ -138,7 +119,7 @@ export default function CargosTab() {
         <div className="relative max-w-sm w-full">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
           <Input
-            placeholder="Buscar por cargo ou setor..."
+            placeholder="Buscar por cargo..."
             className="pl-9"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -158,7 +139,6 @@ export default function CargosTab() {
             <TableHeader>
               <TableRow>
                 <TableHead className="text-[#6b7280]">Nome</TableHead>
-                <TableHead className="text-[#6b7280]">Setor</TableHead>
                 <TableHead className="text-[#6b7280]">Descrição</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
@@ -169,7 +149,6 @@ export default function CargosTab() {
               {filtered.map((cargo) => (
                 <TableRow key={cargo.id} className="group hover:bg-muted/50 transition-colors">
                   <TableCell className="font-medium text-foreground">{cargo.name}</TableCell>
-                  <TableCell className="text-[#6b7280]">{cargo.sector}</TableCell>
                   <TableCell
                     className="text-[#6b7280] max-w-[250px] truncate"
                     title={cargo.description}
@@ -228,7 +207,7 @@ export default function CargosTab() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[#6b7280]">
                     Nenhum cargo encontrado.
                   </TableCell>
                 </TableRow>
@@ -254,24 +233,6 @@ export default function CargosTab() {
                 placeholder="Ex: Desenvolvedor Pleno"
                 className="focus-visible:ring-[#ea5543]"
               />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Setor</Label>
-              <Select
-                value={formData.sector}
-                onValueChange={(v) => setFormData({ ...formData, sector: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um setor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {sectorsList.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             <div className="space-y-2">
               <Label className="text-[#6b7280]">Descrição</Label>
