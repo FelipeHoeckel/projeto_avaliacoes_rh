@@ -42,7 +42,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
 import { useToast } from '@/hooks/use-toast'
+import { RichTextEditor } from '@/components/RichTextEditor'
+import { cn } from '@/lib/utils'
 
 const performanceOptions = [
   'Atingimento de Metas',
@@ -76,6 +84,21 @@ type Descritivo = {
   performance: string[]
   potential: string[]
   criteria: Criterion[]
+  missao?: string
+  atividadesEspecificas?: string
+  atividadesGerais?: string
+  competenciaTecnica?: string
+  habilidades?: string
+  autonomia?: string
+}
+
+const defaultDescFields = {
+  missao: '',
+  atividadesEspecificas: '',
+  atividadesGerais: '',
+  competenciaTecnica: '',
+  habilidades: '',
+  autonomia: '',
 }
 
 const initialData: Descritivo[] = [
@@ -89,6 +112,17 @@ const initialData: Descritivo[] = [
       { id: 'c1', title: 'Qualidade do Código e Boas Práticas', dimension: 'Técnica' },
       { id: 'c2', title: 'Comunicação e Trabalho em Equipe', dimension: 'Comportamental' },
     ],
+    missao:
+      '<b>Liderar</b> o desenvolvimento de interfaces de usuário escaláveis, responsivas e de alta performance.',
+    atividadesEspecificas:
+      '<ul><li>Desenvolver novas funcionalidades usando React.</li><li>Revisar código de outros desenvolvedores.</li><li>Otimizar performance de carregamento.</li></ul>',
+    atividadesGerais:
+      '<ul><li>Participar de reuniões de planejamento.</li><li>Documentar arquitetura do front-end.</li></ul>',
+    competenciaTecnica:
+      '<div>Graduação em Ciência da Computação ou afins.<br>Experiência de no mínimo 5 anos com desenvolvimento Frontend.<br>Proficiência em <span style="color: #ea5543;">TypeScript e React</span>.</div>',
+    habilidades:
+      '<div>Excelente comunicação, capacidade de resolução de problemas complexos e mentoria de desenvolvedores júniores.</div>',
+    autonomia: '<div>Alta autonomia técnica para decisões de arquitetura Frontend.</div>',
   },
   {
     id: 2,
@@ -100,6 +134,7 @@ const initialData: Descritivo[] = [
       { id: 'c3', title: 'Engajamento da Equipe', dimension: 'Liderança' },
       { id: 'c4', title: 'Planejamento de Contratações', dimension: 'Visão Estratégica' },
     ],
+    ...defaultDescFields,
   },
   {
     id: 3,
@@ -108,6 +143,7 @@ const initialData: Descritivo[] = [
     performance: ['Entrega no Prazo', 'Resolução de Problemas'],
     potential: ['Visão Sistêmica'],
     criteria: [{ id: 'c5', title: 'Acuracidade nos Relatórios', dimension: 'Técnica' }],
+    ...defaultDescFields,
   },
   {
     id: 4,
@@ -116,6 +152,7 @@ const initialData: Descritivo[] = [
     performance: ['Atingimento de Metas', 'Satisfação do Cliente'],
     potential: ['Liderança', 'Inovação', 'Visão Sistêmica'],
     criteria: [],
+    ...defaultDescFields,
   },
   {
     id: 5,
@@ -124,6 +161,7 @@ const initialData: Descritivo[] = [
     performance: ['Entrega no Prazo'],
     potential: ['Adaptabilidade', 'Proatividade'],
     criteria: [],
+    ...defaultDescFields,
   },
 ]
 
@@ -203,15 +241,42 @@ export default function DescritivosTab() {
     d.cargoName.toLowerCase().includes(searchTerm.toLowerCase()),
   )
 
-  const openDialog = (desc: Descritivo) => {
-    setFormData({ ...desc, criteria: desc.criteria || [] })
+  const openDialog = (desc?: Descritivo) => {
+    if (desc) {
+      setFormData({ ...defaultDescFields, ...desc, criteria: desc.criteria || [] })
+    } else {
+      setFormData({
+        id: Date.now(),
+        cargoName: '',
+        competencies: '',
+        performance: [],
+        potential: [],
+        criteria: [],
+        ...defaultDescFields,
+      })
+    }
     setIsDialogOpen(true)
   }
 
   const handleSave = () => {
-    setDescriptions(descriptions.map((d) => (d.id === formData.id ? formData : d)))
+    if (!formData.cargoName) {
+      toast({
+        title: 'Atenção',
+        description: 'O nome do cargo é obrigatório.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const isExisting = descriptions.some((d) => d.id === formData.id)
+    if (isExisting) {
+      setDescriptions(descriptions.map((d) => (d.id === formData.id ? formData : d)))
+    } else {
+      setDescriptions([...descriptions, formData])
+    }
+
     setIsDialogOpen(false)
-    toast({ title: 'Sucesso', description: 'Descritivo de função atualizado.' })
+    toast({ title: 'Sucesso', description: 'Descritivo de função salvo.' })
   }
 
   // Group criteria by dimension for visual grouping
@@ -267,6 +332,8 @@ export default function DescritivosTab() {
     setCritToDelete(null)
   }
 
+  const isEditingExisting = descriptions.some((d) => d.id === formData.id)
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between gap-4">
@@ -279,6 +346,12 @@ export default function DescritivosTab() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+        <Button
+          onClick={() => openDialog()}
+          className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+        >
+          <Plus className="w-4 h-4 mr-1.5" /> Novo Descritivo
+        </Button>
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
@@ -334,47 +407,144 @@ export default function DescritivosTab() {
 
       {/* Main Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[800px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b shrink-0 bg-background">
             <DialogTitle className="text-xl text-foreground">
-              Editar Descritivo de Função
+              {isEditingExisting ? 'Editar Descritivo de Função' : 'Novo Descritivo de Função'}
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Cargo</Label>
-              <Input
-                value={formData.cargoName}
-                readOnly
-                className="bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
-              <Input
-                value={formData.competencies}
-                onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
-                placeholder="Ex: Liderança, Comunicação, React..."
-                className="focus-visible:ring-[#ea5543]"
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <MultiSelect
-                label="Critérios de Performance"
-                options={performanceOptions}
-                selected={formData.performance}
-                onChange={(val) => setFormData({ ...formData, performance: val })}
-              />
-              <MultiSelect
-                label="Critérios de Potencial"
-                options={potentialOptions}
-                selected={formData.potential}
-                onChange={(val) => setFormData({ ...formData, potential: val })}
-              />
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-background">
+            {/* Basic Info */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">Cargo</Label>
+                <Input
+                  value={formData.cargoName}
+                  onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
+                  readOnly={isEditingExisting}
+                  placeholder="Ex: Analista de Sistemas"
+                  className={cn(
+                    'focus-visible:ring-[#ea5543]',
+                    isEditingExisting &&
+                      'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
+                  )}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
+                <Input
+                  value={formData.competencies}
+                  onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
+                  placeholder="Ex: Liderança, Comunicação, React..."
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <MultiSelect
+                  label="Critérios de Performance"
+                  options={performanceOptions}
+                  selected={formData.performance}
+                  onChange={(val) => setFormData({ ...formData, performance: val })}
+                />
+                <MultiSelect
+                  label="Critérios de Potencial"
+                  options={potentialOptions}
+                  selected={formData.potential}
+                  onChange={(val) => setFormData({ ...formData, potential: val })}
+                />
+              </div>
             </div>
 
-            {/* New Criteria Management Section */}
-            <div className="mt-8 pt-6 border-t border-border space-y-4">
+            {/* Advanced Rich Text Sections */}
+            <div className="space-y-3">
+              <div>
+                <Label className="text-base font-semibold text-foreground">
+                  Detalhamento Avançado
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  Preencha as informações ricas sobre a função para maior clareza.
+                </p>
+              </div>
+              <Accordion
+                type="multiple"
+                className="w-full bg-muted/20 border rounded-lg px-4 shadow-sm"
+              >
+                <AccordionItem value="missao">
+                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
+                    Missão do Cargo
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4">
+                    <RichTextEditor
+                      value={formData.missao || ''}
+                      onChange={(val) => setFormData({ ...formData, missao: val })}
+                      placeholder="Descreva a missão principal do cargo..."
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="atividades">
+                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
+                    Atividades
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-6 pb-4">
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Atividades Específicas</Label>
+                      <RichTextEditor
+                        value={formData.atividadesEspecificas || ''}
+                        onChange={(val) => setFormData({ ...formData, atividadesEspecificas: val })}
+                        placeholder="Quais são as atividades específicas..."
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Atividades Gerais</Label>
+                      <RichTextEditor
+                        value={formData.atividadesGerais || ''}
+                        onChange={(val) => setFormData({ ...formData, atividadesGerais: val })}
+                        placeholder="Quais são as atividades gerais..."
+                      />
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="requisitos" className="border-b-0">
+                  <AccordionTrigger className="hover:no-underline hover:text-[#ea5543]">
+                    Requisitos e Perfil
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-6 pb-4">
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">
+                        Competência Técnica (Escolaridade/Experiência)
+                      </Label>
+                      <RichTextEditor
+                        value={formData.competenciaTecnica || ''}
+                        onChange={(val) => setFormData({ ...formData, competenciaTecnica: val })}
+                        placeholder="Escolaridade, cursos, experiência necessária..."
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Habilidades/Aptidões/Atitudes</Label>
+                      <RichTextEditor
+                        value={formData.habilidades || ''}
+                        onChange={(val) => setFormData({ ...formData, habilidades: val })}
+                        placeholder="Soft skills e atitudes desejadas..."
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Autonomia</Label>
+                      <RichTextEditor
+                        value={formData.autonomia || ''}
+                        onChange={(val) => setFormData({ ...formData, autonomia: val })}
+                        placeholder="Qual o nível de autonomia do cargo..."
+                      />
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+
+            {/* Criteria Management Section */}
+            <div className="pt-6 border-t border-border space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <Label className="text-base font-semibold text-foreground">
@@ -469,7 +639,7 @@ export default function DescritivosTab() {
               </div>
             </div>
           </div>
-          <DialogFooter className="pt-2">
+          <DialogFooter className="p-6 pt-4 border-t shrink-0 bg-muted/10">
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
