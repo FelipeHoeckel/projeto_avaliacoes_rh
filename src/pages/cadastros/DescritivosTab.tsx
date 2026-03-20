@@ -52,6 +52,7 @@ type Criterion = {
 type Descritivo = {
   id: number
   cargoName: string
+  cbo?: string
   competencies: string
   criteria: Criterion[]
   missao?: string
@@ -63,6 +64,7 @@ type Descritivo = {
 }
 
 const defaultDescFields = {
+  cbo: '',
   missao: '',
   atividadesEspecificas: '',
   atividadesGerais: '',
@@ -75,6 +77,7 @@ const initialData: Descritivo[] = [
   {
     id: 1,
     cargoName: 'Desenvolvedor Frontend Sênior',
+    cbo: '3171-10',
     competencies: 'React, TypeScript, UI/UX, CSS',
     criteria: [
       { id: 'c1', title: 'Qualidade do Código e Boas Práticas', dimension: 'Técnica' },
@@ -95,6 +98,7 @@ const initialData: Descritivo[] = [
   {
     id: 2,
     cargoName: 'Gerente de Recursos Humanos',
+    cbo: '1422-05',
     competencies: 'Gestão de Conflitos, Recrutamento, Feedback',
     criteria: [
       { id: 'c3', title: 'Engajamento da Equipe', dimension: 'Liderança' },
@@ -105,6 +109,7 @@ const initialData: Descritivo[] = [
   {
     id: 3,
     cargoName: 'Analista Financeiro Pleno',
+    cbo: '2522-10',
     competencies: 'Excel Avançado, Conciliação, Matemática Financeira',
     criteria: [{ id: 'c5', title: 'Acuracidade nos Relatórios', dimension: 'Técnica' }],
     ...defaultDescFields,
@@ -315,19 +320,30 @@ export default function DescritivosTab() {
               >
                 {/* Basic Info */}
                 <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Cargo</Label>
-                    <Input
-                      value={formData.cargoName}
-                      onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
-                      readOnly={isEditingExisting}
-                      placeholder="Ex: Analista de Sistemas"
-                      className={cn(
-                        'focus-visible:ring-[#ea5543] border-[#f9c3ad]/50',
-                        isEditingExisting &&
-                          'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
-                      )}
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px] gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Cargo</Label>
+                      <Input
+                        value={formData.cargoName}
+                        onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
+                        readOnly={isEditingExisting}
+                        placeholder="Ex: Analista de Sistemas"
+                        className={cn(
+                          'focus-visible:ring-[#ea5543] border-[#f9c3ad]/50',
+                          isEditingExisting &&
+                            'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
+                        )}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">CBO</Label>
+                      <Input
+                        value={formData.cbo || ''}
+                        onChange={(e) => setFormData({ ...formData, cbo: e.target.value })}
+                        placeholder="Ex: 2124-05"
+                        className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
