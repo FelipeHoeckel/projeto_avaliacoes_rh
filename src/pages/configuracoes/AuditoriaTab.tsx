@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { CalendarIcon, FilterX, Search } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { CalendarIcon, FilterX, Search, History } from 'lucide-react'
 import { format, isSameDay } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { supabase } from '@/lib/supabase/client'
 
 interface AuditLog {
   id: string
@@ -136,12 +137,44 @@ const MOCK_AUDIT_LOGS: AuditLog[] = [
 ]
 
 export default function AuditoriaTab() {
-  const [logs] = useState<AuditLog[]>(MOCK_AUDIT_LOGS)
+  const [logs, setLogs] = useState<AuditLog[]>(MOCK_AUDIT_LOGS)
   const [search, setSearch] = useState('')
   const [filterUser, setFilterUser] = useState<string>('all')
   const [filterEntity, setFilterEntity] = useState<string>('all')
   const [filterAction, setFilterAction] = useState<string>('all')
   const [filterDate, setFilterDate] = useState<Date | undefined>(undefined)
+
+  useEffect(() => {
+    const fetchAuditLogs = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('audit_log' as any)
+          .select('*')
+          .order('timestamp', { ascending: false })
+
+        if (!error && data && data.length > 0) {
+          const formattedData: AuditLog[] = data.map((item: any) => ({
+            id: item.id,
+            user_id: item.user_id || 'unknown',
+            user_name: 'Usuário do Sistema',
+            timestamp: item.timestamp,
+            entity_type: item.entity_type,
+            entity_id: item.entity_id,
+            entity_name: item.entity_name,
+            field_changed: item.field_changed,
+            old_value: item.old_value || 'N/A',
+            new_value: item.new_value || 'N/A',
+            action: item.action as any,
+          }))
+          setLogs(formattedData)
+        }
+      } catch (err) {
+        console.error('Error fetching audit logs:', err)
+      }
+    }
+
+    fetchAuditLogs()
+  }, [])
 
   const uniqueUsers = useMemo(() => Array.from(new Set(logs.map((l) => l.user_name))), [logs])
   const uniqueEntities = useMemo(() => Array.from(new Set(logs.map((l) => l.entity_type))), [logs])

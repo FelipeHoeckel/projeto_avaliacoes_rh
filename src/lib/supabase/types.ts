@@ -9,6 +9,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      colaboradores: {
+        Row: {
+          cpf: string | null
+          created_at: string
+          email: string | null
+          id: string
+          nome: string
+          telefone: string | null
+        }
+        Insert: {
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nome: string
+          telefone?: string | null
+        }
+        Update: {
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nome?: string
+          telefone?: string | null
+        }
+        Relationships: []
+      }
       criterios_avaliacao: {
         Row: {
           created_at: string
@@ -116,6 +143,116 @@ export type Database = {
           nome?: string
         }
         Relationships: []
+      }
+      historico_cargos: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          data_ingresso: string
+          descritivo_funcao_id: string
+          id: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          data_ingresso: string
+          descritivo_funcao_id: string
+          id?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          data_ingresso?: string
+          descritivo_funcao_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'historico_cargos_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'historico_cargos_descritivo_funcao_id_fkey'
+            columns: ['descritivo_funcao_id']
+            isOneToOne: false
+            referencedRelation: 'descritivos_funcao'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      historico_contratos: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          data_contratacao: string
+          data_desligamento: string | null
+          id: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          data_contratacao: string
+          data_desligamento?: string | null
+          id?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          data_contratacao?: string
+          data_desligamento?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'historico_contratos_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      historico_setores: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          data_ingresso: string
+          id: string
+          setor_id: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          data_ingresso: string
+          id?: string
+          setor_id: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          data_ingresso?: string
+          id?: string
+          setor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'historico_setores_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'historico_setores_setor_id_fkey'
+            columns: ['setor_id']
+            isOneToOne: false
+            referencedRelation: 'setores'
+            referencedColumns: ['id']
+          },
+        ]
       }
       setores: {
         Row: {
@@ -296,6 +433,13 @@ export const Constants = {
 // --- COLUMN TYPES (actual PostgreSQL types) ---
 // Use this to know the real database type when writing migrations.
 // "string" in TypeScript types above may be uuid, text, varchar, timestamptz, etc.
+// Table: colaboradores
+//   id: uuid (not null, default: gen_random_uuid())
+//   nome: character varying (not null)
+//   cpf: character varying (nullable)
+//   email: character varying (nullable)
+//   telefone: character varying (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -321,6 +465,24 @@ export const Constants = {
 //   nome: character varying (not null)
 //   descricao: text (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: historico_cargos
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   descritivo_funcao_id: uuid (not null)
+//   data_ingresso: date (not null)
+//   created_at: timestamp with time zone (not null, default: now())
+// Table: historico_contratos
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   data_contratacao: date (not null)
+//   data_desligamento: date (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
+// Table: historico_setores
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   setor_id: uuid (not null)
+//   data_ingresso: date (not null)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: setores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -329,6 +491,9 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 
 // --- CONSTRAINTS ---
+// Table: colaboradores
+//   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
+//   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
 // Table: criterios_avaliacao
 //   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
 //   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
@@ -337,11 +502,32 @@ export const Constants = {
 //   PRIMARY KEY descritivos_funcao_pkey: PRIMARY KEY (id)
 // Table: dimensoes_avaliacao
 //   PRIMARY KEY dimensoes_avaliacao_pkey: PRIMARY KEY (id)
+// Table: historico_cargos
+//   FOREIGN KEY historico_cargos_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   FOREIGN KEY historico_cargos_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE RESTRICT
+//   PRIMARY KEY historico_cargos_pkey: PRIMARY KEY (id)
+// Table: historico_contratos
+//   FOREIGN KEY historico_contratos_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY historico_contratos_pkey: PRIMARY KEY (id)
+// Table: historico_setores
+//   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
 // Table: setores
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
 
 // --- ROW LEVEL SECURITY POLICIES ---
+// Table: colaboradores
+//   Policy "Allow authenticated users to delete colaboradores" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: criterios_avaliacao
 //   Policy "Allow authenticated users to delete criterios_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -372,6 +558,36 @@ export const Constants = {
 //   Policy "Allow authenticated users to update dimensoes_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: historico_cargos
+//   Policy "Allow authenticated users to delete historico_cargos" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert historico_cargos" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read historico_cargos" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update historico_cargos" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: historico_contratos
+//   Policy "Allow authenticated users to delete historico_contratos" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert historico_contratos" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read historico_contratos" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update historico_contratos" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: historico_setores
+//   Policy "Allow authenticated users to delete historico_setores" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert historico_setores" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read historico_setores" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update historico_setores" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: setores
 //   Policy "Allow authenticated users to delete setores" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -384,6 +600,8 @@ export const Constants = {
 //     WITH CHECK: true
 
 // --- INDEXES ---
+// Table: colaboradores
+//   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 // Table: criterios_avaliacao
 //   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
 // Table: descritivos_funcao
@@ -391,6 +609,12 @@ export const Constants = {
 //   CREATE INDEX idx_descritivos_funcao_nome ON public.descritivos_funcao USING btree (nome)
 // Table: dimensoes_avaliacao
 //   CREATE INDEX idx_dimensoes_avaliacao_nome ON public.dimensoes_avaliacao USING btree (nome)
+// Table: historico_cargos
+//   CREATE INDEX idx_historico_cargos_colaborador ON public.historico_cargos USING btree (colaborador_id)
+// Table: historico_contratos
+//   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
+// Table: historico_setores
+//   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
 // Table: setores
 //   CREATE INDEX idx_setores_ativo ON public.setores USING btree (ativo)
 //   CREATE INDEX idx_setores_nome ON public.setores USING btree (nome)
