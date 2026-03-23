@@ -68,17 +68,43 @@ export type Contract = {
   terminationDate: Date | null
 }
 
+const formatCPF = (value: string) => {
+  return value
+    .replace(/\D/g, '')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})/, '$1-$2')
+    .replace(/(-\d{2})\d+?$/, '$1')
+}
+
+const formatPhone = (value: string) => {
+  return value
+    .replace(/\D/g, '')
+    .replace(/(\d{2})(\d)/, '($1) $2')
+    .replace(/(\d{5})(\d)/, '$1-$2')
+    .replace(/(-\d{4})\d+?$/, '$1')
+}
+
+const getEmployeeStatus = (contracts: Contract[]) => {
+  return contracts.some((c) => !c.terminationDate) ? 'Ativo' : 'Inativo'
+}
+
+const getAdmissionDate = (contracts: Contract[]) => {
+  if (contracts.length === 0) return null
+  const sorted = [...contracts].sort((a, b) => a.hireDate.getTime() - b.hireDate.getTime())
+  return sorted[0].hireDate
+}
+
 const initialEmployees = [
   {
     id: 'emp-1',
     name: 'Carlos Eduardo',
     email: 'carlos.eduardo@empresa.com',
+    cpf: '111.222.333-44',
+    phone: '(11) 99999-9999',
     roleId: 'desc-1',
     departmentId: 'sec-1',
-    admissionDate: new Date('2022-03-15'),
-    manager: 'Roberto Almeida',
     isManager: false,
-    status: 'Ativo',
     avatarSeed: '1',
     contracts: [
       {
@@ -97,12 +123,11 @@ const initialEmployees = [
     id: 'emp-2',
     name: 'Mariana Costa',
     email: 'mariana.costa@empresa.com',
+    cpf: '222.333.444-55',
+    phone: '(11) 98888-8888',
     roleId: 'desc-2',
     departmentId: 'sec-2',
-    admissionDate: new Date('2023-06-01'),
-    manager: 'Ana Souza',
     isManager: false,
-    status: 'Inativo',
     avatarSeed: '20',
     contracts: [
       {
@@ -116,12 +141,11 @@ const initialEmployees = [
     id: 'emp-3',
     name: 'Roberto Almeida',
     email: 'roberto.almeida@empresa.com',
+    cpf: '333.444.555-66',
+    phone: '(11) 97777-7777',
     roleId: 'desc-4',
     departmentId: 'sec-1',
-    admissionDate: new Date('2020-01-10'),
-    manager: 'Nenhum',
     isManager: true,
-    status: 'Ativo',
     avatarSeed: '3',
     contracts: [
       {
@@ -135,12 +159,11 @@ const initialEmployees = [
     id: 'emp-4',
     name: 'Fernanda Lima',
     email: 'fernanda.lima@empresa.com',
+    cpf: '444.555.666-77',
+    phone: '(11) 96666-6666',
     roleId: 'desc-5',
     departmentId: 'sec-4',
-    admissionDate: new Date('2023-11-20'),
-    manager: 'Roberto Almeida',
     isManager: false,
-    status: 'Ativo',
     avatarSeed: '22',
     contracts: [
       {
@@ -154,12 +177,11 @@ const initialEmployees = [
     id: 'emp-5',
     name: 'Ana Souza',
     email: 'ana.souza@empresa.com',
+    cpf: '555.666.777-88',
+    phone: '(11) 95555-5555',
     roleId: 'desc-3',
     departmentId: 'sec-2',
-    admissionDate: new Date('2019-05-15'),
-    manager: 'Nenhum',
     isManager: true,
-    status: 'Ativo',
     avatarSeed: '23',
     contracts: [
       {
@@ -174,12 +196,11 @@ const initialEmployees = [
 const emptyForm = {
   name: '',
   email: '',
+  cpf: '',
+  phone: '',
   departmentId: '',
   roleId: '',
-  admissionDate: new Date(),
-  manager: 'Nenhum',
   isManager: false,
-  status: 'Ativo',
   avatarSeed: '0',
   contracts: [] as Contract[],
 }
@@ -204,8 +225,6 @@ export default function ColaboradoresTab() {
     terminationDate: null,
   })
   const [contractToDelete, setContractToDelete] = useState<string | null>(null)
-
-  const availableManagers = employees.filter((e) => e.isManager)
 
   const activeSectors = initialSectors.filter((s) => s.status === 'Ativo')
   const activeRoles = initialDescritivos.filter((d) => d.status === 'Ativo')
@@ -356,7 +375,6 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Colaborador</TableHead>
                 <TableHead className="text-[#6b7280]">Setor & Cargo</TableHead>
                 <TableHead className="text-[#6b7280]">Admissão</TableHead>
-                <TableHead className="text-[#6b7280]">Gestor Resp.</TableHead>
                 <TableHead className="text-[#6b7280]">Gestor?</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
@@ -370,6 +388,9 @@ export default function ColaboradoresTab() {
                 const roleName =
                   initialDescritivos.find((d) => d.id === emp.roleId)?.cargoName ||
                   'Cargo Desconhecido'
+
+                const derivedStatus = getEmployeeStatus(emp.contracts)
+                const admissionDate = getAdmissionDate(emp.contracts)
 
                 return (
                   <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
@@ -395,9 +416,8 @@ export default function ColaboradoresTab() {
                       </div>
                     </TableCell>
                     <TableCell className="text-[#6b7280]">
-                      {format(emp.admissionDate, 'dd/MM/yyyy')}
+                      {admissionDate ? format(admissionDate, 'dd/MM/yyyy') : '-'}
                     </TableCell>
-                    <TableCell className="text-[#6b7280]">{emp.manager}</TableCell>
                     <TableCell>
                       {emp.isManager ? (
                         <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
@@ -410,7 +430,7 @@ export default function ColaboradoresTab() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {emp.status === 'Ativo' ? (
+                      {derivedStatus === 'Ativo' ? (
                         <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
                           Ativo
                         </Badge>
@@ -419,7 +439,7 @@ export default function ColaboradoresTab() {
                           variant="secondary"
                           className="text-[#6b7280] border-none shadow-none"
                         >
-                          {emp.status}
+                          {derivedStatus}
                         </Badge>
                       )}
                     </TableCell>
@@ -454,7 +474,7 @@ export default function ColaboradoresTab() {
               })}
               {filteredEmployees.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={6} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -515,6 +535,29 @@ export default function ColaboradoresTab() {
                   </div>
 
                   <div className="space-y-2">
+                    <Label className="text-[#6b7280]">CPF</Label>
+                    <Input
+                      value={formData.cpf}
+                      onChange={(e) => setFormData({ ...formData, cpf: formatCPF(e.target.value) })}
+                      placeholder="000.000.000-00"
+                      maxLength={14}
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Telefone</Label>
+                    <Input
+                      value={formData.phone}
+                      onChange={(e) =>
+                        setFormData({ ...formData, phone: formatPhone(e.target.value) })
+                      }
+                      placeholder="(00) 00000-0000"
+                      maxLength={15}
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
                     <Label className="text-[#6b7280]">Setor</Label>
                     <Select
                       value={formData.departmentId}
@@ -547,74 +590,6 @@ export default function ColaboradoresTab() {
                             {r.cargoName}
                           </SelectItem>
                         ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Data de Admissão</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant={'outline'}
-                          className={cn(
-                            'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                            !formData.admissionDate && 'text-muted-foreground',
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {formData.admissionDate ? (
-                            format(formData.admissionDate, 'dd/MM/yyyy')
-                          ) : (
-                            <span>Selecione a data</span>
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={formData.admissionDate}
-                          onSelect={(date) =>
-                            setFormData({ ...formData, admissionDate: date || new Date() })
-                          }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Gestor Responsável</Label>
-                    <Select
-                      value={formData.manager}
-                      onValueChange={(v) => setFormData({ ...formData, manager: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue placeholder="Selecione um gestor" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Nenhum">Nenhum</SelectItem>
-                        {availableManagers.map((m) => (
-                          <SelectItem key={m.id} value={m.name}>
-                            {m.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Status</Label>
-                    <Select
-                      value={formData.status}
-                      onValueChange={(v) => setFormData({ ...formData, status: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Ativo">Ativo</SelectItem>
-                        <SelectItem value="Inativo">Inativo</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
