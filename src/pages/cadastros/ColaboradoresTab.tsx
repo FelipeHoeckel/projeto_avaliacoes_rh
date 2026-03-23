@@ -1,14 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import {
-  Plus,
-  Search,
-  MoreVertical,
-  Edit2,
-  Trash2,
-  Loader2,
-  Briefcase,
-  Calendar,
-} from 'lucide-react'
+import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2, Briefcase } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -132,6 +123,22 @@ type Contract = {
   data_desligamento: string | null
 }
 
+type CargoHistory = {
+  id?: string
+  colaborador_id?: string
+  descritivo_funcao_id: string
+  data_ingresso: string
+  descritivos_funcao?: { nome: string }
+}
+
+type SetorHistory = {
+  id?: string
+  colaborador_id?: string
+  setor_id: string
+  data_ingresso: string
+  setores?: { nome: string }
+}
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -157,6 +164,20 @@ export default function ColaboradoresTab() {
   const [isContractDialogOpen, setIsContractDialogOpen] = useState(false)
   const [contractFormData, setContractFormData] = useState<Partial<Contract>>({})
   const [contractToDelete, setContractToDelete] = useState<string | null>(null)
+
+  // Cargo History State
+  const [cargoHistories, setCargoHistories] = useState<CargoHistory[]>([])
+  const [loadingCargoHist, setLoadingCargoHist] = useState(false)
+  const [isCargoHistDialogOpen, setIsCargoHistDialogOpen] = useState(false)
+  const [cargoHistFormData, setCargoHistFormData] = useState<Partial<CargoHistory>>({})
+  const [cargoHistToDelete, setCargoHistToDelete] = useState<string | null>(null)
+
+  // Setor History State
+  const [setorHistories, setSetorHistories] = useState<SetorHistory[]>([])
+  const [loadingSetorHist, setLoadingSetorHist] = useState(false)
+  const [isSetorHistDialogOpen, setIsSetorHistDialogOpen] = useState(false)
+  const [setorHistFormData, setSetorHistFormData] = useState<Partial<SetorHistory>>({})
+  const [setorHistToDelete, setSetorHistToDelete] = useState<string | null>(null)
 
   const fetchData = async () => {
     setLoading(true)
@@ -184,18 +205,36 @@ export default function ColaboradoresTab() {
     setLoading(false)
   }
 
-  const fetchContracts = async (colaboradorId: string) => {
+  const loadAllHistories = async (colaboradorId: string) => {
+    // Contracts
     setLoadingContracts(true)
-    const { data, error } = await supabase
+    const { data: dContracts } = await supabase
       .from('historico_contratos')
       .select('*')
       .eq('colaborador_id', colaboradorId)
       .order('data_contratacao', { ascending: false })
-
-    if (!error && data) {
-      setContracts(data)
-    }
+    if (dContracts) setContracts(dContracts)
     setLoadingContracts(false)
+
+    // Cargos
+    setLoadingCargoHist(true)
+    const { data: dCargos } = await supabase
+      .from('historico_cargos')
+      .select('*, descritivos_funcao(nome)')
+      .eq('colaborador_id', colaboradorId)
+      .order('data_ingresso', { ascending: false })
+    if (dCargos) setCargoHistories(dCargos)
+    setLoadingCargoHist(false)
+
+    // Setores
+    setLoadingSetorHist(true)
+    const { data: dSetores } = await supabase
+      .from('historico_setores')
+      .select('*, setores(nome)')
+      .eq('colaborador_id', colaboradorId)
+      .order('data_ingresso', { ascending: false })
+    if (dSetores) setSetorHistories(dSetores)
+    setLoadingSetorHist(false)
   }
 
   useEffect(() => {
@@ -229,10 +268,12 @@ export default function ColaboradoresTab() {
         cargo_id: colab.cargo_id || '',
         setor_id: colab.setor_id || '',
       })
-      fetchContracts(colab.id)
+      loadAllHistories(colab.id)
     } else {
       setFormData({ ...emptyForm })
       setContracts([])
+      setCargoHistories([])
+      setSetorHistories([])
     }
     setIsDialogOpen(true)
   }
@@ -346,7 +387,6 @@ export default function ColaboradoresTab() {
       })
       return
     }
-
     if (
       contractFormData.data_desligamento &&
       contractFormData.data_contratacao > contractFormData.data_desligamento
@@ -360,7 +400,6 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-
     const payload = {
       colaborador_id: formData.id!,
       data_contratacao: contractFormData.data_contratacao,
@@ -372,31 +411,17 @@ export default function ColaboradoresTab() {
         .from('historico_contratos')
         .update(payload)
         .eq('id', contractFormData.id)
-      if (error) {
-        toast({
-          title: 'Erro',
-          description: 'Falha ao atualizar o contrato.',
-          variant: 'destructive',
-        })
-      } else {
-        toast({ title: 'Sucesso', description: 'Contrato atualizado com sucesso.' })
-        setIsContractDialogOpen(false)
-        fetchContracts(formData.id!)
-      }
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Contrato atualizado com sucesso.' })
     } else {
       const { error } = await supabase.from('historico_contratos').insert([payload])
-      if (error) {
-        toast({
-          title: 'Erro',
-          description: 'Falha ao adicionar o contrato.',
-          variant: 'destructive',
-        })
-      } else {
-        toast({ title: 'Sucesso', description: 'Novo contrato registrado com sucesso.' })
-        setIsContractDialogOpen(false)
-        fetchContracts(formData.id!)
-      }
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Novo contrato registrado com sucesso.' })
     }
+    setIsContractDialogOpen(false)
+    loadAllHistories(formData.id!)
     setSaving(false)
   }
 
@@ -404,19 +429,103 @@ export default function ColaboradoresTab() {
     if (!contractToDelete) return
     setSaving(true)
     const { error } = await supabase.from('historico_contratos').delete().eq('id', contractToDelete)
-
-    if (error) {
-      toast({
-        title: 'Erro',
-        description: 'Não foi possível excluir o contrato.',
-        variant: 'destructive',
-      })
-    } else {
-      toast({ title: 'Removido', description: 'Contrato removido com sucesso.' })
-      fetchContracts(formData.id!)
-    }
+    if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
+    else toast({ title: 'Removido', description: 'Contrato removido com sucesso.' })
+    loadAllHistories(formData.id!)
     setSaving(false)
     setContractToDelete(null)
+  }
+
+  // Cargo Methods
+  const handleSaveCargoHist = async () => {
+    if (!cargoHistFormData.data_ingresso || !cargoHistFormData.descritivo_funcao_id) {
+      toast({
+        title: 'Atenção',
+        description: 'Data de Ingresso e Cargo são obrigatórios.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSaving(true)
+    const payload = {
+      colaborador_id: formData.id!,
+      data_ingresso: cargoHistFormData.data_ingresso,
+      descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
+    }
+    if (cargoHistFormData.id) {
+      const { error } = await supabase
+        .from('historico_cargos')
+        .update(payload)
+        .eq('id', cargoHistFormData.id)
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Histórico de cargo atualizado.' })
+    } else {
+      const { error } = await supabase.from('historico_cargos').insert([payload])
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Novo histórico de cargo registrado.' })
+    }
+    setIsCargoHistDialogOpen(false)
+    loadAllHistories(formData.id!)
+    setSaving(false)
+  }
+
+  const confirmDeleteCargoHist = async () => {
+    if (!cargoHistToDelete) return
+    setSaving(true)
+    const { error } = await supabase.from('historico_cargos').delete().eq('id', cargoHistToDelete)
+    if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
+    else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
+    loadAllHistories(formData.id!)
+    setSaving(false)
+    setCargoHistToDelete(null)
+  }
+
+  // Setor Methods
+  const handleSaveSetorHist = async () => {
+    if (!setorHistFormData.data_ingresso || !setorHistFormData.setor_id) {
+      toast({
+        title: 'Atenção',
+        description: 'Data de Ingresso e Setor são obrigatórios.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSaving(true)
+    const payload = {
+      colaborador_id: formData.id!,
+      data_ingresso: setorHistFormData.data_ingresso,
+      setor_id: setorHistFormData.setor_id,
+    }
+    if (setorHistFormData.id) {
+      const { error } = await supabase
+        .from('historico_setores')
+        .update(payload)
+        .eq('id', setorHistFormData.id)
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Histórico de setor atualizado.' })
+    } else {
+      const { error } = await supabase.from('historico_setores').insert([payload])
+      if (error)
+        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
+      else toast({ title: 'Sucesso', description: 'Novo histórico de setor registrado.' })
+    }
+    setIsSetorHistDialogOpen(false)
+    loadAllHistories(formData.id!)
+    setSaving(false)
+  }
+
+  const confirmDeleteSetorHist = async () => {
+    if (!setorHistToDelete) return
+    setSaving(true)
+    const { error } = await supabase.from('historico_setores').delete().eq('id', setorHistToDelete)
+    if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
+    else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
+    loadAllHistories(formData.id!)
+    setSaving(false)
+    setSetorHistToDelete(null)
   }
 
   const hasActiveContract = contracts.some((c) => !c.data_desligamento)
@@ -573,7 +682,7 @@ export default function ColaboradoresTab() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={(open) => !saving && setIsDialogOpen(open)}>
-        <DialogContent className="sm:max-w-[700px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
+        <DialogContent className="sm:max-w-[750px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
           <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 bg-background shrink-0">
             <DialogTitle className="text-xl flex items-center gap-2 text-foreground">
               <div className="w-1.5 h-6 bg-[#ea5543] rounded-sm" />
@@ -587,7 +696,7 @@ export default function ColaboradoresTab() {
             className="flex-1 flex flex-col overflow-hidden"
           >
             <div className="px-6 pt-4 shrink-0 bg-background">
-              <TabsList className="grid w-full grid-cols-2 bg-muted/40 p-1">
+              <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-4 bg-muted/40 p-1 h-auto sm:h-10">
                 <TabsTrigger
                   value="details"
                   className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
@@ -598,7 +707,19 @@ export default function ColaboradoresTab() {
                   value="contracts"
                   className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
                 >
-                  Histórico de Contratos
+                  Contratos
+                </TabsTrigger>
+                <TabsTrigger
+                  value="cargos"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Hist. Cargos
+                </TabsTrigger>
+                <TabsTrigger
+                  value="setores"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Hist. Setores
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -832,6 +953,212 @@ export default function ColaboradoresTab() {
                   </div>
                 )}
               </TabsContent>
+
+              <TabsContent
+                value="cargos"
+                className="m-0 animate-fade-in focus-visible:outline-none h-full"
+              >
+                {!formData.id ? (
+                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                    <p>Salve os dados pessoais do colaborador primeiro</p>
+                    <p className="text-sm">para gerenciar seu histórico de cargos.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label className="text-lg font-semibold text-foreground">
+                          Histórico de Cargos
+                        </Label>
+                        <p className="text-sm text-muted-foreground mt-0.5">
+                          Gerencie as movimentações de cargo do colaborador.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setCargoHistFormData({ data_ingresso: '', descritivo_funcao_id: '' })
+                          setIsCargoHistDialogOpen(true)
+                        }}
+                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                      >
+                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
+                      </Button>
+                    </div>
+
+                    <div className="border border-border rounded-md overflow-hidden bg-background">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow>
+                            <TableHead className="font-medium">Data de Ingresso</TableHead>
+                            <TableHead className="font-medium">Cargo</TableHead>
+                            <TableHead className="font-medium text-right w-[100px]">
+                              Ações
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {loadingCargoHist ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="h-24 text-center">
+                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
+                              </TableCell>
+                            </TableRow>
+                          ) : cargoHistories.length === 0 ? (
+                            <TableRow>
+                              <TableCell
+                                colSpan={3}
+                                className="text-center py-8 text-muted-foreground"
+                              >
+                                Nenhum histórico de cargo registrado.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            cargoHistories.map((hist) => (
+                              <TableRow
+                                key={hist.id}
+                                className="hover:bg-muted/50 group transition-colors"
+                              >
+                                <TableCell className="font-medium">
+                                  {formatDate(hist.data_ingresso)}
+                                </TableCell>
+                                <TableCell>{hist.descritivos_funcao?.nome || '-'}</TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                      onClick={() => {
+                                        setCargoHistFormData(hist)
+                                        setIsCargoHistDialogOpen(true)
+                                      }}
+                                    >
+                                      <Edit2 className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                      onClick={() => setCargoHistToDelete(hist.id!)}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent
+                value="setores"
+                className="m-0 animate-fade-in focus-visible:outline-none h-full"
+              >
+                {!formData.id ? (
+                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                    <p>Salve os dados pessoais do colaborador primeiro</p>
+                    <p className="text-sm">para gerenciar seu histórico de setores.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label className="text-lg font-semibold text-foreground">
+                          Histórico de Setores
+                        </Label>
+                        <p className="text-sm text-muted-foreground mt-0.5">
+                          Gerencie as alocações de setor do colaborador.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSetorHistFormData({ data_ingresso: '', setor_id: '' })
+                          setIsSetorHistDialogOpen(true)
+                        }}
+                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                      >
+                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
+                      </Button>
+                    </div>
+
+                    <div className="border border-border rounded-md overflow-hidden bg-background">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow>
+                            <TableHead className="font-medium">Data de Ingresso</TableHead>
+                            <TableHead className="font-medium">Setor</TableHead>
+                            <TableHead className="font-medium text-right w-[100px]">
+                              Ações
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {loadingSetorHist ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="h-24 text-center">
+                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
+                              </TableCell>
+                            </TableRow>
+                          ) : setorHistories.length === 0 ? (
+                            <TableRow>
+                              <TableCell
+                                colSpan={3}
+                                className="text-center py-8 text-muted-foreground"
+                              >
+                                Nenhum histórico de setor registrado.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            setorHistories.map((hist) => (
+                              <TableRow
+                                key={hist.id}
+                                className="hover:bg-muted/50 group transition-colors"
+                              >
+                                <TableCell className="font-medium">
+                                  {formatDate(hist.data_ingresso)}
+                                </TableCell>
+                                <TableCell>{hist.setores?.nome || '-'}</TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                      onClick={() => {
+                                        setSetorHistFormData(hist)
+                                        setIsSetorHistDialogOpen(true)
+                                      }}
+                                    >
+                                      <Edit2 className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                      onClick={() => setSetorHistToDelete(hist.id!)}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
             </div>
 
             {activeTab === 'details' && (
@@ -855,7 +1182,7 @@ export default function ColaboradoresTab() {
               </DialogFooter>
             )}
 
-            {activeTab === 'contracts' && (
+            {activeTab !== 'details' && (
               <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
                 <Button
                   variant="outline"
@@ -897,7 +1224,10 @@ export default function ColaboradoresTab() {
       </AlertDialog>
 
       {/* Contract Add/Edit Dialog */}
-      <Dialog open={isContractDialogOpen} onOpenChange={setIsContractDialogOpen}>
+      <Dialog
+        open={isContractDialogOpen}
+        onOpenChange={(open) => !saving && setIsContractDialogOpen(open)}
+      >
         <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -958,7 +1288,7 @@ export default function ColaboradoresTab() {
       {/* Contract Delete Alert */}
       <AlertDialog
         open={!!contractToDelete}
-        onOpenChange={(open) => !open && setContractToDelete(null)}
+        onOpenChange={(open) => !open && !saving && setContractToDelete(null)}
       >
         <AlertDialogContent className="border-[#ea5543]/20">
           <AlertDialogHeader>
@@ -974,6 +1304,200 @@ export default function ColaboradoresTab() {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteContract}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sim, Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Cargo Add/Edit Dialog */}
+      <Dialog
+        open={isCargoHistDialogOpen}
+        onOpenChange={(open) => !saving && setIsCargoHistDialogOpen(open)}
+      >
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              {cargoHistFormData.id ? 'Editar Histórico de Cargo' : 'Novo Histórico de Cargo'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Data de Ingresso <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Input
+                type="date"
+                value={cargoHistFormData.data_ingresso || ''}
+                onChange={(e) =>
+                  setCargoHistFormData({ ...cargoHistFormData, data_ingresso: e.target.value })
+                }
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>
+                Cargo <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={cargoHistFormData.descritivo_funcao_id || ''}
+                onValueChange={(v) =>
+                  setCargoHistFormData({ ...cargoHistFormData, descritivo_funcao_id: v })
+                }
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um cargo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cargos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsCargoHistDialogOpen(false)}
+              disabled={saving}
+              className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent text-[#6b7280]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveCargoHist}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              disabled={saving}
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {cargoHistFormData.id ? 'Salvar Alterações' : 'Adicionar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cargo Delete Alert */}
+      <AlertDialog
+        open={!!cargoHistToDelete}
+        onOpenChange={(open) => !open && !saving && setCargoHistToDelete(null)}
+      >
+        <AlertDialogContent className="border-[#ea5543]/20">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Histórico</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este registro de cargo do histórico?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteCargoHist}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sim, Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Setor Add/Edit Dialog */}
+      <Dialog
+        open={isSetorHistDialogOpen}
+        onOpenChange={(open) => !saving && setIsSetorHistDialogOpen(open)}
+      >
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              {setorHistFormData.id ? 'Editar Histórico de Setor' : 'Novo Histórico de Setor'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Data de Ingresso <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Input
+                type="date"
+                value={setorHistFormData.data_ingresso || ''}
+                onChange={(e) =>
+                  setSetorHistFormData({ ...setorHistFormData, data_ingresso: e.target.value })
+                }
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>
+                Setor <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={setorHistFormData.setor_id || ''}
+                onValueChange={(v) => setSetorHistFormData({ ...setorHistFormData, setor_id: v })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um setor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {setores.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsSetorHistDialogOpen(false)}
+              disabled={saving}
+              className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent text-[#6b7280]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveSetorHist}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              disabled={saving}
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {setorHistFormData.id ? 'Salvar Alterações' : 'Adicionar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Setor Delete Alert */}
+      <AlertDialog
+        open={!!setorHistToDelete}
+        onOpenChange={(open) => !open && !saving && setSetorHistToDelete(null)}
+      >
+        <AlertDialogContent className="border-[#ea5543]/20">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Histórico</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este registro de setor do histórico?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteSetorHist}
               disabled={saving}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
