@@ -8,7 +8,7 @@ import { Building2 } from 'lucide-react'
 
 export default function Login() {
   const [email, setEmail] = useState('felipe.hoeckel@dicorpo.com.br')
-  const [password, setPassword] = useState('securepassword123')
+  const [password, setPassword] = useState('Fe_12122003@')
   const [loading, setLoading] = useState(false)
   const { signIn } = useAuth()
   const { toast } = useToast()
