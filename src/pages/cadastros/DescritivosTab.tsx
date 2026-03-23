@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react'
-import { Search, Edit2, Plus, Trash2, ShieldCheck, User } from 'lucide-react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { Search, Edit2, Plus, Trash2, ShieldCheck, User, Loader2, MoreVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -28,6 +28,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -40,145 +46,145 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { RichTextEditor } from '@/components/RichTextEditor'
 import { cn } from '@/lib/utils'
+import { supabase } from '@/lib/supabase/client'
 
-const DIMENSIONS = ['Comportamental', 'Técnica', 'Liderança', 'Visão Estratégica']
-
-export type Criterion = {
+type Dimension = {
   id: string
-  title: string
-  dimension: string
+  nome: string
 }
 
-export type Descritivo = {
-  id: string
-  cargoName: string
-  cbo?: string
-  competencies: string
-  criteria: Criterion[]
-  status: string
-  isManager: boolean
-  missao?: string
-  atividadesEspecificas?: string
-  atividadesGerais?: string
-  competenciaTecnica?: string
-  habilidades?: string
-  autonomia?: string
+type Criterion = {
+  id?: string
+  titulo: string
+  dimensao_id: string
+  dimensoes_avaliacao?: { nome: string }
+}
+
+type Descritivo = {
+  id?: string
+  nome: string
+  cbo: string
+  tipo: string
+  ativo: boolean
+  eh_cargo_gestao: boolean
+  missao: string
+  atividades_especificas: string
+  atividades_gerais: string
+  competencia_tecnica: string
+  habilidades_aptidoes: string
+  autonomia: string
+  criterios_avaliacao: Criterion[]
 }
 
 const defaultDescFields = {
+  nome: '',
   cbo: '',
+  tipo: '',
+  ativo: true,
+  eh_cargo_gestao: false,
   missao: '',
-  atividadesEspecificas: '',
-  atividadesGerais: '',
-  competenciaTecnica: '',
-  habilidades: '',
+  atividades_especificas: '',
+  atividades_gerais: '',
+  competencia_tecnica: '',
+  habilidades_aptidoes: '',
   autonomia: '',
-  status: 'Ativo',
-  isManager: false,
+  criterios_avaliacao: [],
 }
-
-export const initialDescritivos: Descritivo[] = [
-  {
-    id: 'desc-1',
-    cargoName: 'Desenvolvedor Frontend Sênior',
-    status: 'Ativo',
-    isManager: false,
-    cbo: '3171-10',
-    competencies: 'React, TypeScript, UI/UX, CSS',
-    criteria: [
-      { id: 'c1', title: 'Qualidade do Código e Boas Práticas', dimension: 'Técnica' },
-      { id: 'c2', title: 'Comunicação e Trabalho em Equipe', dimension: 'Comportamental' },
-    ],
-    missao:
-      '<b>Liderar</b> o desenvolvimento de interfaces de usuário escaláveis, responsivas e de alta performance.',
-    atividadesEspecificas:
-      '<ul><li>Desenvolver novas funcionalidades usando React.</li><li>Revisar código de outros desenvolvedores.</li><li>Otimizar performance de carregamento.</li></ul>',
-    atividadesGerais:
-      '<ul><li>Participar de reuniões de planejamento.</li><li>Documentar arquitetura do front-end.</li></ul>',
-    competenciaTecnica:
-      '<div>Graduação em Ciência da Computação ou afins.<br>Experiência de no mínimo 5 anos com desenvolvimento Frontend.<br>Proficiência em <span style="color: #ea5543;">TypeScript e React</span>.</div>',
-    habilidades:
-      '<div>Excelente comunicação, capacidade de resolução de problemas complexos e mentoria de desenvolvedores júniores.</div>',
-    autonomia: '<div>Alta autonomia técnica para decisões de arquitetura Frontend.</div>',
-  },
-  {
-    id: 'desc-2',
-    cargoName: 'Analista de RH',
-    status: 'Ativo',
-    isManager: false,
-    cbo: '1422-10',
-    competencies: 'Folha de Pagamento, Benefícios, Clima Organizacional',
-    criteria: [{ id: 'c3', title: 'Conformidade de Rotinas', dimension: 'Técnica' }],
-    ...defaultDescFields,
-  },
-  {
-    id: 'desc-3',
-    cargoName: 'Gerente de Recursos Humanos',
-    status: 'Ativo',
-    isManager: true,
-    cbo: '1422-05',
-    competencies: 'Gestão Estratégica, DHO, Recrutamento',
-    criteria: [
-      { id: 'c4', title: 'Engajamento da Equipe', dimension: 'Liderança' },
-      { id: 'c5', title: 'Planejamento de Contratações', dimension: 'Visão Estratégica' },
-    ],
-    ...defaultDescFields,
-  },
-  {
-    id: 'desc-4',
-    cargoName: 'Diretor de Tecnologia (CTO)',
-    status: 'Ativo',
-    isManager: true,
-    cbo: '1421-15',
-    competencies: 'Arquitetura, Liderança Técnica, Inovação',
-    criteria: [{ id: 'c6', title: 'Estratégia Tecnológica', dimension: 'Visão Estratégica' }],
-    ...defaultDescFields,
-  },
-  {
-    id: 'desc-5',
-    cargoName: 'Designer UX/UI',
-    status: 'Ativo',
-    isManager: false,
-    cbo: '2624-10',
-    competencies: 'Figma, Design System, Pesquisa com Usuários',
-    criteria: [{ id: 'c7', title: 'Qualidade do Design', dimension: 'Técnica' }],
-    ...defaultDescFields,
-  },
-]
 
 export default function DescritivosTab() {
   const { toast } = useToast()
-  const [descriptions, setDescriptions] = useState<Descritivo[]>(initialDescritivos)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [formData, setFormData] = useState<Descritivo>(initialDescritivos[0])
+  const [descriptions, setDescriptions] = useState<Descritivo[]>([])
+  const [dimensions, setDimensions] = useState<Dimension[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
 
-  // Criteria Management State
+  // Filters
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterStatus, setFilterStatus] = useState('Todos')
+  const [filterGestao, setFilterGestao] = useState('Todos')
+
+  // Main Form Dialog
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [formData, setFormData] = useState<Descritivo>(defaultDescFields)
+  const [deletedCriteriaIds, setDeletedCriteriaIds] = useState<string[]>([])
+
+  // Main Delete Dialog
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [descToDelete, setDescToDelete] = useState<Descritivo | null>(null)
+
+  // Criteria Dialog
   const [isCritDialogOpen, setIsCritDialogOpen] = useState(false)
-  const [critFormData, setCritFormData] = useState<Criterion>({ id: '', title: '', dimension: '' })
+  const [critFormData, setCritFormData] = useState<Criterion>({ titulo: '', dimensao_id: '' })
   const [critToDelete, setCritToDelete] = useState<string | null>(null)
 
-  const filtered = descriptions.filter((d) =>
-    d.cargoName.toLowerCase().includes(searchTerm.toLowerCase()),
-  )
+  const fetchData = async () => {
+    setLoading(true)
+    const [descRes, dimRes] = await Promise.all([
+      supabase
+        .from('descritivos_funcao')
+        .select(`*, criterios_avaliacao(*, dimensoes_avaliacao(nome))`)
+        .order('nome'),
+      supabase.from('dimensoes_avaliacao').select('*').order('nome'),
+    ])
+
+    if (descRes.error) {
+      toast({
+        title: 'Erro',
+        description: 'Falha ao carregar descritivos.',
+        variant: 'destructive',
+      })
+    } else {
+      // Map DB nulls to empty strings for form compatibility
+      const mapped = (descRes.data || []).map((d) => ({
+        ...d,
+        cbo: d.cbo || '',
+        tipo: d.tipo || '',
+        missao: d.missao || '',
+        atividades_especificas: d.atividades_especificas || '',
+        atividades_gerais: d.atividades_gerais || '',
+        competencia_tecnica: d.competencia_tecnica || '',
+        habilidades_aptidoes: d.habilidades_aptidoes || '',
+        autonomia: d.autonomia || '',
+        criterios_avaliacao: d.criterios_avaliacao || [],
+      }))
+      setDescriptions(mapped as Descritivo[])
+    }
+
+    if (dimRes.data) {
+      setDimensions(dimRes.data)
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+  const filtered = descriptions.filter((d) => {
+    const matchSearch = d.nome.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchStatus =
+      filterStatus === 'Todos' ? true : filterStatus === 'Ativo' ? d.ativo : !d.ativo
+    const matchGestao =
+      filterGestao === 'Todos'
+        ? true
+        : filterGestao === 'Sim'
+          ? d.eh_cargo_gestao
+          : !d.eh_cargo_gestao
+    return matchSearch && matchStatus && matchGestao
+  })
 
   const openDialog = (desc?: Descritivo) => {
     if (desc) {
-      setFormData({ ...defaultDescFields, ...desc, criteria: desc.criteria || [] })
+      setFormData({ ...desc })
     } else {
-      setFormData({
-        id: '',
-        cargoName: '',
-        competencies: '',
-        criteria: [],
-        ...defaultDescFields,
-      })
+      setFormData({ ...defaultDescFields })
     }
+    setDeletedCriteriaIds([])
     setIsDialogOpen(true)
   }
 
-  const handleSave = () => {
-    if (!formData.cargoName) {
+  const handleSave = async () => {
+    if (!formData.nome.trim()) {
       toast({
         title: 'Atenção',
         description: 'O nome do cargo é obrigatório.',
@@ -187,80 +193,198 @@ export default function DescritivosTab() {
       return
     }
 
-    if (formData.id) {
-      setDescriptions(descriptions.map((d) => (d.id === formData.id ? formData : d)))
-    } else {
-      setDescriptions([...descriptions, { ...formData, id: `desc-${Date.now()}` }])
+    setSaving(true)
+
+    const payload = {
+      nome: formData.nome.trim(),
+      cbo: formData.cbo.trim() || null,
+      tipo: formData.tipo.trim() || null,
+      ativo: formData.ativo,
+      eh_cargo_gestao: formData.eh_cargo_gestao,
+      missao: formData.missao || null,
+      atividades_especificas: formData.atividades_especificas || null,
+      atividades_gerais: formData.atividades_gerais || null,
+      competencia_tecnica: formData.competencia_tecnica || null,
+      habilidades_aptidoes: formData.habilidades_aptidoes || null,
+      autonomia: formData.autonomia || null,
     }
 
+    let descId = formData.id
+
+    if (descId) {
+      const { error } = await supabase.from('descritivos_funcao').update(payload).eq('id', descId)
+      if (error) {
+        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
+        setSaving(false)
+        return
+      }
+    } else {
+      const { data, error } = await supabase
+        .from('descritivos_funcao')
+        .insert([payload])
+        .select()
+        .single()
+      if (error || !data) {
+        toast({ title: 'Erro', description: 'Falha ao criar.', variant: 'destructive' })
+        setSaving(false)
+        return
+      }
+      descId = data.id
+    }
+
+    // Handle Criteria sync
+    if (descId) {
+      // 1. Delete removed criteria
+      if (deletedCriteriaIds.length > 0) {
+        await supabase.from('criterios_avaliacao').delete().in('id', deletedCriteriaIds)
+      }
+
+      // 2. Upsert current criteria
+      const criteriaToInsert = formData.criterios_avaliacao
+        .filter((c) => !c.id || c.id.startsWith('new-'))
+        .map((c) => ({
+          titulo: c.titulo,
+          dimensao_id: c.dimensao_id,
+          descritivo_funcao_id: descId,
+        }))
+
+      const criteriaToUpdate = formData.criterios_avaliacao
+        .filter((c) => c.id && !c.id.startsWith('new-'))
+        .map((c) => ({
+          id: c.id,
+          titulo: c.titulo,
+          dimensao_id: c.dimensao_id,
+          descritivo_funcao_id: descId,
+        }))
+
+      if (criteriaToInsert.length > 0) {
+        await supabase.from('criterios_avaliacao').insert(criteriaToInsert)
+      }
+      if (criteriaToUpdate.length > 0) {
+        await supabase.from('criterios_avaliacao').upsert(criteriaToUpdate)
+      }
+    }
+
+    toast({ title: 'Sucesso', description: 'Descritivo de função salvo com sucesso.' })
     setIsDialogOpen(false)
-    toast({ title: 'Sucesso', description: 'Descritivo de função salvo.' })
+    fetchData()
+    setSaving(false)
   }
 
-  // Group criteria by dimension for visual grouping
+  const requestDeleteDesc = (desc: Descritivo) => {
+    setDescToDelete(desc)
+    setIsDeleteDialogOpen(true)
+  }
+
+  const confirmDeleteDesc = async () => {
+    if (!descToDelete?.id) return
+    setSaving(true)
+    const { error } = await supabase.from('descritivos_funcao').delete().eq('id', descToDelete.id)
+
+    if (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível excluir o cargo.',
+        variant: 'destructive',
+      })
+    } else {
+      toast({ title: 'Removido', description: 'Descritivo excluído com sucesso.' })
+      fetchData()
+    }
+    setSaving(false)
+    setIsDeleteDialogOpen(false)
+    setDescToDelete(null)
+  }
+
+  // --- Criteria Management ---
   const groupedCriteria = useMemo(() => {
-    const criteria = formData.criteria || []
-    return criteria.reduce(
+    return formData.criterios_avaliacao.reduce(
       (acc, curr) => {
-        if (!acc[curr.dimension]) acc[curr.dimension] = []
-        acc[curr.dimension].push(curr)
+        const dimName = curr.dimensoes_avaliacao?.nome || 'Sem Dimensão'
+        if (!acc[dimName]) acc[dimName] = []
+        acc[dimName].push(curr)
         return acc
       },
       {} as Record<string, Criterion[]>,
     )
-  }, [formData.criteria])
+  }, [formData.criterios_avaliacao])
 
   const handleSaveCrit = () => {
-    if (!critFormData.title || !critFormData.dimension) {
-      toast({
-        title: 'Atenção',
-        description: 'Preencha todos os campos do critério.',
-        variant: 'destructive',
-      })
+    if (!critFormData.titulo || !critFormData.dimensao_id) {
+      toast({ title: 'Atenção', description: 'Preencha todos os campos.', variant: 'destructive' })
       return
+    }
+
+    const selectedDim = dimensions.find((d) => d.id === critFormData.dimensao_id)
+
+    const newCrit = {
+      ...critFormData,
+      id: critFormData.id || `new-${Date.now()}`,
+      dimensoes_avaliacao: selectedDim ? { nome: selectedDim.nome } : undefined,
     }
 
     if (critFormData.id) {
       setFormData((prev) => ({
         ...prev,
-        criteria: prev.criteria.map((c) => (c.id === critFormData.id ? critFormData : c)),
+        criterios_avaliacao: prev.criterios_avaliacao.map((c) =>
+          c.id === critFormData.id ? newCrit : c,
+        ),
       }))
-      toast({ title: 'Sucesso', description: 'Critério atualizado com sucesso.' })
     } else {
-      const newCrit = { ...critFormData, id: `crit-${Date.now()}` }
       setFormData((prev) => ({
         ...prev,
-        criteria: [...(prev.criteria || []), newCrit],
+        criterios_avaliacao: [...prev.criterios_avaliacao, newCrit],
       }))
-      toast({ title: 'Sucesso', description: 'Novo critério adicionado.' })
     }
     setIsCritDialogOpen(false)
   }
 
   const confirmDeleteCrit = () => {
     if (critToDelete) {
+      if (!critToDelete.startsWith('new-')) {
+        setDeletedCriteriaIds((prev) => [...prev, critToDelete])
+      }
       setFormData((prev) => ({
         ...prev,
-        criteria: prev.criteria.filter((c) => c.id !== critToDelete),
+        criterios_avaliacao: prev.criterios_avaliacao.filter((c) => c.id !== critToDelete),
       }))
-      toast({ title: 'Removido', description: 'O critério foi removido da lista.' })
     }
     setCritToDelete(null)
   }
 
-  const isEditingExisting = descriptions.some((d) => d.id === formData.id)
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between gap-4">
-        <div className="relative max-w-sm w-full">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
-          <Input
-            placeholder="Buscar por cargo..."
-            className="pl-9 focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+      <div className="flex flex-col lg:flex-row justify-between gap-4">
+        <div className="flex flex-col sm:flex-row flex-1 gap-4">
+          <div className="relative max-w-sm w-full">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
+            <Input
+              placeholder="Buscar por cargo..."
+              className="pl-9 focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-full sm:w-[150px] focus:ring-[#ea5543]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos os Status</SelectItem>
+              <SelectItem value="Ativo">Apenas Ativos</SelectItem>
+              <SelectItem value="Inativo">Apenas Inativos</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterGestao} onValueChange={setFilterGestao}>
+            <SelectTrigger className="w-full sm:w-[180px] focus:ring-[#ea5543]">
+              <SelectValue placeholder="É Gestão?" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos os Tipos</SelectItem>
+              <SelectItem value="Sim">Apenas Gestão</SelectItem>
+              <SelectItem value="Não">Sem Gestão</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <Button
           onClick={() => openDialog()}
@@ -270,68 +394,92 @@ export default function DescritivosTab() {
         </Button>
       </div>
 
-      <div className="bg-card rounded-xl border border-[#f9c3ad]/30 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+        <div className="overflow-x-auto min-h-[400px]">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280] min-w-[200px]">Cargo</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
-                <TableHead className="text-[#6b7280] min-w-[250px]">Tipo / Competências</TableHead>
+                <TableHead className="text-[#6b7280] min-w-[200px]">Tipo / Competências</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((desc) => (
-                <TableRow
-                  key={desc.id}
-                  className="hover:bg-[#f9c3ad]/10 transition-colors border-[#f9c3ad]/20"
-                >
-                  <TableCell className="font-medium text-foreground">{desc.cargoName}</TableCell>
-                  <TableCell>
-                    {desc.status === 'Ativo' ? (
-                      <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
-                        Ativo
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="text-[#6b7280] border-none shadow-none">
-                        Inativo
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {desc.isManager ? (
-                      <div className="flex items-center text-emerald-600 gap-1.5 text-sm font-medium">
-                        <ShieldCheck className="w-4 h-4" /> Sim
-                      </div>
-                    ) : (
-                      <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
-                        <User className="w-4 h-4" /> Não
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-[#6b7280] text-sm">
-                    {desc.competencies || '-'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDialog(desc)}
-                      className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/20"
-                    >
-                      <Edit2 className="h-4 w-4 mr-2" /> Editar
-                    </Button>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-48 text-center">
+                    <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
+                      <span>Carregando descritivos...</span>
+                    </div>
                   </TableCell>
                 </TableRow>
-              ))}
-              {filtered.length === 0 && (
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-8 text-[#6b7280]">
-                    Nenhum descritivo encontrado.
+                    Nenhum descritivo encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
+              ) : (
+                filtered.map((desc) => (
+                  <TableRow key={desc.id} className="hover:bg-muted/50 group transition-colors">
+                    <TableCell className="font-medium text-foreground">{desc.nome}</TableCell>
+                    <TableCell>
+                      {desc.ativo ? (
+                        <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
+                          Ativo
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          className="text-[#6b7280] border-none shadow-none"
+                        >
+                          Inativo
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {desc.eh_cargo_gestao ? (
+                        <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
+                          <ShieldCheck className="w-4 h-4" /> Sim
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                          <User className="w-4 h-4" /> Não
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-[#6b7280] text-sm">{desc.tipo || '-'}</TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => openDialog(desc)}
+                          >
+                            <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                            onClick={() => requestDeleteDesc(desc)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
               )}
             </TableBody>
           </Table>
@@ -344,7 +492,7 @@ export default function DescritivosTab() {
           <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 shrink-0 bg-background">
             <DialogTitle className="text-xl text-foreground flex items-center gap-2">
               <div className="w-2 h-6 bg-[#ea5543] rounded-sm" />
-              {isEditingExisting ? 'Editar Descritivo de Função' : 'Novo Descritivo de Função'}
+              {formData.id ? 'Editar Descritivo de Função' : 'Novo Descritivo de Função'}
             </DialogTitle>
           </DialogHeader>
 
@@ -371,30 +519,26 @@ export default function DescritivosTab() {
                 value="details"
                 className="m-0 space-y-8 animate-fade-in focus-visible:outline-none"
               >
-                {/* Basic Info */}
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px] gap-4">
                     <div className="space-y-2">
-                      <Label className="text-[#6b7280]">Cargo</Label>
+                      <Label className="text-[#6b7280]">
+                        Nome do Cargo <span className="text-[#ea5543]">*</span>
+                      </Label>
                       <Input
-                        value={formData.cargoName}
-                        onChange={(e) => setFormData({ ...formData, cargoName: e.target.value })}
-                        readOnly={isEditingExisting}
+                        value={formData.nome}
+                        onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
                         placeholder="Ex: Analista de Sistemas"
-                        className={cn(
-                          'focus-visible:ring-[#ea5543] border-[#f9c3ad]/50',
-                          isEditingExisting &&
-                            'bg-muted/50 text-[#6b7280] cursor-not-allowed focus-visible:ring-0',
-                        )}
+                        className="focus-visible:ring-[#ea5543]"
                       />
                     </div>
                     <div className="space-y-2">
                       <Label className="text-[#6b7280]">CBO</Label>
                       <Input
-                        value={formData.cbo || ''}
+                        value={formData.cbo}
                         onChange={(e) => setFormData({ ...formData, cbo: e.target.value })}
                         placeholder="Ex: 2124-05"
-                        className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+                        className="focus-visible:ring-[#ea5543]"
                       />
                     </div>
                   </div>
@@ -403,27 +547,29 @@ export default function DescritivosTab() {
                     <div className="space-y-2">
                       <Label className="text-[#6b7280]">Status</Label>
                       <Select
-                        value={formData.status}
-                        onValueChange={(val) => setFormData({ ...formData, status: val })}
+                        value={formData.ativo ? 'ativo' : 'inativo'}
+                        onValueChange={(val) =>
+                          setFormData({ ...formData, ativo: val === 'ativo' })
+                        }
                       >
-                        <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
-                          <SelectValue placeholder="Selecione o status" />
+                        <SelectTrigger className="focus:ring-[#ea5543]">
+                          <SelectValue placeholder="Selecione" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Ativo">Ativo</SelectItem>
-                          <SelectItem value="Inativo">Inativo</SelectItem>
+                          <SelectItem value="ativo">Ativo</SelectItem>
+                          <SelectItem value="inativo">Inativo</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
                       <Label className="text-[#6b7280]">É Cargo de Gestão?</Label>
                       <Select
-                        value={formData.isManager ? 'sim' : 'nao'}
+                        value={formData.eh_cargo_gestao ? 'sim' : 'nao'}
                         onValueChange={(val) =>
-                          setFormData({ ...formData, isManager: val === 'sim' })
+                          setFormData({ ...formData, eh_cargo_gestao: val === 'sim' })
                         }
                       >
-                        <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
+                        <SelectTrigger className="focus:ring-[#ea5543]">
                           <SelectValue placeholder="Selecione" />
                         </SelectTrigger>
                         <SelectContent>
@@ -435,19 +581,16 @@ export default function DescritivosTab() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[#6b7280]">
-                      Competências / Tipo (separadas por vírgula)
-                    </Label>
+                    <Label className="text-[#6b7280]">Tipo / Competências</Label>
                     <Input
-                      value={formData.competencies}
-                      onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}
+                      value={formData.tipo}
+                      onChange={(e) => setFormData({ ...formData, tipo: e.target.value })}
                       placeholder="Ex: Liderança, Comunicação, React..."
-                      className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+                      className="focus-visible:ring-[#ea5543]"
                     />
                   </div>
                 </div>
 
-                {/* Advanced Rich Text Sections */}
                 <div className="space-y-6 pt-8 border-t border-[#f9c3ad]/30">
                   <div>
                     <Label className="text-lg font-semibold text-foreground">
@@ -464,62 +607,59 @@ export default function DescritivosTab() {
                         Missão do Cargo
                       </Label>
                       <RichTextEditor
-                        value={formData.missao || ''}
+                        value={formData.missao}
                         onChange={(val) => setFormData({ ...formData, missao: val })}
                         placeholder="Descreva a missão principal do cargo..."
                       />
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-[#ea5543]">
                         Atividades Específicas
                       </Label>
                       <RichTextEditor
-                        value={formData.atividadesEspecificas || ''}
-                        onChange={(val) => setFormData({ ...formData, atividadesEspecificas: val })}
+                        value={formData.atividades_especificas}
+                        onChange={(val) =>
+                          setFormData({ ...formData, atividades_especificas: val })
+                        }
                         placeholder="Liste as atividades diárias e específicas do cargo..."
                       />
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-[#ea5543]">
                         Atividades Gerais
                       </Label>
                       <RichTextEditor
-                        value={formData.atividadesGerais || ''}
-                        onChange={(val) => setFormData({ ...formData, atividadesGerais: val })}
+                        value={formData.atividades_gerais}
+                        onChange={(val) => setFormData({ ...formData, atividades_gerais: val })}
                         placeholder="Liste as atividades gerais e transversais..."
                       />
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-[#ea5543]">
-                        Competência Técnica (Escolaridade/Experiência)
+                        Competência Técnica
                       </Label>
                       <RichTextEditor
-                        value={formData.competenciaTecnica || ''}
-                        onChange={(val) => setFormData({ ...formData, competenciaTecnica: val })}
-                        placeholder="Especifique escolaridade, cursos, vivências e ferramentas..."
+                        value={formData.competencia_tecnica}
+                        onChange={(val) => setFormData({ ...formData, competencia_tecnica: val })}
+                        placeholder="Especifique escolaridade, cursos e vivências..."
                       />
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-[#ea5543]">
                         Habilidades/Aptidões/Atitudes
                       </Label>
                       <RichTextEditor
-                        value={formData.habilidades || ''}
-                        onChange={(val) => setFormData({ ...formData, habilidades: val })}
-                        placeholder="Descreva as soft skills, postura e atitudes esperadas..."
+                        value={formData.habilidades_aptidoes}
+                        onChange={(val) => setFormData({ ...formData, habilidades_aptidoes: val })}
+                        placeholder="Descreva as soft skills esperadas..."
                       />
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-[#ea5543]">Autonomia</Label>
                       <RichTextEditor
-                        value={formData.autonomia || ''}
+                        value={formData.autonomia}
                         onChange={(val) => setFormData({ ...formData, autonomia: val })}
-                        placeholder="Especifique o nível de autonomia e tomada de decisão..."
+                        placeholder="Especifique o nível de autonomia..."
                       />
                     </div>
                   </div>
@@ -542,7 +682,7 @@ export default function DescritivosTab() {
                   <Button
                     type="button"
                     onClick={() => {
-                      setCritFormData({ id: '', title: '', dimension: '' })
+                      setCritFormData({ titulo: '', dimensao_id: '' })
                       setIsCritDialogOpen(true)
                     }}
                     className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
@@ -552,24 +692,20 @@ export default function DescritivosTab() {
                   </Button>
                 </div>
 
-                <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background">
+                <div className="border border-border rounded-md overflow-hidden bg-background">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableHead className="font-medium text-[#6b7280]">Título</TableHead>
-                        <TableHead className="font-medium text-[#6b7280] w-[150px]">
-                          Dimensão
-                        </TableHead>
-                        <TableHead className="font-medium text-[#6b7280] text-right w-[120px]">
-                          Ações
-                        </TableHead>
+                      <TableRow className="bg-muted/30">
+                        <TableHead className="font-medium">Título</TableHead>
+                        <TableHead className="font-medium w-[150px]">Dimensão</TableHead>
+                        <TableHead className="font-medium text-right w-[100px]">Ações</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {Object.keys(groupedCriteria).length === 0 && (
                         <TableRow>
                           <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                            Nenhum critério cadastrado para este cargo.
+                            Nenhum critério cadastrado.
                           </TableCell>
                         </TableRow>
                       )}
@@ -586,14 +722,14 @@ export default function DescritivosTab() {
                           {items.map((crit) => (
                             <TableRow
                               key={crit.id}
-                              className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
+                              className="hover:bg-[#f9c3ad]/10 group transition-colors"
                             >
                               <TableCell className="pl-6 text-sm font-medium">
-                                {crit.title}
+                                {crit.titulo}
                               </TableCell>
                               <TableCell>
                                 <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
-                                  {crit.dimension}
+                                  {crit.dimensoes_avaliacao?.nome || '...'}
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-right">
@@ -603,7 +739,11 @@ export default function DescritivosTab() {
                                     size="icon"
                                     className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
                                     onClick={() => {
-                                      setCritFormData(crit)
+                                      setCritFormData({
+                                        id: crit.id,
+                                        titulo: crit.titulo,
+                                        dimensao_id: crit.dimensao_id,
+                                      })
                                       setIsCritDialogOpen(true)
                                     }}
                                   >
@@ -613,7 +753,7 @@ export default function DescritivosTab() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                    onClick={() => setCritToDelete(crit.id)}
+                                    onClick={() => setCritToDelete(crit.id!)}
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </Button>
@@ -634,11 +774,17 @@ export default function DescritivosTab() {
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
+              disabled={saving}
               className="text-[#6b7280] border-transparent hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
             >
               Cancelar
             </Button>
-            <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ee725f] text-white">
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Salvar Alterações
             </Button>
           </DialogFooter>
@@ -659,28 +805,24 @@ export default function DescritivosTab() {
               <Label>Título do Critério</Label>
               <Input
                 placeholder="Ex: Qualidade de Entrega"
-                value={critFormData.title}
-                onChange={(e) => setCritFormData({ ...critFormData, title: e.target.value })}
-                className="focus-visible:ring-[#ea5543] border-[#f9c3ad]/50"
+                value={critFormData.titulo}
+                onChange={(e) => setCritFormData({ ...critFormData, titulo: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
               />
             </div>
             <div className="space-y-2">
               <Label>Dimensão Associada</Label>
               <Select
-                value={critFormData.dimension}
-                onValueChange={(val) => setCritFormData({ ...critFormData, dimension: val })}
+                value={critFormData.dimensao_id}
+                onValueChange={(val) => setCritFormData({ ...critFormData, dimensao_id: val })}
               >
-                <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
+                <SelectTrigger className="focus:ring-[#ea5543]">
                   <SelectValue placeholder="Selecione uma dimensão" />
                 </SelectTrigger>
-                <SelectContent className="border-[#f9c3ad]">
-                  {DIMENSIONS.map((dim) => (
-                    <SelectItem
-                      key={dim}
-                      value={dim}
-                      className="focus:bg-[#f9c3ad]/30 focus:text-[#ea5543]"
-                    >
-                      {dim}
+                <SelectContent>
+                  {dimensions.map((dim) => (
+                    <SelectItem key={dim.id} value={dim.id}>
+                      {dim.nome}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -702,14 +844,14 @@ export default function DescritivosTab() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Alert */}
+      {/* Delete Confirmation Alerts */}
       <AlertDialog open={!!critToDelete} onOpenChange={(open) => !open && setCritToDelete(null)}>
         <AlertDialogContent className="border-[#ea5543]/20">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Critério?</AlertDialogTitle>
             <AlertDialogDescription>
               Esta ação removerá o critério da lista. Você ainda precisará salvar o descritivo de
-              função para persistir esta alteração.
+              função para confirmar esta alteração no banco.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -725,6 +867,41 @@ export default function DescritivosTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="border-[#ea5543]/20">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Descritivo</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir o cargo <strong>{descToDelete?.nome}</strong>? Esta
+              ação removerá o registro e todos os seus critérios permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteDesc}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sim, excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
+
+// Keeping a dummy export to avoid breaking ColaboradoresTab before it is updated
+export const initialDescritivos: any[] = [
+  {
+    id: 'desc-1',
+    cargoName: 'Desenvolvedor Frontend Sênior',
+    status: 'Ativo',
+    isManager: false,
+  },
+]
