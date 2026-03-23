@@ -1,15 +1,5 @@
-import { useState } from 'react'
-import { format } from 'date-fns'
-import {
-  Plus,
-  Search,
-  MoreVertical,
-  Edit2,
-  Trash2,
-  ShieldCheck,
-  User,
-  Calendar as CalendarIcon,
-} from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -53,411 +43,250 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Calendar } from '@/components/ui/calendar'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn } from '@/lib/utils'
+import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
-import { initialSectors } from './SetoresTab'
-import { initialDescritivos } from './DescritivosTab'
-
-export type Contract = {
-  id: string
-  hireDate: Date
-  terminationDate: Date | null
+const isValidCPF = (cpf: string) => {
+  cpf = cpf.replace(/[^\d]+/g, '')
+  if (cpf.length !== 11 || !!cpf.match(/(\d)\1{10}/)) return false
+  let sum = 0,
+    rest
+  for (let i = 1; i <= 9; i++) sum = sum + parseInt(cpf.substring(i - 1, i)) * (11 - i)
+  rest = (sum * 10) % 11
+  if (rest === 10 || rest === 11) rest = 0
+  if (rest !== parseInt(cpf.substring(9, 10))) return false
+  sum = 0
+  for (let i = 1; i <= 10; i++) sum = sum + parseInt(cpf.substring(i - 1, i)) * (12 - i)
+  rest = (sum * 10) % 11
+  if (rest === 10 || rest === 11) rest = 0
+  if (rest !== parseInt(cpf.substring(10, 11))) return false
+  return true
 }
 
-export type RoleHistoryRecord = {
-  id: string
-  date: Date
-  roleId: string
+const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+
+const applyPhoneMask = (value: string) => {
+  let v = value.replace(/\D/g, '')
+  if (v.length > 11) v = v.substring(0, 11)
+  if (v.length > 10) return v.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')
+  if (v.length > 6) return v.replace(/^(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3')
+  if (v.length > 2) return v.replace(/^(\d{2})(\d{0,5})$/, '($1) $2')
+  return v
 }
 
-export type DeptHistoryRecord = {
-  id: string
-  date: Date
-  departmentId: string
+const applyCPFMask = (value: string) => {
+  let v = value.replace(/\D/g, '')
+  if (v.length > 11) v = v.substring(0, 11)
+  if (v.length > 9) return `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6, 9)}-${v.slice(9)}`
+  if (v.length > 6) return `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6)}`
+  if (v.length > 3) return `${v.slice(0, 3)}.${v.slice(3)}`
+  return v
 }
 
-const formatCPF = (value: string) => {
-  return value
-    .replace(/\D/g, '')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d{1,2})/, '$1-$2')
-    .replace(/(-\d{2})\d+?$/, '$1')
+const getAvatarSeed = (id: string, name: string) => {
+  if (!id) return 1
+  let hash = 0
+  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i)
+  return (hash % 50) + 1
 }
 
-const formatPhone = (value: string) => {
-  return value
-    .replace(/\D/g, '')
-    .replace(/(\d{2})(\d)/, '($1) $2')
-    .replace(/(\d{5})(\d)/, '$1-$2')
-    .replace(/(-\d{4})\d+?$/, '$1')
+type FormData = {
+  id?: string
+  nome: string
+  cpf: string
+  email: string
+  telefone: string
+  cargo_id: string
+  setor_id: string
 }
 
-const getEmployeeStatus = (contracts: Contract[]) => {
-  return contracts.some((c) => !c.terminationDate) ? 'Ativo' : 'Inativo'
-}
-
-const getAdmissionDate = (contracts: Contract[]) => {
-  if (contracts.length === 0) return null
-  const sorted = [...contracts].sort((a, b) => a.hireDate.getTime() - b.hireDate.getTime())
-  return sorted[0].hireDate
-}
-
-const getLatestRole = (history: RoleHistoryRecord[]) => {
-  if (!history || history.length === 0) return null
-  const sorted = [...history].sort((a, b) => b.date.getTime() - a.date.getTime())
-  return sorted[0].roleId
-}
-
-const getLatestDept = (history: DeptHistoryRecord[]) => {
-  if (!history || history.length === 0) return null
-  const sorted = [...history].sort((a, b) => b.date.getTime() - a.date.getTime())
-  return sorted[0].departmentId
-}
-
-const initialEmployees = [
-  {
-    id: 'emp-1',
-    name: 'Carlos Eduardo',
-    email: 'carlos.eduardo@empresa.com',
-    cpf: '111.222.333-44',
-    phone: '(11) 99999-9999',
-    roleId: 'desc-1',
-    departmentId: 'sec-1',
-    isManager: false,
-    avatarSeed: '1',
-    contracts: [
-      {
-        id: 'c-1',
-        hireDate: new Date('2018-02-01'),
-        terminationDate: new Date('2020-12-15'),
-      },
-      {
-        id: 'c-2',
-        hireDate: new Date('2022-03-15'),
-        terminationDate: null,
-      },
-    ],
-    roleHistory: [
-      { id: 'rh-1', date: new Date('2018-02-01'), roleId: 'desc-5' },
-      { id: 'rh-2', date: new Date('2022-03-15'), roleId: 'desc-1' },
-    ],
-    departmentHistory: [
-      { id: 'dh-1', date: new Date('2018-02-01'), departmentId: 'sec-4' },
-      { id: 'dh-2', date: new Date('2022-03-15'), departmentId: 'sec-1' },
-    ],
-  },
-  {
-    id: 'emp-2',
-    name: 'Mariana Costa',
-    email: 'mariana.costa@empresa.com',
-    cpf: '222.333.444-55',
-    phone: '(11) 98888-8888',
-    roleId: 'desc-2',
-    departmentId: 'sec-2',
-    isManager: false,
-    avatarSeed: '20',
-    contracts: [
-      {
-        id: 'c-3',
-        hireDate: new Date('2023-06-01'),
-        terminationDate: new Date('2024-01-10'),
-      },
-    ],
-    roleHistory: [{ id: 'rh-3', date: new Date('2023-06-01'), roleId: 'desc-2' }],
-    departmentHistory: [{ id: 'dh-3', date: new Date('2023-06-01'), departmentId: 'sec-2' }],
-  },
-  {
-    id: 'emp-3',
-    name: 'Roberto Almeida',
-    email: 'roberto.almeida@empresa.com',
-    cpf: '333.444.555-66',
-    phone: '(11) 97777-7777',
-    roleId: 'desc-4',
-    departmentId: 'sec-1',
-    isManager: true,
-    avatarSeed: '3',
-    contracts: [
-      {
-        id: 'c-4',
-        hireDate: new Date('2020-01-10'),
-        terminationDate: null,
-      },
-    ],
-    roleHistory: [{ id: 'rh-4', date: new Date('2020-01-10'), roleId: 'desc-4' }],
-    departmentHistory: [{ id: 'dh-4', date: new Date('2020-01-10'), departmentId: 'sec-1' }],
-  },
-  {
-    id: 'emp-4',
-    name: 'Fernanda Lima',
-    email: 'fernanda.lima@empresa.com',
-    cpf: '444.555.666-77',
-    phone: '(11) 96666-6666',
-    roleId: 'desc-5',
-    departmentId: 'sec-4',
-    isManager: false,
-    avatarSeed: '22',
-    contracts: [
-      {
-        id: 'c-5',
-        hireDate: new Date('2023-11-20'),
-        terminationDate: null,
-      },
-    ],
-    roleHistory: [{ id: 'rh-5', date: new Date('2023-11-20'), roleId: 'desc-5' }],
-    departmentHistory: [{ id: 'dh-5', date: new Date('2023-11-20'), departmentId: 'sec-4' }],
-  },
-  {
-    id: 'emp-5',
-    name: 'Ana Souza',
-    email: 'ana.souza@empresa.com',
-    cpf: '555.666.777-88',
-    phone: '(11) 95555-5555',
-    roleId: 'desc-3',
-    departmentId: 'sec-2',
-    isManager: true,
-    avatarSeed: '23',
-    contracts: [
-      {
-        id: 'c-6',
-        hireDate: new Date('2019-05-15'),
-        terminationDate: null,
-      },
-    ],
-    roleHistory: [
-      { id: 'rh-6', date: new Date('2019-05-15'), roleId: 'desc-2' },
-      { id: 'rh-7', date: new Date('2021-08-01'), roleId: 'desc-3' },
-    ],
-    departmentHistory: [{ id: 'dh-6', date: new Date('2019-05-15'), departmentId: 'sec-2' }],
-  },
-]
-
-const emptyForm = {
-  name: '',
-  email: '',
+const emptyForm: FormData = {
+  nome: '',
   cpf: '',
-  phone: '',
-  departmentId: '',
-  roleId: '',
-  isManager: false,
-  avatarSeed: '0',
-  contracts: [] as Contract[],
-  roleHistory: [] as RoleHistoryRecord[],
-  departmentHistory: [] as DeptHistoryRecord[],
+  email: '',
+  telefone: '',
+  cargo_id: '',
+  setor_id: '',
 }
 
 export default function ColaboradoresTab() {
-  const [employees, setEmployees] = useState(initialEmployees)
+  const { toast } = useToast()
+  const [colaboradores, setColaboradores] = useState<any[]>([])
+  const [cargos, setCargos] = useState<any[]>([])
+  const [setores, setSetores] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterSetor, setFilterSetor] = useState('Todos')
   const [filterCargo, setFilterCargo] = useState('Todos')
+  const [filterSetor, setFilterSetor] = useState('Todos')
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [formData, setFormData] = useState(emptyForm)
+  const [formData, setFormData] = useState<FormData>(emptyForm)
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null)
+  const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
 
-  const [isContractDialogOpen, setIsContractDialogOpen] = useState(false)
-  const [contractFormData, setContractFormData] = useState<Contract>({
-    id: '',
-    hireDate: new Date(),
-    terminationDate: null,
-  })
-  const [contractToDelete, setContractToDelete] = useState<string | null>(null)
+  const fetchData = async () => {
+    setLoading(true)
+    const [resColab, resCargos, resSetores] = await Promise.all([
+      supabase
+        .from('colaboradores')
+        .select('*, descritivos_funcao(id, nome), setores(id, nome)')
+        .order('nome'),
+      supabase.from('descritivos_funcao').select('id, nome').eq('ativo', true).order('nome'),
+      supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
+    ])
 
-  // Role History Modals State
-  const [isRoleHistoryOpen, setIsRoleHistoryOpen] = useState(false)
-  const [roleHistoryForm, setRoleHistoryForm] = useState<RoleHistoryRecord>({
-    id: '',
-    date: new Date(),
-    roleId: '',
-  })
-  const [roleHistoryToDelete, setRoleHistoryToDelete] = useState<string | null>(null)
-
-  // Dept History Modals State
-  const [isDeptHistoryOpen, setIsDeptHistoryOpen] = useState(false)
-  const [deptHistoryForm, setDeptHistoryForm] = useState<DeptHistoryRecord>({
-    id: '',
-    date: new Date(),
-    departmentId: '',
-  })
-  const [deptHistoryToDelete, setDeptHistoryToDelete] = useState<string | null>(null)
-
-  const activeSectors = initialSectors.filter((s) => s.status === 'Ativo')
-  const activeRoles = initialDescritivos.filter((d) => d.status === 'Ativo')
-
-  const filteredEmployees = employees.filter((emp) => {
-    const latestDeptId = getLatestDept(emp.departmentHistory) || emp.departmentId
-    const latestRoleId = getLatestRole(emp.roleHistory) || emp.roleId
-
-    const matchesSearch =
-      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesSetor = filterSetor === 'Todos' || latestDeptId === filterSetor
-    const matchesCargo = filterCargo === 'Todos' || latestRoleId === filterCargo
-    return matchesSearch && matchesSetor && matchesCargo
-  })
-
-  const hasActiveContract = formData.contracts.some((c) => !c.terminationDate)
-
-  const openDialog = (employee?: (typeof initialEmployees)[0] & { id?: string }) => {
-    if (employee) {
-      setEditingId(employee.id!)
-      setFormData({
-        ...employee,
-        roleHistory: employee.roleHistory || [],
-        departmentHistory: employee.departmentHistory || [],
-      } as any)
-    } else {
-      setEditingId(null)
-      setFormData({
-        ...emptyForm,
-        avatarSeed: String(Math.floor(Math.random() * 50)),
+    if (resColab.error) {
+      toast({
+        title: 'Erro',
+        description: 'Falha ao carregar colaboradores.',
+        variant: 'destructive',
       })
+    } else {
+      setColaboradores(resColab.data || [])
+    }
+    if (resCargos.data) setCargos(resCargos.data)
+    if (resSetores.data) setSetores(resSetores.data)
+
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+  const filtered = useMemo(() => {
+    return colaboradores.filter((c) => {
+      const search = searchTerm.toLowerCase()
+      const matchSearch =
+        c.nome.toLowerCase().includes(search) ||
+        (c.email || '').toLowerCase().includes(search) ||
+        (c.cpf || '').replace(/\D/g, '').includes(search.replace(/\D/g, ''))
+
+      const matchCargo = filterCargo === 'Todos' || c.cargo_id === filterCargo
+      const matchSetor = filterSetor === 'Todos' || c.setor_id === filterSetor
+
+      return matchSearch && matchCargo && matchSetor
+    })
+  }, [colaboradores, searchTerm, filterCargo, filterSetor])
+
+  const openDialog = (colab?: any) => {
+    if (colab) {
+      setFormData({
+        id: colab.id,
+        nome: colab.nome,
+        cpf: colab.cpf || '',
+        email: colab.email || '',
+        telefone: colab.telefone || '',
+        cargo_id: colab.cargo_id || '',
+        setor_id: colab.setor_id || '',
+      })
+    } else {
+      setFormData({ ...emptyForm })
     }
     setIsDialogOpen(true)
   }
 
-  const handleSave = () => {
-    if (!formData.name || !formData.email) return
+  const handleSave = async () => {
+    const rawCpf = formData.cpf.replace(/\D/g, '')
 
-    if (editingId) {
-      setEmployees(employees.map((e) => (e.id === editingId ? { ...e, ...formData } : e)))
-    } else {
-      setEmployees([...employees, { ...formData, id: `emp-${Date.now()}` }])
+    if (!formData.nome.trim()) {
+      toast({ title: 'Atenção', description: 'O Nome é obrigatório.', variant: 'destructive' })
+      return
     }
-    setIsDialogOpen(false)
+    if (!rawCpf) {
+      toast({ title: 'Atenção', description: 'O CPF é obrigatório.', variant: 'destructive' })
+      return
+    }
+    if (!isValidCPF(rawCpf)) {
+      toast({ title: 'Atenção', description: 'CPF com formato inválido.', variant: 'destructive' })
+      return
+    }
+    if (formData.email && !isValidEmail(formData.email)) {
+      toast({
+        title: 'Atenção',
+        description: 'E-mail com formato inválido.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSaving(true)
+
+    let query = supabase.from('colaboradores').select('id').eq('cpf', rawCpf)
+    if (formData.id) {
+      query = query.neq('id', formData.id)
+    }
+    const { data: existing } = await query.maybeSingle()
+
+    if (existing) {
+      toast({
+        title: 'Atenção',
+        description: 'Já existe um colaborador cadastrado com este CPF.',
+        variant: 'destructive',
+      })
+      setSaving(false)
+      return
+    }
+
+    const payload = {
+      nome: formData.nome.trim(),
+      cpf: rawCpf,
+      email: formData.email?.trim() || null,
+      telefone: formData.telefone?.replace(/\D/g, '') || null,
+      cargo_id: formData.cargo_id || null,
+      setor_id: formData.setor_id || null,
+    }
+
+    let err = null
+    if (formData.id) {
+      const { error } = await supabase.from('colaboradores').update(payload).eq('id', formData.id)
+      err = error
+    } else {
+      const { error } = await supabase.from('colaboradores').insert([payload])
+      err = error
+    }
+
+    if (err) {
+      toast({
+        title: 'Erro',
+        description: 'Falha ao salvar colaborador.',
+        variant: 'destructive',
+      })
+    } else {
+      toast({ title: 'Sucesso', description: 'Colaborador salvo com sucesso.' })
+      setIsDialogOpen(false)
+      fetchData()
+    }
+    setSaving(false)
   }
 
-  const requestDelete = (id: string) => {
-    setEmployeeToDelete(id)
+  const requestDelete = (colab: any) => {
+    setColaboradorToDelete(colab)
     setIsDeleteDialogOpen(true)
   }
 
-  const confirmDelete = () => {
-    if (employeeToDelete !== null) {
-      setEmployees(employees.filter((emp) => emp.id !== employeeToDelete))
+  const confirmDelete = async () => {
+    if (!colaboradorToDelete?.id) return
+    setSaving(true)
+    const { error } = await supabase.from('colaboradores').delete().eq('id', colaboradorToDelete.id)
+
+    if (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível excluir o colaborador.',
+        variant: 'destructive',
+      })
+    } else {
+      toast({ title: 'Removido', description: 'Colaborador excluído com sucesso.' })
+      fetchData()
     }
+    setSaving(false)
     setIsDeleteDialogOpen(false)
-    setEmployeeToDelete(null)
+    setColaboradorToDelete(null)
   }
-
-  const openContractDialog = (contract?: Contract) => {
-    if (contract) setContractFormData(contract)
-    else setContractFormData({ id: '', hireDate: new Date(), terminationDate: null })
-    setIsContractDialogOpen(true)
-  }
-
-  const handleSaveContract = () => {
-    if (!contractFormData.hireDate) return
-    if (contractFormData.id) {
-      setFormData((prev) => ({
-        ...prev,
-        contracts: prev.contracts.map((c) => (c.id === contractFormData.id ? contractFormData : c)),
-      }))
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        contracts: [...prev.contracts, { ...contractFormData, id: `contract-${Date.now()}` }],
-      }))
-    }
-    setIsContractDialogOpen(false)
-  }
-
-  const confirmDeleteContract = () => {
-    if (contractToDelete) {
-      setFormData((prev) => ({
-        ...prev,
-        contracts: prev.contracts.filter((c) => c.id !== contractToDelete),
-      }))
-    }
-    setContractToDelete(null)
-  }
-
-  // --- Role History Logic ---
-  const openRoleHistoryDialog = (record?: RoleHistoryRecord) => {
-    if (record) setRoleHistoryForm(record)
-    else setRoleHistoryForm({ id: '', date: new Date(), roleId: '' })
-    setIsRoleHistoryOpen(true)
-  }
-
-  const handleSaveRoleHistory = () => {
-    if (!roleHistoryForm.date || !roleHistoryForm.roleId) return
-    if (roleHistoryForm.id) {
-      setFormData((prev) => ({
-        ...prev,
-        roleHistory: prev.roleHistory.map((r) =>
-          r.id === roleHistoryForm.id ? roleHistoryForm : r,
-        ),
-      }))
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        roleHistory: [...prev.roleHistory, { ...roleHistoryForm, id: `rh-${Date.now()}` }],
-      }))
-    }
-    setIsRoleHistoryOpen(false)
-  }
-
-  const confirmDeleteRoleHistory = () => {
-    if (roleHistoryToDelete) {
-      setFormData((prev) => ({
-        ...prev,
-        roleHistory: prev.roleHistory.filter((r) => r.id !== roleHistoryToDelete),
-      }))
-    }
-    setRoleHistoryToDelete(null)
-  }
-
-  // --- Dept History Logic ---
-  const openDeptHistoryDialog = (record?: DeptHistoryRecord) => {
-    if (record) setDeptHistoryForm(record)
-    else setDeptHistoryForm({ id: '', date: new Date(), departmentId: '' })
-    setIsDeptHistoryOpen(true)
-  }
-
-  const handleSaveDeptHistory = () => {
-    if (!deptHistoryForm.date || !deptHistoryForm.departmentId) return
-    if (deptHistoryForm.id) {
-      setFormData((prev) => ({
-        ...prev,
-        departmentHistory: prev.departmentHistory.map((d) =>
-          d.id === deptHistoryForm.id ? deptHistoryForm : d,
-        ),
-      }))
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        departmentHistory: [
-          ...prev.departmentHistory,
-          { ...deptHistoryForm, id: `dh-${Date.now()}` },
-        ],
-      }))
-    }
-    setIsDeptHistoryOpen(false)
-  }
-
-  const confirmDeleteDeptHistory = () => {
-    if (deptHistoryToDelete) {
-      setFormData((prev) => ({
-        ...prev,
-        departmentHistory: prev.departmentHistory.filter((d) => d.id !== deptHistoryToDelete),
-      }))
-    }
-    setDeptHistoryToDelete(null)
-  }
-
-  const sortedRoleHistory = [...formData.roleHistory].sort(
-    (a, b) => b.date.getTime() - a.date.getTime(),
-  )
-  const sortedDeptHistory = [...formData.departmentHistory].sort(
-    (a, b) => b.date.getTime() - a.date.getTime(),
-  )
 
   return (
     <div className="space-y-4">
@@ -466,7 +295,7 @@ export default function ColaboradoresTab() {
           <div className="relative max-w-xs w-full">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
             <Input
-              placeholder="Buscar colaborador..."
+              placeholder="Buscar por nome, e-mail ou CPF..."
               className="pl-9 focus-visible:ring-[#ea5543]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -478,9 +307,9 @@ export default function ColaboradoresTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Setores</SelectItem>
-              {activeSectors.map((s) => (
+              {setores.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
-                  {s.name}
+                  {s.nome}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -491,9 +320,9 @@ export default function ColaboradoresTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Cargos</SelectItem>
-              {activeRoles.map((r) => (
+              {cargos.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
-                  {r.cargoName}
+                  {r.nome}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -508,85 +337,73 @@ export default function ColaboradoresTab() {
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[400px]">
           <Table className="min-w-[1000px]">
             <TableHeader>
-              <TableRow>
-                <TableHead className="text-[#6b7280]">Colaborador</TableHead>
-                <TableHead className="text-[#6b7280]">Setor & Cargo</TableHead>
-                <TableHead className="text-[#6b7280]">Admissão</TableHead>
-                <TableHead className="text-[#6b7280]">Gestor?</TableHead>
-                <TableHead className="text-[#6b7280]">Status</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-[#6b7280]">Nome</TableHead>
+                <TableHead className="text-[#6b7280]">CPF</TableHead>
+                <TableHead className="text-[#6b7280]">E-mail</TableHead>
+                <TableHead className="text-[#6b7280]">Telefone</TableHead>
+                <TableHead className="text-[#6b7280]">Cargo</TableHead>
+                <TableHead className="text-[#6b7280]">Setor</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredEmployees.map((emp) => {
-                const latestDeptId = getLatestDept(emp.departmentHistory) || emp.departmentId
-                const latestRoleId = getLatestRole(emp.roleHistory) || emp.roleId
-
-                const sectorName =
-                  initialSectors.find((s) => s.id === latestDeptId)?.name || 'Sem Setor'
-                const roleName =
-                  initialDescritivos.find((d) => d.id === latestRoleId)?.cargoName || 'Sem Cargo'
-
-                const empIsManager = latestRoleId
-                  ? initialDescritivos.find((d) => d.id === latestRoleId)?.isManager
-                  : emp.isManager
-
-                const derivedStatus = getEmployeeStatus(emp.contracts)
-                const admissionDate = getAdmissionDate(emp.contracts)
-
-                return (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-48 text-center">
+                    <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
+                      <span>Carregando colaboradores...</span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-[#6b7280]">
+                    Nenhum colaborador encontrado com os filtros atuais.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filtered.map((emp) => (
                   <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9 border border-muted">
                           <AvatarImage
-                            src={`https://img.usecurling.com/ppl/thumbnail?seed=${emp.avatarSeed}`}
-                            alt={emp.name}
+                            src={`https://img.usecurling.com/ppl/thumbnail?seed=${getAvatarSeed(emp.id, emp.nome)}`}
+                            alt={emp.nome}
                           />
-                          <AvatarFallback>{emp.name.substring(0, 2)}</AvatarFallback>
+                          <AvatarFallback>{emp.nome.substring(0, 2).toUpperCase()}</AvatarFallback>
                         </Avatar>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-foreground">{emp.name}</span>
-                          <span className="text-xs text-[#6b7280]">{emp.email}</span>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium">{sectorName}</span>
-                        <span className="text-xs text-[#6b7280]">{roleName}</span>
+                        <span className="font-medium text-foreground">{emp.nome}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-[#6b7280]">
-                      {admissionDate ? format(admissionDate, 'dd/MM/yyyy') : '-'}
+                      {emp.cpf ? applyCPFMask(emp.cpf) : '-'}
+                    </TableCell>
+                    <TableCell className="text-[#6b7280]">{emp.email || '-'}</TableCell>
+                    <TableCell className="text-[#6b7280]">
+                      {emp.telefone ? applyPhoneMask(emp.telefone) : '-'}
                     </TableCell>
                     <TableCell>
-                      {empIsManager ? (
-                        <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
-                          <ShieldCheck className="w-4 h-4" /> Sim
-                        </div>
-                      ) : (
-                        <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
-                          <User className="w-4 h-4" /> Não
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {derivedStatus === 'Ativo' ? (
-                        <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
-                          Ativo
-                        </Badge>
-                      ) : (
+                      {emp.descritivos_funcao?.nome ? (
                         <Badge
-                          variant="secondary"
-                          className="text-[#6b7280] border-none shadow-none"
+                          variant="outline"
+                          className="font-normal text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
                         >
-                          {derivedStatus}
+                          {emp.descritivos_funcao.nome}
                         </Badge>
+                      ) : (
+                        <span className="text-[#6b7280] text-sm">-</span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-medium text-foreground">
+                        {emp.setores?.nome || '-'}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -603,11 +420,11 @@ export default function ColaboradoresTab() {
                             className="cursor-pointer"
                             onClick={() => openDialog(emp)}
                           >
-                            <Edit2 className="mr-2 h-4 w-4" /> Editar
+                            <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                            onClick={() => requestDelete(emp.id)}
+                            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                            onClick={() => requestDelete(emp)}
                           >
                             <Trash2 className="mr-2 h-4 w-4" /> Excluir
                           </DropdownMenuItem>
@@ -615,648 +432,151 @@ export default function ColaboradoresTab() {
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                )
-              })}
-              {filteredEmployees.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-[#6b7280]">
-                    Nenhum colaborador encontrado com os filtros atuais.
-                  </TableCell>
-                </TableRow>
+                ))
               )}
             </TableBody>
           </Table>
         </div>
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[850px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
-          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 shrink-0 bg-background">
-            <DialogTitle className="text-xl flex items-center gap-2">
-              <div className="w-2 h-6 bg-[#ea5543] rounded-sm" />
-              {editingId ? 'Editar Colaborador' : 'Novo Colaborador'}
+      <Dialog open={isDialogOpen} onOpenChange={(open) => !saving && setIsDialogOpen(open)}>
+        <DialogContent className="sm:max-w-[650px] border-[#ea5543]/20 shadow-lg p-0 overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 bg-background">
+            <DialogTitle className="text-xl flex items-center gap-2 text-foreground">
+              <div className="w-1.5 h-6 bg-[#ea5543] rounded-sm" />
+              {formData.id ? 'Editar Colaborador' : 'Novo Colaborador'}
             </DialogTitle>
           </DialogHeader>
 
-          <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-6 pt-4 shrink-0 bg-background">
-              <TabsList className="flex flex-wrap sm:grid sm:grid-cols-3 w-full h-auto bg-muted/40 p-1 gap-1 sm:gap-0">
-                <TabsTrigger
-                  value="dados"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all flex-1"
+          <div className="p-6 overflow-y-auto max-h-[70vh] bg-background">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="space-y-2 md:col-span-2">
+                <Label className="text-[#6b7280]">
+                  Nome Completo <span className="text-[#ea5543]">*</span>
+                </Label>
+                <Input
+                  value={formData.nome}
+                  onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                  placeholder="Ex: Carlos Eduardo"
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">
+                  CPF <span className="text-[#ea5543]">*</span>
+                </Label>
+                <Input
+                  value={formData.cpf}
+                  onChange={(e) => setFormData({ ...formData, cpf: applyCPFMask(e.target.value) })}
+                  placeholder="000.000.000-00"
+                  maxLength={14}
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">Telefone</Label>
+                <Input
+                  value={formData.telefone}
+                  onChange={(e) =>
+                    setFormData({ ...formData, telefone: applyPhoneMask(e.target.value) })
+                  }
+                  placeholder="(00) 00000-0000"
+                  maxLength={15}
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <Label className="text-[#6b7280]">E-mail</Label>
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="nome@empresa.com"
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+
+              <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
+                <Label className="text-lg font-semibold text-foreground">Alocação Atual</Label>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">Cargo</Label>
+                <Select
+                  value={formData.cargo_id || 'none'}
+                  onValueChange={(v) =>
+                    setFormData({ ...formData, cargo_id: v === 'none' ? '' : v })
+                  }
                 >
-                  Dados Gerais
-                </TabsTrigger>
-                <TabsTrigger
-                  value="contratos"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all flex-1"
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue placeholder="Selecione um cargo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem cargo definido</SelectItem>
+                    {cargos.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[#6b7280]">Setor</Label>
+                <Select
+                  value={formData.setor_id || 'none'}
+                  onValueChange={(v) =>
+                    setFormData({ ...formData, setor_id: v === 'none' ? '' : v })
+                  }
                 >
-                  Contratos
-                </TabsTrigger>
-                <TabsTrigger
-                  value="historico"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all flex-1"
-                >
-                  Histórico Profissional
-                </TabsTrigger>
-              </TabsList>
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue placeholder="Selecione um setor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem setor definido</SelectItem>
+                    {setores.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+          </div>
 
-            <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
-              <TabsContent value="dados" className="m-0 space-y-4 focus-visible:outline-none">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Nome Completo</Label>
-                    <Input
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder="Ex: Carlos Eduardo"
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">E-mail</Label>
-                    <Input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="nome@empresa.com"
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">CPF</Label>
-                    <Input
-                      value={formData.cpf}
-                      onChange={(e) => setFormData({ ...formData, cpf: formatCPF(e.target.value) })}
-                      placeholder="000.000.000-00"
-                      maxLength={14}
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Telefone</Label>
-                    <Input
-                      value={formData.phone}
-                      onChange={(e) =>
-                        setFormData({ ...formData, phone: formatPhone(e.target.value) })
-                      }
-                      placeholder="(00) 00000-0000"
-                      maxLength={15}
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent
-                value="contratos"
-                className="m-0 space-y-6 focus-visible:outline-none animate-fade-in"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label className="text-lg font-semibold text-foreground">
-                      Histórico de Contratos
-                    </Label>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Gerencie as contratações e desligamentos deste colaborador.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    onClick={() => openContractDialog()}
-                    disabled={hasActiveContract}
-                    className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
-                    size="sm"
-                  >
-                    <Plus className="w-4 h-4 mr-1.5" /> Adicionar
-                  </Button>
-                </div>
-
-                <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background mt-4">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableHead className="font-medium text-[#6b7280]">
-                          Data Contratação
-                        </TableHead>
-                        <TableHead className="font-medium text-[#6b7280]">
-                          Data Desligamento
-                        </TableHead>
-                        <TableHead className="font-medium text-[#6b7280] text-right">
-                          Ações
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {formData.contracts.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                            Nenhum contrato registrado.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {formData.contracts.map((contract) => (
-                        <TableRow
-                          key={contract.id}
-                          className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
-                        >
-                          <TableCell className="text-sm font-medium">
-                            {format(contract.hireDate, 'dd/MM/yyyy')}
-                          </TableCell>
-                          <TableCell className="text-sm text-[#6b7280]">
-                            {contract.terminationDate
-                              ? format(contract.terminationDate, 'dd/MM/yyyy')
-                              : '-'}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                onClick={() => openContractDialog(contract)}
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                onClick={() => setContractToDelete(contract.id)}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </TabsContent>
-
-              <TabsContent
-                value="historico"
-                className="m-0 space-y-10 focus-visible:outline-none animate-fade-in"
-              >
-                {/* Cargos Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label className="text-lg font-semibold text-foreground">
-                        Histórico de Cargos
-                      </Label>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Acompanhe a evolução de cargos do colaborador.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => openRoleHistoryDialog()}
-                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
-                      size="sm"
-                    >
-                      <Plus className="w-4 h-4 mr-1.5" /> Adicionar
-                    </Button>
-                  </div>
-                  <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/30 hover:bg-muted/30">
-                          <TableHead className="font-medium text-[#6b7280]">
-                            Data Ingresso
-                          </TableHead>
-                          <TableHead className="font-medium text-[#6b7280]">Cargo</TableHead>
-                          <TableHead className="font-medium text-[#6b7280] text-right">
-                            Ações
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {sortedRoleHistory.length === 0 && (
-                          <TableRow>
-                            <TableCell
-                              colSpan={3}
-                              className="text-center text-muted-foreground py-8"
-                            >
-                              Nenhum histórico de cargo registrado.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                        {sortedRoleHistory.map((record) => {
-                          const roleName =
-                            initialDescritivos.find((r) => r.id === record.roleId)?.cargoName ||
-                            'Desconhecido'
-                          return (
-                            <TableRow
-                              key={record.id}
-                              className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
-                            >
-                              <TableCell className="text-sm font-medium">
-                                {format(record.date, 'dd/MM/yyyy')}
-                              </TableCell>
-                              <TableCell className="text-sm text-[#6b7280]">{roleName}</TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                    onClick={() => openRoleHistoryDialog(record)}
-                                  >
-                                    <Edit2 className="w-4 h-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                    onClick={() => setRoleHistoryToDelete(record.id)}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-
-                <div className="border-t border-[#f9c3ad]/30" />
-
-                {/* Setores Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label className="text-lg font-semibold text-foreground">
-                        Histórico de Setores
-                      </Label>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Acompanhe as movimentações de departamento.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => openDeptHistoryDialog()}
-                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
-                      size="sm"
-                    >
-                      <Plus className="w-4 h-4 mr-1.5" /> Adicionar
-                    </Button>
-                  </div>
-                  <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/30 hover:bg-muted/30">
-                          <TableHead className="font-medium text-[#6b7280]">
-                            Data Ingresso
-                          </TableHead>
-                          <TableHead className="font-medium text-[#6b7280]">Setor</TableHead>
-                          <TableHead className="font-medium text-[#6b7280] text-right">
-                            Ações
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {sortedDeptHistory.length === 0 && (
-                          <TableRow>
-                            <TableCell
-                              colSpan={3}
-                              className="text-center text-muted-foreground py-8"
-                            >
-                              Nenhum histórico de setor registrado.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                        {sortedDeptHistory.map((record) => {
-                          const deptName =
-                            initialSectors.find((s) => s.id === record.departmentId)?.name ||
-                            'Desconhecido'
-                          return (
-                            <TableRow
-                              key={record.id}
-                              className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
-                            >
-                              <TableCell className="text-sm font-medium">
-                                {format(record.date, 'dd/MM/yyyy')}
-                              </TableCell>
-                              <TableCell className="text-sm text-[#6b7280]">{deptName}</TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                    onClick={() => openDeptHistoryDialog(record)}
-                                  >
-                                    <Edit2 className="w-4 h-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                    onClick={() => setDeptHistoryToDelete(record.id)}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-              </TabsContent>
-            </div>
-          </Tabs>
-
-          <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 shrink-0 bg-muted/10">
+          <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10">
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
+              disabled={saving}
               className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
             >
               Cancelar
             </Button>
-            <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ee725f] text-white">
-              Salvar Colaborador
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Contract Dialog */}
-      <Dialog open={isContractDialogOpen} onOpenChange={setIsContractDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              {contractFormData.id ? 'Editar Contrato' : 'Novo Contrato'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Data Contratação</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                      !contractFormData.hireDate && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {contractFormData.hireDate ? (
-                      format(contractFormData.hireDate, 'dd/MM/yyyy')
-                    ) : (
-                      <span>Selecione a data</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={contractFormData.hireDate}
-                    onSelect={(date) =>
-                      setContractFormData({ ...contractFormData, hireDate: date || new Date() })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Data Desligamento (Opcional)</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                      !contractFormData.terminationDate && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {contractFormData.terminationDate ? (
-                      format(contractFormData.terminationDate, 'dd/MM/yyyy')
-                    ) : (
-                      <span>Selecione a data</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={contractFormData.terminationDate || undefined}
-                    onSelect={(date) =>
-                      setContractFormData({ ...contractFormData, terminationDate: date || null })
-                    }
-                    initialFocus
-                  />
-                  <div className="p-3 border-t border-border">
-                    <Button
-                      variant="ghost"
-                      className="w-full text-xs h-8 text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
-                      onClick={() =>
-                        setContractFormData({ ...contractFormData, terminationDate: null })
-                      }
-                    >
-                      Limpar Data
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </div>
-          </div>
-          <DialogFooter>
             <Button
-              variant="outline"
-              onClick={() => setIsContractDialogOpen(false)}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleSaveContract}
+              onClick={handleSave}
+              disabled={saving}
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
-              Salvar
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {formData.id ? 'Salvar Alterações' : 'Cadastrar Colaborador'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Role History Dialog */}
-      <Dialog open={isRoleHistoryOpen} onOpenChange={setIsRoleHistoryOpen}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              {roleHistoryForm.id ? 'Editar Cargo no Histórico' : 'Registrar Cargo no Histórico'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Data Ingresso</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                      !roleHistoryForm.date && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {roleHistoryForm.date ? (
-                      format(roleHistoryForm.date, 'dd/MM/yyyy')
-                    ) : (
-                      <span>Selecione a data</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={roleHistoryForm.date}
-                    onSelect={(date) =>
-                      setRoleHistoryForm({ ...roleHistoryForm, date: date || new Date() })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Cargo</Label>
-              <Select
-                value={roleHistoryForm.roleId}
-                onValueChange={(v) => setRoleHistoryForm({ ...roleHistoryForm, roleId: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um cargo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeRoles.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.cargoName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsRoleHistoryOpen(false)}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleSaveRoleHistory}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-            >
-              Salvar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dept History Dialog */}
-      <Dialog open={isDeptHistoryOpen} onOpenChange={setIsDeptHistoryOpen}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              {deptHistoryForm.id ? 'Editar Setor no Histórico' : 'Registrar Setor no Histórico'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Data Ingresso</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                      !deptHistoryForm.date && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {deptHistoryForm.date ? (
-                      format(deptHistoryForm.date, 'dd/MM/yyyy')
-                    ) : (
-                      <span>Selecione a data</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={deptHistoryForm.date}
-                    onSelect={(date) =>
-                      setDeptHistoryForm({ ...deptHistoryForm, date: date || new Date() })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Setor</Label>
-              <Select
-                value={deptHistoryForm.departmentId}
-                onValueChange={(v) => setDeptHistoryForm({ ...deptHistoryForm, departmentId: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um setor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeSectors.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsDeptHistoryOpen(false)}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleSaveDeptHistory}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-            >
-              Salvar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Alerts */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="border-[#ea5543]/20">
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
+            <AlertDialogTitle>Excluir Colaborador</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja excluir este colaborador do sistema? Esta ação removerá
-              definitivamente os dados e não pode ser desfeita.
+              Tem certeza que deseja excluir <strong>{colaboradorToDelete?.nome}</strong> do
+              sistema? Esta ação removerá os dados definitivamente e não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1265,83 +585,10 @@ export default function ColaboradoresTab() {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
+              disabled={saving}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Sim, Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={!!contractToDelete}
-        onOpenChange={(open) => !open && setContractToDelete(null)}
-      >
-        <AlertDialogContent className="border-[#ea5543]/20">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Exclusão de Contrato</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tem certeza que deseja excluir este contrato do histórico?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteContract}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Sim, Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={!!roleHistoryToDelete}
-        onOpenChange={(open) => !open && setRoleHistoryToDelete(null)}
-      >
-        <AlertDialogContent className="border-[#ea5543]/20">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tem certeza que deseja remover este cargo do histórico do colaborador?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteRoleHistory}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Sim, Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={!!deptHistoryToDelete}
-        onOpenChange={(open) => !open && setDeptHistoryToDelete(null)}
-      >
-        <AlertDialogContent className="border-[#ea5543]/20">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tem certeza que deseja remover este setor do histórico do colaborador?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteDeptHistory}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Sim, Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
