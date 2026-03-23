@@ -184,7 +184,7 @@ export default function ColaboradoresTab() {
     const [resColab, resCargos, resSetores] = await Promise.all([
       supabase
         .from('colaboradores')
-        .select('*, descritivos_funcao(id, nome), setores(id, nome)')
+        .select('*, descritivos_funcao(id, nome), setores!colaboradores_setor_id_fkey(id, nome)')
         .order('nome'),
       supabase.from('descritivos_funcao').select('id, nome').eq('ativo', true).order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
