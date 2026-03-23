@@ -1,9 +1,19 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Folder, ChevronRight, User, Star, Maximize2, Minimize2 } from 'lucide-react'
+import {
+  Folder,
+  ChevronRight,
+  User,
+  Star,
+  Maximize2,
+  Minimize2,
+  Search,
+  Loader2,
+} from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -12,134 +22,17 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { supabase } from '@/lib/supabase/client'
 
-type NodeType = 'parent_dept' | 'child_dept' | 'manager' | 'employee'
+type NodeType = 'dept' | 'manager' | 'employee'
 
 interface NodeData {
   id: string
   name: string
   role?: string
-  status: string
+  status?: string
   type: NodeType
   children?: NodeData[]
-}
-
-const MOCK_DEPARTMENTS = [
-  { id: 'd1', name: 'Tecnologia da Informação', parentId: null, status: 'Ativo' },
-  { id: 'd2', name: 'Desenvolvimento', parentId: 'd1', status: 'Ativo' },
-  { id: 'd3', name: 'Infraestrutura', parentId: 'd1', status: 'Ativo' },
-  { id: 'd4', name: 'Operações', parentId: null, status: 'Ativo' },
-  { id: 'd5', name: 'Recursos Humanos', parentId: 'd4', status: 'Ativo' },
-  { id: 'd6', name: 'Financeiro', parentId: 'd4', status: 'Ativo' },
-]
-
-const MOCK_EMPLOYEES = [
-  // Tecnologia > Desenvolvimento
-  {
-    id: 'e1',
-    name: 'Roberto Almeida',
-    role: 'Diretor de Tecnologia',
-    departmentId: 'd2',
-    isManager: true,
-    managerId: null,
-    status: 'Ativo',
-  },
-  {
-    id: 'e2',
-    name: 'João Silva',
-    role: 'Líder Técnico',
-    departmentId: 'd2',
-    isManager: true,
-    managerId: 'e1',
-    status: 'Ativo',
-  },
-  {
-    id: 'e3',
-    name: 'Carlos Eduardo',
-    role: 'Dev Frontend',
-    departmentId: 'd2',
-    isManager: false,
-    managerId: 'e2',
-    status: 'Ativo',
-  },
-  {
-    id: 'e4',
-    name: 'Fernanda Lima',
-    role: 'Designer UX/UI',
-    departmentId: 'd2',
-    isManager: false,
-    managerId: 'e1',
-    status: 'Ativo',
-  },
-  // Tecnologia > Infraestrutura
-  {
-    id: 'e9',
-    name: 'Ricardo Santos',
-    role: 'Gerente de Redes',
-    departmentId: 'd3',
-    isManager: true,
-    managerId: null,
-    status: 'Ativo',
-  },
-  {
-    id: 'e10',
-    name: 'Lucas Mendes',
-    role: 'Analista de Infra',
-    departmentId: 'd3',
-    isManager: false,
-    managerId: 'e9',
-    status: 'Ativo',
-  },
-  // Operações > RH
-  {
-    id: 'e5',
-    name: 'Ana Souza',
-    role: 'Gerente de RH',
-    departmentId: 'd5',
-    isManager: true,
-    managerId: null,
-    status: 'Ativo',
-  },
-  {
-    id: 'e6',
-    name: 'Mariana Costa',
-    role: 'Analista de RH',
-    departmentId: 'd5',
-    isManager: false,
-    managerId: 'e5',
-    status: 'Em férias',
-  },
-  // Operações > Financeiro
-  {
-    id: 'e7',
-    name: 'Marcos Paulo',
-    role: 'Diretor Financeiro',
-    departmentId: 'd6',
-    isManager: true,
-    managerId: null,
-    status: 'Ativo',
-  },
-  {
-    id: 'e8',
-    name: 'Juliana Silva',
-    role: 'Analista Financeiro',
-    departmentId: 'd6',
-    isManager: false,
-    managerId: 'e7',
-    status: 'Ativo',
-  },
-]
-
-function buildEmployeeNode(emp: any, allEmps: any[]): NodeData {
-  const subs = allEmps.filter((e) => e.managerId === emp.id)
-  return {
-    id: emp.id,
-    name: emp.name,
-    role: emp.role,
-    status: emp.status,
-    type: emp.isManager ? 'manager' : 'employee',
-    children: subs.length > 0 ? subs.map((s) => buildEmployeeNode(s, allEmps)) : undefined,
-  }
 }
 
 function TreeItem({
@@ -154,7 +47,7 @@ function TreeItem({
   collapseSignal: number
 }) {
   const hasChildren = node.children && node.children.length > 0
-  const isDept = node.type === 'parent_dept' || node.type === 'child_dept'
+  const isDept = node.type === 'dept'
   const isManager = node.type === 'manager'
   const isEmployee = node.type === 'employee'
 
@@ -213,16 +106,18 @@ function TreeItem({
           )}
         </div>
 
-        <Badge
-          className={cn(
-            'ml-2 font-medium shrink-0 text-[10px] h-5',
-            node.status === 'Ativo'
-              ? 'bg-[#ea5543]/10 text-[#ea5543] hover:bg-[#ea5543]/20 border-none shadow-none'
-              : 'bg-muted text-muted-foreground border-none shadow-none',
-          )}
-        >
-          {node.status}
-        </Badge>
+        {node.status && (
+          <Badge
+            className={cn(
+              'ml-2 font-medium shrink-0 text-[10px] h-5',
+              node.status === 'Ativo'
+                ? 'bg-[#ea5543]/10 text-[#ea5543] hover:bg-[#ea5543]/20 border-none shadow-none'
+                : 'bg-muted text-muted-foreground border-none shadow-none',
+            )}
+          >
+            {node.status}
+          </Badge>
+        )}
       </CollapsibleTrigger>
 
       {hasChildren && (
@@ -247,83 +142,176 @@ function TreeItem({
 }
 
 export default function EstruturaTab() {
+  const [sectors, setSectors] = useState<any[]>([])
+  const [employees, setEmployees] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
   const [parentFilter, setParentFilter] = useState('Todos')
-  const [childFilter, setChildFilter] = useState('Todos')
+  const [searchTerm, setSearchTerm] = useState('')
   const [expandSignal, setExpandSignal] = useState(0)
   const [collapseSignal, setCollapseSignal] = useState(0)
 
-  const parentDepts = useMemo(() => MOCK_DEPARTMENTS.filter((d) => d.parentId === null), [])
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true)
+      const [resSectors, resColab] = await Promise.all([
+        supabase.from('setores').select('*').order('nome'),
+        supabase
+          .from('colaboradores')
+          .select('*, descritivos_funcao(nome, eh_cargo_gestao)')
+          .order('nome'),
+      ])
 
-  const availableChildDepts = useMemo(() => {
-    if (parentFilter === 'Todos') {
-      return MOCK_DEPARTMENTS.filter((d) => d.parentId !== null)
+      if (resSectors.data) setSectors(resSectors.data)
+      if (resColab.data) setEmployees(resColab.data)
+
+      setLoading(false)
     }
-    return MOCK_DEPARTMENTS.filter((d) => d.parentId === parentFilter)
-  }, [parentFilter])
+
+    loadData()
+  }, [])
+
+  const parentDepts = useMemo(() => sectors.filter((d) => d.setor_pai_id === null), [sectors])
+
+  const buildTree = (
+    sectorsList: any[],
+    empsList: any[],
+    parentId: string | null,
+    pFilter: string,
+  ): NodeData[] => {
+    let currentLevelSectors = sectorsList.filter((s) => s.setor_pai_id === parentId)
+
+    if (parentId === null && pFilter !== 'Todos') {
+      currentLevelSectors = currentLevelSectors.filter((s) => s.id === pFilter)
+    }
+
+    const nodes: NodeData[] = []
+
+    for (const sector of currentLevelSectors) {
+      const sectorEmployees = empsList.filter((e) => e.setor_id === sector.id)
+
+      const managers = sectorEmployees.filter((e) => e.descritivos_funcao?.eh_cargo_gestao)
+      const regularEmps = sectorEmployees.filter((e) => !e.descritivos_funcao?.eh_cargo_gestao)
+
+      const managerNodes = managers.map((m) => ({
+        id: m.id,
+        name: m.nome,
+        role: m.descritivos_funcao?.nome || 'Sem cargo',
+        status: 'Ativo',
+        type: 'manager' as NodeType,
+      }))
+
+      const employeeNodes = regularEmps.map((e) => ({
+        id: e.id,
+        name: e.nome,
+        role: e.descritivos_funcao?.nome || 'Sem cargo',
+        status: 'Ativo',
+        type: 'employee' as NodeType,
+      }))
+
+      const childSectorNodes = buildTree(sectorsList, empsList, sector.id, 'Todos')
+
+      const allChildren = [...childSectorNodes, ...managerNodes, ...employeeNodes]
+
+      nodes.push({
+        id: sector.id,
+        name: sector.nome,
+        status: sector.ativo ? 'Ativo' : 'Inativo',
+        type: 'dept',
+        children: allChildren,
+      })
+    }
+
+    return nodes
+  }
+
+  const filterTree = (nodes: NodeData[], search: string): NodeData[] => {
+    if (!search) return nodes
+
+    const lowerSearch = search.toLowerCase()
+
+    return nodes
+      .map((node) => {
+        const matchesSelf =
+          node.name.toLowerCase().includes(lowerSearch) ||
+          (node.role && node.role.toLowerCase().includes(lowerSearch))
+
+        let filteredChildren: NodeData[] = []
+        if (node.children) {
+          filteredChildren = filterTree(node.children, search)
+        }
+
+        if (matchesSelf || filteredChildren.length > 0) {
+          return { ...node, children: filteredChildren }
+        }
+
+        return null
+      })
+      .filter(Boolean) as NodeData[]
+  }
 
   const treeData = useMemo(() => {
-    let rootDepts = MOCK_DEPARTMENTS.filter((d) => d.parentId === null)
+    const fullTree = buildTree(sectors, employees, null, parentFilter)
 
-    if (parentFilter !== 'Todos') {
-      rootDepts = rootDepts.filter((d) => d.id === parentFilter)
+    if (parentFilter === 'Todos') {
+      const unassignedEmps = employees.filter((e) => !e.setor_id)
+      if (unassignedEmps.length > 0) {
+        const managers = unassignedEmps.filter((e) => e.descritivos_funcao?.eh_cargo_gestao)
+        const regularEmps = unassignedEmps.filter((e) => !e.descritivos_funcao?.eh_cargo_gestao)
+
+        const managerNodes = managers.map((m) => ({
+          id: m.id,
+          name: m.nome,
+          role: m.descritivos_funcao?.nome || 'Sem cargo',
+          status: 'Ativo',
+          type: 'manager' as NodeType,
+        }))
+
+        const employeeNodes = regularEmps.map((e) => ({
+          id: e.id,
+          name: e.nome,
+          role: e.descritivos_funcao?.nome || 'Sem cargo',
+          status: 'Ativo',
+          type: 'employee' as NodeType,
+        }))
+
+        fullTree.push({
+          id: 'unassigned',
+          name: 'Colaboradores Sem Setor',
+          type: 'dept',
+          children: [...managerNodes, ...employeeNodes],
+        })
+      }
     }
 
-    return rootDepts
-      .map((parentDept) => {
-        let childDepts = MOCK_DEPARTMENTS.filter((d) => d.parentId === parentDept.id)
-
-        if (childFilter !== 'Todos') {
-          childDepts = childDepts.filter((d) => d.id === childFilter)
-        }
-
-        const childrenNodes = childDepts.map((childDept) => {
-          const deptManagers = MOCK_EMPLOYEES.filter(
-            (e) => e.departmentId === childDept.id && e.isManager && e.managerId === null,
-          )
-          const directEmployees = MOCK_EMPLOYEES.filter(
-            (e) => e.departmentId === childDept.id && !e.isManager && e.managerId === null,
-          )
-
-          const managerNodes = deptManagers.map((mgr) => buildEmployeeNode(mgr, MOCK_EMPLOYEES))
-          const employeeNodes = directEmployees.map((emp) => buildEmployeeNode(emp, MOCK_EMPLOYEES))
-
-          return {
-            id: childDept.id,
-            name: childDept.name,
-            type: 'child_dept' as NodeType,
-            status: childDept.status,
-            children: [...managerNodes, ...employeeNodes],
-          }
-        })
-
-        return {
-          id: parentDept.id,
-          name: parentDept.name,
-          type: 'parent_dept' as NodeType,
-          status: parentDept.status,
-          children: childrenNodes,
-        }
-      })
-      .filter((parent) =>
-        parentFilter !== 'Todos'
-          ? true
-          : childFilter === 'Todos' || (parent.children && parent.children.length > 0),
-      )
-  }, [parentFilter, childFilter])
+    return filterTree(fullTree, searchTerm)
+  }, [sectors, employees, parentFilter, searchTerm])
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 bg-card p-4 rounded-xl border shadow-sm">
         <div className="flex flex-col sm:flex-row gap-4 flex-1 w-full">
-          <div className="flex-1 space-y-1.5">
+          <div className="flex-1 space-y-1.5 max-w-sm relative">
             <Label className="text-muted-foreground text-xs font-semibold">
-              Setor Pai (Departamento)
+              Buscar na Estrutura
             </Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por nome ou cargo..."
+                className="pl-9 focus-visible:ring-[#ea5543]"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 space-y-1.5 max-w-xs">
+            <Label className="text-muted-foreground text-xs font-semibold">Setor Pai</Label>
             <Select
               value={parentFilter}
               onValueChange={(val) => {
                 setParentFilter(val)
-                setChildFilter('Todos')
               }}
             >
               <SelectTrigger className="focus:ring-[#ea5543]">
@@ -333,30 +321,7 @@ export default function EstruturaTab() {
                 <SelectItem value="Todos">Todos os Setores</SelectItem>
                 {parentDepts.map((d) => (
                   <SelectItem key={d.id} value={d.id}>
-                    {d.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex-1 space-y-1.5">
-            <Label className="text-muted-foreground text-xs font-semibold">
-              Setor Filho (Área)
-            </Label>
-            <Select
-              value={childFilter}
-              onValueChange={setChildFilter}
-              disabled={parentFilter !== 'Todos' && availableChildDepts.length === 0}
-            >
-              <SelectTrigger className="focus:ring-[#ea5543]">
-                <SelectValue placeholder="Todas as Áreas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Todos">Todas as Áreas</SelectItem>
-                {availableChildDepts.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.name}
+                    {d.nome}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -385,22 +350,29 @@ export default function EstruturaTab() {
       </div>
 
       <div className="bg-card rounded-xl border border-border shadow-sm p-4 sm:p-6 overflow-x-auto min-h-[500px]">
-        <div className="min-w-max pb-10">
-          {treeData.map((node) => (
-            <TreeItem
-              key={node.id}
-              node={node}
-              expandSignal={expandSignal}
-              collapseSignal={collapseSignal}
-            />
-          ))}
-          {treeData.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-              <Folder className="h-12 w-12 mb-3 text-muted" />
-              <p>Nenhuma estrutura encontrada para os filtros selecionados.</p>
-            </div>
-          )}
-        </div>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-[#ea5543]" />
+            <p>Carregando estrutura organizacional...</p>
+          </div>
+        ) : (
+          <div className="min-w-max pb-10">
+            {treeData.map((node) => (
+              <TreeItem
+                key={node.id}
+                node={node}
+                expandSignal={expandSignal}
+                collapseSignal={collapseSignal}
+              />
+            ))}
+            {treeData.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                <Folder className="h-12 w-12 mb-3 text-muted" />
+                <p>Nenhuma estrutura encontrada para os filtros selecionados.</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
