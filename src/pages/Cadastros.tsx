@@ -1,8 +1,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Building2, Users, Briefcase, FileText, Network } from 'lucide-react'
+import { Building2, Users, FileText, Network } from 'lucide-react'
 import ColaboradoresTab from './cadastros/ColaboradoresTab'
 import SetoresTab from './cadastros/SetoresTab'
-import CargosTab from './cadastros/CargosTab'
 import DescritivosTab from './cadastros/DescritivosTab'
 import EstruturaTab from './cadastros/EstruturaTab'
 
@@ -13,7 +12,8 @@ export default function Cadastros() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Cadastros</h2>
           <p className="text-muted-foreground">
-            Gerencie o quadro de funcionários, a estrutura departamental e os cargos da empresa.
+            Gerencie o quadro de funcionários, a estrutura departamental e as descrições de função
+            da empresa.
           </p>
         </div>
       </div>
@@ -23,10 +23,6 @@ export default function Cadastros() {
           <TabsTrigger value="setores" className="data-[state=active]:text-[#ea5543]">
             <Building2 className="w-4 h-4 mr-2" />
             Setores
-          </TabsTrigger>
-          <TabsTrigger value="cargos" className="data-[state=active]:text-[#ea5543]">
-            <Briefcase className="w-4 h-4 mr-2" />
-            Cargos
           </TabsTrigger>
           <TabsTrigger value="descritivos" className="data-[state=active]:text-[#ea5543]">
             <FileText className="w-4 h-4 mr-2" />
@@ -44,9 +40,6 @@ export default function Cadastros() {
         <div className="mt-4">
           <TabsContent value="setores" className="animate-fade-in mt-0">
             <SetoresTab />
-          </TabsContent>
-          <TabsContent value="cargos" className="animate-fade-in mt-0">
-            <CargosTab />
           </TabsContent>
           <TabsContent value="descritivos" className="animate-fade-in mt-0">
             <DescritivosTab />

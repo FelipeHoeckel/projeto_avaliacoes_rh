@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Search, Edit2, Plus, Trash2 } from 'lucide-react'
+import { Search, Edit2, Plus, Trash2, ShieldCheck, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -43,18 +43,20 @@ import { cn } from '@/lib/utils'
 
 const DIMENSIONS = ['Comportamental', 'Técnica', 'Liderança', 'Visão Estratégica']
 
-type Criterion = {
+export type Criterion = {
   id: string
   title: string
   dimension: string
 }
 
-type Descritivo = {
-  id: number
+export type Descritivo = {
+  id: string
   cargoName: string
   cbo?: string
   competencies: string
   criteria: Criterion[]
+  status: string
+  isManager: boolean
   missao?: string
   atividadesEspecificas?: string
   atividadesGerais?: string
@@ -71,12 +73,16 @@ const defaultDescFields = {
   competenciaTecnica: '',
   habilidades: '',
   autonomia: '',
+  status: 'Ativo',
+  isManager: false,
 }
 
-const initialData: Descritivo[] = [
+export const initialDescritivos: Descritivo[] = [
   {
-    id: 1,
+    id: 'desc-1',
     cargoName: 'Desenvolvedor Frontend Sênior',
+    status: 'Ativo',
+    isManager: false,
     cbo: '3171-10',
     competencies: 'React, TypeScript, UI/UX, CSS',
     criteria: [
@@ -96,32 +102,56 @@ const initialData: Descritivo[] = [
     autonomia: '<div>Alta autonomia técnica para decisões de arquitetura Frontend.</div>',
   },
   {
-    id: 2,
+    id: 'desc-2',
+    cargoName: 'Analista de RH',
+    status: 'Ativo',
+    isManager: false,
+    cbo: '1422-10',
+    competencies: 'Folha de Pagamento, Benefícios, Clima Organizacional',
+    criteria: [{ id: 'c3', title: 'Conformidade de Rotinas', dimension: 'Técnica' }],
+    ...defaultDescFields,
+  },
+  {
+    id: 'desc-3',
     cargoName: 'Gerente de Recursos Humanos',
+    status: 'Ativo',
+    isManager: true,
     cbo: '1422-05',
-    competencies: 'Gestão de Conflitos, Recrutamento, Feedback',
+    competencies: 'Gestão Estratégica, DHO, Recrutamento',
     criteria: [
-      { id: 'c3', title: 'Engajamento da Equipe', dimension: 'Liderança' },
-      { id: 'c4', title: 'Planejamento de Contratações', dimension: 'Visão Estratégica' },
+      { id: 'c4', title: 'Engajamento da Equipe', dimension: 'Liderança' },
+      { id: 'c5', title: 'Planejamento de Contratações', dimension: 'Visão Estratégica' },
     ],
     ...defaultDescFields,
   },
   {
-    id: 3,
-    cargoName: 'Analista Financeiro Pleno',
-    cbo: '2522-10',
-    competencies: 'Excel Avançado, Conciliação, Matemática Financeira',
-    criteria: [{ id: 'c5', title: 'Acuracidade nos Relatórios', dimension: 'Técnica' }],
+    id: 'desc-4',
+    cargoName: 'Diretor de Tecnologia (CTO)',
+    status: 'Ativo',
+    isManager: true,
+    cbo: '1421-15',
+    competencies: 'Arquitetura, Liderança Técnica, Inovação',
+    criteria: [{ id: 'c6', title: 'Estratégia Tecnológica', dimension: 'Visão Estratégica' }],
+    ...defaultDescFields,
+  },
+  {
+    id: 'desc-5',
+    cargoName: 'Designer UX/UI',
+    status: 'Ativo',
+    isManager: false,
+    cbo: '2624-10',
+    competencies: 'Figma, Design System, Pesquisa com Usuários',
+    criteria: [{ id: 'c7', title: 'Qualidade do Design', dimension: 'Técnica' }],
     ...defaultDescFields,
   },
 ]
 
 export default function DescritivosTab() {
   const { toast } = useToast()
-  const [descriptions, setDescriptions] = useState<Descritivo[]>(initialData)
+  const [descriptions, setDescriptions] = useState<Descritivo[]>(initialDescritivos)
   const [searchTerm, setSearchTerm] = useState('')
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [formData, setFormData] = useState<Descritivo>(initialData[0])
+  const [formData, setFormData] = useState<Descritivo>(initialDescritivos[0])
 
   // Criteria Management State
   const [isCritDialogOpen, setIsCritDialogOpen] = useState(false)
@@ -137,7 +167,7 @@ export default function DescritivosTab() {
       setFormData({ ...defaultDescFields, ...desc, criteria: desc.criteria || [] })
     } else {
       setFormData({
-        id: Date.now(),
+        id: '',
         cargoName: '',
         competencies: '',
         criteria: [],
@@ -157,11 +187,10 @@ export default function DescritivosTab() {
       return
     }
 
-    const isExisting = descriptions.some((d) => d.id === formData.id)
-    if (isExisting) {
+    if (formData.id) {
       setDescriptions(descriptions.map((d) => (d.id === formData.id ? formData : d)))
     } else {
-      setDescriptions([...descriptions, formData])
+      setDescriptions([...descriptions, { ...formData, id: `desc-${Date.now()}` }])
     }
 
     setIsDialogOpen(false)
@@ -198,7 +227,7 @@ export default function DescritivosTab() {
       }))
       toast({ title: 'Sucesso', description: 'Critério atualizado com sucesso.' })
     } else {
-      const newCrit = { ...critFormData, id: Math.random().toString() }
+      const newCrit = { ...critFormData, id: `crit-${Date.now()}` }
       setFormData((prev) => ({
         ...prev,
         criteria: [...(prev.criteria || []), newCrit],
@@ -247,7 +276,9 @@ export default function DescritivosTab() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280] min-w-[200px]">Cargo</TableHead>
-                <TableHead className="text-[#6b7280] min-w-[250px]">Competências</TableHead>
+                <TableHead className="text-[#6b7280]">Status</TableHead>
+                <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
+                <TableHead className="text-[#6b7280] min-w-[250px]">Tipo / Competências</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -258,6 +289,28 @@ export default function DescritivosTab() {
                   className="hover:bg-[#f9c3ad]/10 transition-colors border-[#f9c3ad]/20"
                 >
                   <TableCell className="font-medium text-foreground">{desc.cargoName}</TableCell>
+                  <TableCell>
+                    {desc.status === 'Ativo' ? (
+                      <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
+                        Ativo
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[#6b7280] border-none shadow-none">
+                        Inativo
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {desc.isManager ? (
+                      <div className="flex items-center text-emerald-600 gap-1.5 text-sm font-medium">
+                        <ShieldCheck className="w-4 h-4" /> Sim
+                      </div>
+                    ) : (
+                      <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                        <User className="w-4 h-4" /> Não
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-[#6b7280] text-sm">
                     {desc.competencies || '-'}
                   </TableCell>
@@ -275,7 +328,7 @@ export default function DescritivosTab() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[#6b7280]">
                     Nenhum descritivo encontrado.
                   </TableCell>
                 </TableRow>
@@ -345,8 +398,46 @@ export default function DescritivosTab() {
                       />
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Status</Label>
+                      <Select
+                        value={formData.status}
+                        onValueChange={(val) => setFormData({ ...formData, status: val })}
+                      >
+                        <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
+                          <SelectValue placeholder="Selecione o status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Ativo">Ativo</SelectItem>
+                          <SelectItem value="Inativo">Inativo</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">É Cargo de Gestão?</Label>
+                      <Select
+                        value={formData.isManager ? 'sim' : 'nao'}
+                        onValueChange={(val) =>
+                          setFormData({ ...formData, isManager: val === 'sim' })
+                        }
+                      >
+                        <SelectTrigger className="focus:ring-[#ea5543] border-[#f9c3ad]/50">
+                          <SelectValue placeholder="Selecione" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="sim">Sim</SelectItem>
+                          <SelectItem value="nao">Não</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Competências (separadas por vírgula)</Label>
+                    <Label className="text-[#6b7280]">
+                      Competências / Tipo (separadas por vírgula)
+                    </Label>
                     <Input
                       value={formData.competencies}
                       onChange={(e) => setFormData({ ...formData, competencies: e.target.value })}

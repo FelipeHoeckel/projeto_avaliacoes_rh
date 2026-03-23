@@ -35,28 +35,28 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 
-type Sector = {
-  id: number
+export type Sector = {
+  id: string
   name: string
   description: string
   manager: string
   status: string
-  parentId: number | null
+  parentId: string | null
 }
 
 const managers = ['Ana Souza', 'Roberto Almeida', 'Carlos Eduardo', 'Mariana Costa']
 
-const initialSectors: Sector[] = [
+export const initialSectors: Sector[] = [
   {
-    id: 1,
-    name: 'Financeiro',
-    description: 'Gestão de recursos financeiros, contas a pagar e receber.',
-    manager: 'Ana Souza',
+    id: 'sec-1',
+    name: 'Tecnologia',
+    description: 'Desenvolvimento de sistemas e infraestrutura de TI.',
+    manager: 'Roberto Almeida',
     status: 'Ativo',
     parentId: null,
   },
   {
-    id: 2,
+    id: 'sec-2',
     name: 'Recursos Humanos',
     description: 'Gestão de pessoas, recrutamento e desenvolvimento.',
     manager: 'Mariana Costa',
@@ -64,10 +64,26 @@ const initialSectors: Sector[] = [
     parentId: null,
   },
   {
-    id: 3,
-    name: 'Tecnologia',
-    description: 'Desenvolvimento de sistemas e infraestrutura de TI.',
-    manager: 'Roberto Almeida',
+    id: 'sec-3',
+    name: 'Financeiro',
+    description: 'Gestão de recursos financeiros, contas a pagar e receber.',
+    manager: 'Ana Souza',
+    status: 'Ativo',
+    parentId: null,
+  },
+  {
+    id: 'sec-4',
+    name: 'Produto',
+    description: 'Gestão do ciclo de vida dos produtos e design de experiências.',
+    manager: 'Carlos Eduardo',
+    status: 'Ativo',
+    parentId: null,
+  },
+  {
+    id: 'sec-5',
+    name: 'Vendas',
+    description: 'Gestão de contas e novos negócios.',
+    manager: 'Ana Souza',
     status: 'Ativo',
     parentId: null,
   },
@@ -78,13 +94,13 @@ export default function SetoresTab() {
   const [sectors, setSectors] = useState<Sector[]>(initialSectors)
   const [searchTerm, setSearchTerm] = useState('')
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState<{
     name: string
     description: string
     manager: string
     status: string
-    parentId: number | null
+    parentId: string | null
   }>({
     name: '',
     description: '',
@@ -121,7 +137,7 @@ export default function SetoresTab() {
         description: 'As informações do setor foram salvas com sucesso.',
       })
     } else {
-      setSectors([...sectors, { ...formData, id: Date.now() }])
+      setSectors([...sectors, { ...formData, id: `sec-${Date.now()}` }])
       toast({
         title: 'Setor adicionado',
         description: 'O novo setor foi cadastrado com sucesso.',
@@ -130,7 +146,7 @@ export default function SetoresTab() {
     setIsDialogOpen(false)
   }
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     setSectors(sectors.filter((s) => s.id !== id))
     toast({
       title: 'Setor removido',
@@ -145,7 +161,7 @@ export default function SetoresTab() {
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
           <Input
             placeholder="Buscar setor..."
-            className="pl-9"
+            className="pl-9 focus-visible:ring-[#ea5543]"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -189,11 +205,11 @@ export default function SetoresTab() {
                   </TableCell>
                   <TableCell>
                     {sector.status === 'Ativo' ? (
-                      <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none">
+                      <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
                         Ativo
                       </Badge>
                     ) : (
-                      <Badge variant="secondary" className="text-[#6b7280] border-none">
+                      <Badge variant="secondary" className="text-[#6b7280] border-none shadow-none">
                         Inativo
                       </Badge>
                     )}
@@ -203,7 +219,7 @@ export default function SetoresTab() {
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
-                          className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
                         >
                           <MoreVertical className="h-4 w-4" />
                         </Button>
@@ -252,6 +268,7 @@ export default function SetoresTab() {
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Ex: Marketing"
+                className="focus-visible:ring-[#ea5543]"
               />
             </div>
             <div className="space-y-2">
@@ -260,7 +277,7 @@ export default function SetoresTab() {
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Descreva as responsabilidades do setor"
-                className="resize-none"
+                className="resize-none focus-visible:ring-[#ea5543]"
                 rows={3}
               />
             </div>
@@ -270,7 +287,7 @@ export default function SetoresTab() {
                 value={formData.manager}
                 onValueChange={(v) => setFormData({ ...formData, manager: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-[#ea5543]">
                   <SelectValue placeholder="Selecione um gestor" />
                 </SelectTrigger>
                 <SelectContent>
@@ -285,12 +302,12 @@ export default function SetoresTab() {
             <div className="space-y-2">
               <Label className="text-[#6b7280]">Setor Pai (Opcional)</Label>
               <Select
-                value={formData.parentId ? formData.parentId.toString() : 'none'}
+                value={formData.parentId || 'none'}
                 onValueChange={(v) =>
-                  setFormData({ ...formData, parentId: v === 'none' ? null : Number(v) })
+                  setFormData({ ...formData, parentId: v === 'none' ? null : v })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-[#ea5543]">
                   <SelectValue placeholder="Selecione um setor pai" />
                 </SelectTrigger>
                 <SelectContent>
@@ -298,7 +315,7 @@ export default function SetoresTab() {
                   {sectors
                     .filter((s) => s.status === 'Ativo' && s.id !== editingId)
                     .map((s) => (
-                      <SelectItem key={s.id} value={s.id.toString()}>
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
@@ -311,7 +328,7 @@ export default function SetoresTab() {
                 value={formData.status}
                 onValueChange={(v) => setFormData({ ...formData, status: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-[#ea5543]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -325,7 +342,7 @@ export default function SetoresTab() {
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
-              className="text-[#6b7280]"
+              className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
             >
               Cancelar
             </Button>

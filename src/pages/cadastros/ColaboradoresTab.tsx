@@ -58,30 +58,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar'
 import { cn } from '@/lib/utils'
 
-const allSectors = [
-  'Tecnologia',
-  'Recursos Humanos',
-  'Financeiro',
-  'Marketing',
-  'Produto',
-  'Vendas',
-]
-const allRoles = [
-  'Desenvolvedor Frontend',
-  'Analista de RH',
-  'Gerente de Recursos Humanos',
-  'Diretor de Tecnologia (CTO)',
-  'Designer UX/UI',
-  'Especialista em Marketing',
-]
+import { initialSectors } from './SetoresTab'
+import { initialDescritivos } from './DescritivosTab'
 
 const initialEmployees = [
   {
-    id: 1,
+    id: 'emp-1',
     name: 'Carlos Eduardo',
     email: 'carlos.eduardo@empresa.com',
-    role: 'Desenvolvedor Frontend',
-    department: 'Tecnologia',
+    roleId: 'desc-1',
+    departmentId: 'sec-1',
     admissionDate: new Date('2022-03-15'),
     manager: 'Roberto Almeida',
     isManager: false,
@@ -90,11 +76,11 @@ const initialEmployees = [
     avatarSeed: '1',
   },
   {
-    id: 2,
+    id: 'emp-2',
     name: 'Mariana Costa',
     email: 'mariana.costa@empresa.com',
-    role: 'Analista de RH',
-    department: 'Recursos Humanos',
+    roleId: 'desc-2',
+    departmentId: 'sec-2',
     admissionDate: new Date('2023-06-01'),
     manager: 'Ana Souza',
     isManager: false,
@@ -103,11 +89,11 @@ const initialEmployees = [
     avatarSeed: '20',
   },
   {
-    id: 3,
+    id: 'emp-3',
     name: 'Roberto Almeida',
     email: 'roberto.almeida@empresa.com',
-    role: 'Diretor de Tecnologia (CTO)',
-    department: 'Tecnologia',
+    roleId: 'desc-4',
+    departmentId: 'sec-1',
     admissionDate: new Date('2020-01-10'),
     manager: 'Nenhum',
     isManager: true,
@@ -116,11 +102,11 @@ const initialEmployees = [
     avatarSeed: '3',
   },
   {
-    id: 4,
+    id: 'emp-4',
     name: 'Fernanda Lima',
     email: 'fernanda.lima@empresa.com',
-    role: 'Designer UX/UI',
-    department: 'Produto',
+    roleId: 'desc-5',
+    departmentId: 'sec-4',
     admissionDate: new Date('2023-11-20'),
     manager: 'Roberto Almeida',
     isManager: false,
@@ -129,11 +115,11 @@ const initialEmployees = [
     avatarSeed: '22',
   },
   {
-    id: 5,
+    id: 'emp-5',
     name: 'Ana Souza',
     email: 'ana.souza@empresa.com',
-    role: 'Gerente de Recursos Humanos',
-    department: 'Recursos Humanos',
+    roleId: 'desc-3',
+    departmentId: 'sec-2',
     admissionDate: new Date('2019-05-15'),
     manager: 'Nenhum',
     isManager: true,
@@ -146,8 +132,8 @@ const initialEmployees = [
 const emptyForm = {
   name: '',
   email: '',
-  department: '',
-  role: '',
+  departmentId: '',
+  roleId: '',
   admissionDate: new Date(),
   manager: 'Nenhum',
   isManager: false,
@@ -163,24 +149,28 @@ export default function ColaboradoresTab() {
   const [filterCargo, setFilterCargo] = useState('Todos')
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState(emptyForm)
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [employeeToDelete, setEmployeeToDelete] = useState<number | null>(null)
+  const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null)
 
   const availableManagers = employees.filter((e) => e.isManager)
+
+  // Dynamic filter lists from active settings
+  const activeSectors = initialSectors.filter((s) => s.status === 'Ativo')
+  const activeRoles = initialDescritivos.filter((d) => d.status === 'Ativo')
 
   const filteredEmployees = employees.filter((emp) => {
     const matchesSearch =
       emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesSetor = filterSetor === 'Todos' || emp.department === filterSetor
-    const matchesCargo = filterCargo === 'Todos' || emp.role === filterCargo
+    const matchesSetor = filterSetor === 'Todos' || emp.departmentId === filterSetor
+    const matchesCargo = filterCargo === 'Todos' || emp.roleId === filterCargo
     return matchesSearch && matchesSetor && matchesCargo
   })
 
-  const openDialog = (employee?: typeof emptyForm & { id?: number }) => {
+  const openDialog = (employee?: typeof emptyForm & { id?: string }) => {
     if (employee) {
       setEditingId(employee.id!)
       setFormData(employee as any)
@@ -195,17 +185,17 @@ export default function ColaboradoresTab() {
   }
 
   const handleSave = () => {
-    if (!formData.name || !formData.email || !formData.department || !formData.role) return
+    if (!formData.name || !formData.email || !formData.departmentId || !formData.roleId) return
 
     if (editingId) {
       setEmployees(employees.map((e) => (e.id === editingId ? { ...e, ...formData } : e)))
     } else {
-      setEmployees([...employees, { ...formData, id: Date.now() }])
+      setEmployees([...employees, { ...formData, id: `emp-${Date.now()}` }])
     }
     setIsDialogOpen(false)
   }
 
-  const requestDelete = (id: number) => {
+  const requestDelete = (id: string) => {
     setEmployeeToDelete(id)
     setIsDeleteDialogOpen(true)
   }
@@ -237,9 +227,9 @@ export default function ColaboradoresTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Setores</SelectItem>
-              {allSectors.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
+              {activeSectors.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -250,9 +240,9 @@ export default function ColaboradoresTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Cargos</SelectItem>
-              {allRoles.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {r}
+              {activeRoles.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.cargoName}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -282,84 +272,96 @@ export default function ColaboradoresTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredEmployees.map((emp) => (
-                <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-9 w-9 border border-muted">
-                        <AvatarImage
-                          src={`https://img.usecurling.com/ppl/thumbnail?seed=${emp.avatarSeed}`}
-                          alt={emp.name}
-                        />
-                        <AvatarFallback>{emp.name.substring(0, 2)}</AvatarFallback>
-                      </Avatar>
+              {filteredEmployees.map((emp) => {
+                const sectorName =
+                  initialSectors.find((s) => s.id === emp.departmentId)?.name ||
+                  'Setor Desconhecido'
+                const roleName =
+                  initialDescritivos.find((d) => d.id === emp.roleId)?.cargoName ||
+                  'Cargo Desconhecido'
+
+                return (
+                  <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9 border border-muted">
+                          <AvatarImage
+                            src={`https://img.usecurling.com/ppl/thumbnail?seed=${emp.avatarSeed}`}
+                            alt={emp.name}
+                          />
+                          <AvatarFallback>{emp.name.substring(0, 2)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col">
+                          <span className="font-medium text-foreground">{emp.name}</span>
+                          <span className="text-xs text-[#6b7280]">{emp.email}</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
                       <div className="flex flex-col">
-                        <span className="font-medium text-foreground">{emp.name}</span>
-                        <span className="text-xs text-[#6b7280]">{emp.email}</span>
+                        <span className="text-sm font-medium">{sectorName}</span>
+                        <span className="text-xs text-[#6b7280]">{roleName}</span>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">{emp.department}</span>
-                      <span className="text-xs text-[#6b7280]">{emp.role}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-[#6b7280]">
-                    {format(emp.admissionDate, 'dd/MM/yyyy')}
-                  </TableCell>
-                  <TableCell className="text-[#6b7280]">{emp.manager}</TableCell>
-                  <TableCell>
-                    {emp.isManager ? (
-                      <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
-                        <ShieldCheck className="w-4 h-4" /> Sim
-                      </div>
-                    ) : (
-                      <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
-                        <User className="w-4 h-4" /> Não
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-[#6b7280]">{emp.evaluationCycle}</TableCell>
-                  <TableCell>
-                    {emp.status === 'Ativo' ? (
-                      <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
-                        Ativo
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="text-[#6b7280] border-none shadow-none">
-                        {emp.status}
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                    </TableCell>
+                    <TableCell className="text-[#6b7280]">
+                      {format(emp.admissionDate, 'dd/MM/yyyy')}
+                    </TableCell>
+                    <TableCell className="text-[#6b7280]">{emp.manager}</TableCell>
+                    <TableCell>
+                      {emp.isManager ? (
+                        <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
+                          <ShieldCheck className="w-4 h-4" /> Sim
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                          <User className="w-4 h-4" /> Não
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-[#6b7280]">{emp.evaluationCycle}</TableCell>
+                    <TableCell>
+                      {emp.status === 'Ativo' ? (
+                        <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
+                          Ativo
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          className="text-[#6b7280] border-none shadow-none"
                         >
-                          <MoreVertical className="h-4 w-4 text-[#6b7280]" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          onClick={() => openDialog(emp)}
-                        >
-                          <Edit2 className="mr-2 h-4 w-4" /> Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer text-destructive focus:text-destructive"
-                          onClick={() => requestDelete(emp.id)}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
+                          {emp.status}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                          >
+                            <MoreVertical className="h-4 w-4 text-[#6b7280]" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => openDialog(emp)}
+                          >
+                            <Edit2 className="mr-2 h-4 w-4" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer text-destructive focus:text-destructive"
+                            onClick={() => requestDelete(emp.id)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
               {filteredEmployees.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
@@ -403,16 +405,16 @@ export default function ColaboradoresTab() {
             <div className="space-y-2">
               <Label className="text-[#6b7280]">Setor</Label>
               <Select
-                value={formData.department}
-                onValueChange={(v) => setFormData({ ...formData, department: v })}
+                value={formData.departmentId}
+                onValueChange={(v) => setFormData({ ...formData, departmentId: v })}
               >
                 <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione..." />
+                  <SelectValue placeholder="Selecione um setor" />
                 </SelectTrigger>
                 <SelectContent>
-                  {allSectors.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
+                  {activeSectors.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -421,16 +423,16 @@ export default function ColaboradoresTab() {
             <div className="space-y-2">
               <Label className="text-[#6b7280]">Cargo</Label>
               <Select
-                value={formData.role}
-                onValueChange={(v) => setFormData({ ...formData, role: v })}
+                value={formData.roleId}
+                onValueChange={(v) => setFormData({ ...formData, roleId: v })}
               >
                 <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione..." />
+                  <SelectValue placeholder="Selecione um cargo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {allRoles.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {r}
+                  {activeRoles.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.cargoName}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -545,7 +547,7 @@ export default function ColaboradoresTab() {
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
-              className="text-[#6b7280]"
+              className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
             >
               Cancelar
             </Button>
@@ -557,7 +559,7 @@ export default function ColaboradoresTab() {
       </Dialog>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-[#ea5543]/20">
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
             <AlertDialogDescription>
@@ -566,10 +568,12 @@ export default function ColaboradoresTab() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="text-[#6b7280]">Cancelar</AlertDialogCancel>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Sim, Excluir
             </AlertDialogAction>
