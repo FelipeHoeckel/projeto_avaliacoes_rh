@@ -53,30 +53,51 @@ export type Database = {
       }
       colaboradores: {
         Row: {
+          cargo_id: string | null
           cpf: string | null
           created_at: string
           email: string | null
           id: string
           nome: string
+          setor_id: string | null
           telefone: string | null
         }
         Insert: {
+          cargo_id?: string | null
           cpf?: string | null
           created_at?: string
           email?: string | null
           id?: string
           nome: string
+          setor_id?: string | null
           telefone?: string | null
         }
         Update: {
+          cargo_id?: string | null
           cpf?: string | null
           created_at?: string
           email?: string | null
           id?: string
           nome?: string
+          setor_id?: string | null
           telefone?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'colaboradores_cargo_id_fkey'
+            columns: ['cargo_id']
+            isOneToOne: false
+            referencedRelation: 'descritivos_funcao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'colaboradores_setor_id_fkey'
+            columns: ['setor_id']
+            isOneToOne: false
+            referencedRelation: 'setores'
+            referencedColumns: ['id']
+          },
+        ]
       }
       criterios_avaliacao: {
         Row: {
@@ -494,6 +515,8 @@ export const Constants = {
 //   email: character varying (nullable)
 //   telefone: character varying (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+//   cargo_id: uuid (nullable)
+//   setor_id: uuid (nullable)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -549,8 +572,10 @@ export const Constants = {
 //   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
 // Table: colaboradores
+//   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY colaboradores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE SET NULL
 // Table: criterios_avaliacao
 //   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
 //   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE

@@ -1,5 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2 } from 'lucide-react'
+import {
+  Plus,
+  Search,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Loader2,
+  Briefcase,
+  Calendar,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -43,6 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 
@@ -90,6 +100,12 @@ const getAvatarSeed = (id: string, name: string) => {
   return (hash % 50) + 1
 }
 
+const formatDate = (dateStr: string | null) => {
+  if (!dateStr) return '-'
+  const [y, m, d] = dateStr.split('-')
+  return `${d}/${m}/${y}`
+}
+
 type FormData = {
   id?: string
   nome: string
@@ -109,6 +125,13 @@ const emptyForm: FormData = {
   setor_id: '',
 }
 
+type Contract = {
+  id?: string
+  colaborador_id?: string
+  data_contratacao: string
+  data_desligamento: string | null
+}
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -122,10 +145,18 @@ export default function ColaboradoresTab() {
   const [filterSetor, setFilterSetor] = useState('Todos')
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState('details')
   const [formData, setFormData] = useState<FormData>(emptyForm)
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
+
+  // Contracts State
+  const [contracts, setContracts] = useState<Contract[]>([])
+  const [loadingContracts, setLoadingContracts] = useState(false)
+  const [isContractDialogOpen, setIsContractDialogOpen] = useState(false)
+  const [contractFormData, setContractFormData] = useState<Partial<Contract>>({})
+  const [contractToDelete, setContractToDelete] = useState<string | null>(null)
 
   const fetchData = async () => {
     setLoading(true)
@@ -153,6 +184,20 @@ export default function ColaboradoresTab() {
     setLoading(false)
   }
 
+  const fetchContracts = async (colaboradorId: string) => {
+    setLoadingContracts(true)
+    const { data, error } = await supabase
+      .from('historico_contratos')
+      .select('*')
+      .eq('colaborador_id', colaboradorId)
+      .order('data_contratacao', { ascending: false })
+
+    if (!error && data) {
+      setContracts(data)
+    }
+    setLoadingContracts(false)
+  }
+
   useEffect(() => {
     fetchData()
   }, [])
@@ -173,6 +218,7 @@ export default function ColaboradoresTab() {
   }, [colaboradores, searchTerm, filterCargo, filterSetor])
 
   const openDialog = (colab?: any) => {
+    setActiveTab('details')
     if (colab) {
       setFormData({
         id: colab.id,
@@ -183,8 +229,10 @@ export default function ColaboradoresTab() {
         cargo_id: colab.cargo_id || '',
         setor_id: colab.setor_id || '',
       })
+      fetchContracts(colab.id)
     } else {
       setFormData({ ...emptyForm })
+      setContracts([])
     }
     setIsDialogOpen(true)
   }
@@ -287,6 +335,91 @@ export default function ColaboradoresTab() {
     setIsDeleteDialogOpen(false)
     setColaboradorToDelete(null)
   }
+
+  // Contract Methods
+  const handleSaveContract = async () => {
+    if (!contractFormData.data_contratacao) {
+      toast({
+        title: 'Atenção',
+        description: 'Data de Contratação é obrigatória.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (
+      contractFormData.data_desligamento &&
+      contractFormData.data_contratacao > contractFormData.data_desligamento
+    ) {
+      toast({
+        title: 'Atenção',
+        description: 'A Data de Contratação não pode ser posterior à Data de Desligamento.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSaving(true)
+
+    const payload = {
+      colaborador_id: formData.id!,
+      data_contratacao: contractFormData.data_contratacao,
+      data_desligamento: contractFormData.data_desligamento || null,
+    }
+
+    if (contractFormData.id) {
+      const { error } = await supabase
+        .from('historico_contratos')
+        .update(payload)
+        .eq('id', contractFormData.id)
+      if (error) {
+        toast({
+          title: 'Erro',
+          description: 'Falha ao atualizar o contrato.',
+          variant: 'destructive',
+        })
+      } else {
+        toast({ title: 'Sucesso', description: 'Contrato atualizado com sucesso.' })
+        setIsContractDialogOpen(false)
+        fetchContracts(formData.id!)
+      }
+    } else {
+      const { error } = await supabase.from('historico_contratos').insert([payload])
+      if (error) {
+        toast({
+          title: 'Erro',
+          description: 'Falha ao adicionar o contrato.',
+          variant: 'destructive',
+        })
+      } else {
+        toast({ title: 'Sucesso', description: 'Novo contrato registrado com sucesso.' })
+        setIsContractDialogOpen(false)
+        fetchContracts(formData.id!)
+      }
+    }
+    setSaving(false)
+  }
+
+  const confirmDeleteContract = async () => {
+    if (!contractToDelete) return
+    setSaving(true)
+    const { error } = await supabase.from('historico_contratos').delete().eq('id', contractToDelete)
+
+    if (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível excluir o contrato.',
+        variant: 'destructive',
+      })
+    } else {
+      toast({ title: 'Removido', description: 'Contrato removido com sucesso.' })
+      fetchContracts(formData.id!)
+    }
+    setSaving(false)
+    setContractToDelete(null)
+  }
+
+  const hasActiveContract = contracts.some((c) => !c.data_desligamento)
 
   return (
     <div className="space-y-4">
@@ -440,133 +573,300 @@ export default function ColaboradoresTab() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={(open) => !saving && setIsDialogOpen(open)}>
-        <DialogContent className="sm:max-w-[650px] border-[#ea5543]/20 shadow-lg p-0 overflow-hidden">
-          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 bg-background">
+        <DialogContent className="sm:max-w-[700px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
+          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 bg-background shrink-0">
             <DialogTitle className="text-xl flex items-center gap-2 text-foreground">
               <div className="w-1.5 h-6 bg-[#ea5543] rounded-sm" />
-              {formData.id ? 'Editar Colaborador' : 'Novo Colaborador'}
+              {formData.id ? 'Ficha do Colaborador' : 'Novo Colaborador'}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="p-6 overflow-y-auto max-h-[70vh] bg-background">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="space-y-2 md:col-span-2">
-                <Label className="text-[#6b7280]">
-                  Nome Completo <span className="text-[#ea5543]">*</span>
-                </Label>
-                <Input
-                  value={formData.nome}
-                  onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
-                  placeholder="Ex: Carlos Eduardo"
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">
-                  CPF <span className="text-[#ea5543]">*</span>
-                </Label>
-                <Input
-                  value={formData.cpf}
-                  onChange={(e) => setFormData({ ...formData, cpf: applyCPFMask(e.target.value) })}
-                  placeholder="000.000.000-00"
-                  maxLength={14}
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">Telefone</Label>
-                <Input
-                  value={formData.telefone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, telefone: applyPhoneMask(e.target.value) })
-                  }
-                  placeholder="(00) 00000-0000"
-                  maxLength={15}
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <Label className="text-[#6b7280]">E-mail</Label>
-                <Input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="nome@empresa.com"
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-
-              <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
-                <Label className="text-lg font-semibold text-foreground">Alocação Atual</Label>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">Cargo</Label>
-                <Select
-                  value={formData.cargo_id || 'none'}
-                  onValueChange={(v) =>
-                    setFormData({ ...formData, cargo_id: v === 'none' ? '' : v })
-                  }
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="flex-1 flex flex-col overflow-hidden"
+          >
+            <div className="px-6 pt-4 shrink-0 bg-background">
+              <TabsList className="grid w-full grid-cols-2 bg-muted/40 p-1">
+                <TabsTrigger
+                  value="details"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
                 >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue placeholder="Selecione um cargo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sem cargo definido</SelectItem>
-                    {cargos.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[#6b7280]">Setor</Label>
-                <Select
-                  value={formData.setor_id || 'none'}
-                  onValueChange={(v) =>
-                    setFormData({ ...formData, setor_id: v === 'none' ? '' : v })
-                  }
+                  Dados Pessoais
+                </TabsTrigger>
+                <TabsTrigger
+                  value="contracts"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
                 >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue placeholder="Selecione um setor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sem setor definido</SelectItem>
-                    {setores.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  Histórico de Contratos
+                </TabsTrigger>
+              </TabsList>
             </div>
-          </div>
 
-          <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10">
-            <Button
-              variant="outline"
-              onClick={() => setIsDialogOpen(false)}
-              disabled={saving}
-              className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-            >
-              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              {formData.id ? 'Salvar Alterações' : 'Cadastrar Colaborador'}
-            </Button>
-          </DialogFooter>
+            <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
+              <TabsContent
+                value="details"
+                className="m-0 space-y-6 animate-fade-in focus-visible:outline-none"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-2 md:col-span-2">
+                    <Label className="text-[#6b7280]">
+                      Nome Completo <span className="text-[#ea5543]">*</span>
+                    </Label>
+                    <Input
+                      value={formData.nome}
+                      onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                      placeholder="Ex: Carlos Eduardo"
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">
+                      CPF <span className="text-[#ea5543]">*</span>
+                    </Label>
+                    <Input
+                      value={formData.cpf}
+                      onChange={(e) =>
+                        setFormData({ ...formData, cpf: applyCPFMask(e.target.value) })
+                      }
+                      placeholder="000.000.000-00"
+                      maxLength={14}
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Telefone</Label>
+                    <Input
+                      value={formData.telefone}
+                      onChange={(e) =>
+                        setFormData({ ...formData, telefone: applyPhoneMask(e.target.value) })
+                      }
+                      placeholder="(00) 00000-0000"
+                      maxLength={15}
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
+                    <Label className="text-[#6b7280]">E-mail</Label>
+                    <Input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="nome@empresa.com"
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
+                    <Label className="text-lg font-semibold text-foreground">Alocação Atual</Label>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Cargo</Label>
+                    <Select
+                      value={formData.cargo_id || 'none'}
+                      onValueChange={(v) =>
+                        setFormData({ ...formData, cargo_id: v === 'none' ? '' : v })
+                      }
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue placeholder="Selecione um cargo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sem cargo definido</SelectItem>
+                        {cargos.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.nome}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Setor</Label>
+                    <Select
+                      value={formData.setor_id || 'none'}
+                      onValueChange={(v) =>
+                        setFormData({ ...formData, setor_id: v === 'none' ? '' : v })
+                      }
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue placeholder="Selecione um setor" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sem setor definido</SelectItem>
+                        {setores.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.nome}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent
+                value="contracts"
+                className="m-0 animate-fade-in focus-visible:outline-none h-full"
+              >
+                {!formData.id ? (
+                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                    <p>Salve os dados pessoais do colaborador primeiro</p>
+                    <p className="text-sm">para gerenciar seu histórico de contratos.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label className="text-lg font-semibold text-foreground">Contratos</Label>
+                        <p className="text-sm text-muted-foreground mt-0.5">
+                          Gerencie o histórico de vínculos do colaborador.
+                        </p>
+                      </div>
+                      {!hasActiveContract && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setContractFormData({ data_contratacao: '', data_desligamento: '' })
+                            setIsContractDialogOpen(true)
+                          }}
+                          className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                        >
+                          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="border border-border rounded-md overflow-hidden bg-background">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow>
+                            <TableHead className="font-medium">Data Contratação</TableHead>
+                            <TableHead className="font-medium">Data Desligamento</TableHead>
+                            <TableHead className="font-medium w-[120px]">Status</TableHead>
+                            <TableHead className="font-medium text-right w-[100px]">
+                              Ações
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {loadingContracts ? (
+                            <TableRow>
+                              <TableCell colSpan={4} className="h-24 text-center">
+                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
+                              </TableCell>
+                            </TableRow>
+                          ) : contracts.length === 0 ? (
+                            <TableRow>
+                              <TableCell
+                                colSpan={4}
+                                className="text-center py-8 text-muted-foreground"
+                              >
+                                Nenhum contrato registrado para este colaborador.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            contracts.map((contract) => {
+                              const isAtivo = !contract.data_desligamento
+                              return (
+                                <TableRow
+                                  key={contract.id}
+                                  className="hover:bg-muted/50 group transition-colors"
+                                >
+                                  <TableCell className="font-medium">
+                                    {formatDate(contract.data_contratacao)}
+                                  </TableCell>
+                                  <TableCell className="text-muted-foreground">
+                                    {formatDate(contract.data_desligamento)}
+                                  </TableCell>
+                                  <TableCell>
+                                    {isAtivo ? (
+                                      <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                        Ativo
+                                      </Badge>
+                                    ) : (
+                                      <Badge
+                                        variant="secondary"
+                                        className="text-muted-foreground border-none shadow-none font-medium"
+                                      >
+                                        Inativo
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                        onClick={() => {
+                                          setContractFormData(contract)
+                                          setIsContractDialogOpen(true)
+                                        }}
+                                      >
+                                        <Edit2 className="w-4 h-4" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                        onClick={() => setContractToDelete(contract.id!)}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </Button>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              )
+                            })
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+            </div>
+
+            {activeTab === 'details' && (
+              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
+                <Button
+                  variant="outline"
+                  onClick={() => setIsDialogOpen(false)}
+                  disabled={saving}
+                  className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                >
+                  {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {formData.id ? 'Salvar Dados Pessoais' : 'Cadastrar Colaborador'}
+                </Button>
+              </DialogFooter>
+            )}
+
+            {activeTab === 'contracts' && (
+              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
+                <Button
+                  variant="outline"
+                  onClick={() => setIsDialogOpen(false)}
+                  className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
+                >
+                  Fechar
+                </Button>
+              </DialogFooter>
+            )}
+          </Tabs>
         </DialogContent>
       </Dialog>
 
@@ -576,7 +876,8 @@ export default function ColaboradoresTab() {
             <AlertDialogTitle>Excluir Colaborador</AlertDialogTitle>
             <AlertDialogDescription>
               Tem certeza que deseja excluir <strong>{colaboradorToDelete?.nome}</strong> do
-              sistema? Esta ação removerá os dados definitivamente e não pode ser desfeita.
+              sistema? Esta ação removerá os dados e todo o seu histórico definitivamente e não pode
+              ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -585,6 +886,94 @@ export default function ColaboradoresTab() {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sim, Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Contract Add/Edit Dialog */}
+      <Dialog open={isContractDialogOpen} onOpenChange={setIsContractDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              {contractFormData.id ? 'Editar Contrato' : 'Novo Contrato'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Data de Contratação <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Input
+                type="date"
+                value={contractFormData.data_contratacao || ''}
+                onChange={(e) =>
+                  setContractFormData({ ...contractFormData, data_contratacao: e.target.value })
+                }
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Data de Desligamento</Label>
+              <Input
+                type="date"
+                value={contractFormData.data_desligamento || ''}
+                onChange={(e) =>
+                  setContractFormData({ ...contractFormData, data_desligamento: e.target.value })
+                }
+                className="focus-visible:ring-[#ea5543]"
+              />
+              <p className="text-xs text-muted-foreground">
+                Deixe em branco se o contrato estiver ativo.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsContractDialogOpen(false)}
+              className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent text-[#6b7280]"
+              disabled={saving}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveContract}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              disabled={saving}
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {contractFormData.id ? 'Salvar Alterações' : 'Adicionar Contrato'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Contract Delete Alert */}
+      <AlertDialog
+        open={!!contractToDelete}
+        onOpenChange={(open) => !open && setContractToDelete(null)}
+      >
+        <AlertDialogContent className="border-[#ea5543]/20">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir Contrato</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este contrato do histórico do colaborador? Esta ação
+              não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteContract}
               disabled={saving}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
