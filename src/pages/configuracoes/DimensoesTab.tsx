@@ -1,9 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { Plus, Pencil, Trash2, ShieldAlert, UserIcon, Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -40,139 +41,121 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
 interface Dimension {
   id: string
-  name: string
-  description: string
-  type: 'Funcionário' | 'Gestor'
-  weight: number
-  status: 'Ativo' | 'Inativo'
+  nome: string
+  descricao: string
+  tipo: string
+  peso: number
+  ativo: boolean
 }
-
-const mockData: Dimension[] = [
-  {
-    id: '1',
-    name: 'Comportamental',
-    description:
-      'Avaliação das atitudes, postura e relacionamento interpessoal no ambiente de trabalho.',
-    type: 'Funcionário',
-    weight: 40,
-    status: 'Ativo',
-  },
-  {
-    id: '2',
-    name: 'Técnica',
-    description:
-      'Nível de domínio das habilidades e conhecimentos específicos necessários para a função.',
-    type: 'Funcionário',
-    weight: 60,
-    status: 'Ativo',
-  },
-  {
-    id: '3',
-    name: 'Liderança',
-    description: 'Capacidade de engajar, motivar, desenvolver a equipe e atuar como facilitador.',
-    type: 'Gestor',
-    weight: 50,
-    status: 'Ativo',
-  },
-  {
-    id: '4',
-    name: 'Visão Estratégica',
-    description:
-      'Alinhamento com os objetivos da empresa e capacidade de planejamento a longo prazo.',
-    type: 'Gestor',
-    weight: 50,
-    status: 'Inativo',
-  },
-]
 
 export default function DimensoesTab() {
   const { toast } = useToast()
-  const [dimensions, setDimensions] = useState<Dimension[]>(mockData)
-
-  // Filters
+  const [dimensions, setDimensions] = useState<Dimension[]>([])
   const [filterType, setFilterType] = useState<string>('Todos')
+  const [filterStatus, setFilterStatus] = useState<string>('Todos')
 
-  // Dialogs state
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteOpen, setDeleteDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  // Form state
-  const [formData, setFormData] = useState<Omit<Dimension, 'id'>>({
-    name: '',
-    description: '',
-    type: 'Funcionário',
-    weight: 0,
-    status: 'Ativo',
+  const [formData, setFormData] = useState({
+    nome: '',
+    descricao: '',
+    tipo: 'Funcionário',
+    peso: 0,
+    ativo: true,
   })
 
+  const fetchDimensions = useCallback(async () => {
+    const { data, error } = await supabase.from('dimensoes_avaliacao').select('*').order('nome')
+    if (data && !error) setDimensions(data as Dimension[])
+  }, [])
+
+  useEffect(() => {
+    fetchDimensions()
+    const subscription = supabase
+      .channel('dimensoes_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'dimensoes_avaliacao' },
+        fetchDimensions,
+      )
+      .subscribe()
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [fetchDimensions])
+
   const filteredDimensions = useMemo(() => {
-    return dimensions.filter((d) => filterType === 'Todos' || d.type === filterType)
-  }, [dimensions, filterType])
+    return dimensions.filter((d) => {
+      const matchType = filterType === 'Todos' || d.tipo === filterType
+      const matchStatus =
+        filterStatus === 'Todos' || (filterStatus === 'Ativo' ? d.ativo : !d.ativo)
+      return matchType && matchStatus
+    })
+  }, [dimensions, filterType, filterStatus])
 
   const handleEdit = (d: Dimension) => {
     setFormData({
-      name: d.name,
-      description: d.description,
-      type: d.type,
-      weight: d.weight,
-      status: d.status,
+      nome: d.nome,
+      descricao: d.descricao || '',
+      tipo: d.tipo,
+      peso: d.peso,
+      ativo: d.ativo,
     })
     setEditingId(d.id)
     setDialogOpen(true)
   }
 
   const handleNew = () => {
-    setFormData({ name: '', description: '', type: 'Funcionário', weight: 0, status: 'Ativo' })
+    setFormData({ nome: '', descricao: '', tipo: 'Funcionário', peso: 0, ativo: true })
     setEditingId(null)
     setDialogOpen(true)
   }
 
-  const handleSave = () => {
-    if (!formData.name || !formData.description) {
+  const handleSave = async () => {
+    if (!formData.nome.trim() || !formData.descricao.trim()) {
       return toast({
         title: 'Campos Obrigatórios',
-        description: 'Preencha o nome e a descrição da dimensão.',
+        description: 'Preencha o nome e a descrição.',
         variant: 'destructive',
       })
     }
-
-    const weightValue = Number(formData.weight)
-    if (isNaN(weightValue) || weightValue < 0 || weightValue > 100) {
+    if (formData.peso < 0 || formData.peso > 100) {
       return toast({
         title: 'Peso Inválido',
-        description: 'O peso deve ser um valor numérico entre 0 e 100.',
+        description: 'O peso deve ser entre 0 e 100.',
         variant: 'destructive',
       })
     }
 
-    const newDimensionData = { ...formData, weight: weightValue }
-
-    if (editingId) {
-      setDimensions(
-        dimensions.map((d) => (d.id === editingId ? { ...newDimensionData, id: editingId } : d)),
-      )
-    } else {
-      setDimensions([...dimensions, { ...newDimensionData, id: Math.random().toString() }])
+    try {
+      if (editingId) {
+        await supabase.from('dimensoes_avaliacao').update(formData).eq('id', editingId)
+        toast({ title: 'Sucesso', description: 'Dimensão atualizada com sucesso.' })
+      } else {
+        await supabase.from('dimensoes_avaliacao').insert([formData])
+        toast({ title: 'Sucesso', description: 'Nova dimensão adicionada.' })
+      }
+      setDialogOpen(false)
+      fetchDimensions()
+    } catch (error) {
+      toast({ title: 'Erro', description: 'Ocorreu um erro ao salvar.', variant: 'destructive' })
     }
-
-    toast({
-      title: 'Sucesso',
-      description: editingId
-        ? 'Dimensão atualizada com sucesso.'
-        : 'Nova dimensão adicionada ao sistema.',
-    })
-    setDialogOpen(false)
   }
 
-  const handleDelete = () => {
-    if (deletingId) setDimensions(dimensions.filter((d) => d.id !== deletingId))
+  const handleDelete = async () => {
+    if (deletingId) {
+      await supabase.from('dimensoes_avaliacao').delete().eq('id', deletingId)
+      fetchDimensions()
+      toast({ title: 'Removida', description: 'A dimensão foi deletada.' })
+    }
     setDeleteDialogOpen(false)
-    toast({ title: 'Removida', description: 'A dimensão foi deletada permanentemente.' })
   }
 
   return (
@@ -180,25 +163,22 @@ export default function DimensoesTab() {
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
         <div>
           <CardTitle className="text-xl">Dimensões de Avaliação</CardTitle>
-          <CardDescription>
-            Gerencie as dimensões, descrições e o impacto percentual nas avaliações.
-          </CardDescription>
+          <CardDescription>Gerencie os critérios de avaliação salvos no sistema.</CardDescription>
         </div>
         <Button
           onClick={handleNew}
-          className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto transition-transform active:scale-[0.98]"
+          className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
         >
           <Plus className="h-4 w-4 mr-2" /> Adicionar Dimensão
         </Button>
       </CardHeader>
       <CardContent className="space-y-4 px-0 md:px-6">
-        {/* Filters */}
         <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
           <div className="flex items-center gap-2 w-full sm:w-[200px]">
             <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger className="focus:ring-[#ea5543]">
-                <SelectValue placeholder="Tipo de Avaliado" />
+                <SelectValue placeholder="Tipo" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Todos">Todos os tipos</SelectItem>
@@ -207,9 +187,20 @@ export default function DimensoesTab() {
               </SelectContent>
             </Select>
           </div>
+          <div className="w-full sm:w-[200px]">
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos status</SelectItem>
+                <SelectItem value="Ativo">Ativos</SelectItem>
+                <SelectItem value="Inativo">Inativos</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        {/* Table */}
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
           <Table className="min-w-[700px]">
             <TableHeader>
@@ -226,20 +217,20 @@ export default function DimensoesTab() {
               {filteredDimensions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                    Nenhuma dimensão encontrada com os filtros atuais.
+                    Nenhuma dimensão encontrada.
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredDimensions.map((d) => (
                   <TableRow key={d.id}>
-                    <TableCell className="font-medium">{d.name}</TableCell>
-                    <TableCell className="text-muted-foreground text-xs max-w-[200px] sm:max-w-[300px]">
-                      <div className="line-clamp-2 whitespace-normal" title={d.description}>
-                        {d.description}
+                    <TableCell className="font-medium">{d.nome}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      <div className="line-clamp-2" title={d.descricao}>
+                        {d.descricao}
                       </div>
                     </TableCell>
                     <TableCell>
-                      {d.type === 'Gestor' ? (
+                      {d.tipo === 'Gestor' ? (
                         <Badge className="bg-[#ee725f]/10 text-[#ee725f] hover:bg-[#ee725f]/20 border-none">
                           <ShieldAlert className="w-3 h-3 mr-1" /> Gestor
                         </Badge>
@@ -254,11 +245,11 @@ export default function DimensoesTab() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground">{d.weight}%</span>
-                        <div className="h-1.5 w-12 bg-secondary/20 rounded-full overflow-hidden hidden lg:block">
+                        <span className="font-semibold text-foreground">{d.peso}%</span>
+                        <div className="h-1.5 w-12 bg-secondary/20 rounded-full hidden lg:block overflow-hidden">
                           <div
                             className="h-full bg-[#ea5543] rounded-full"
-                            style={{ width: `${d.weight}%` }}
+                            style={{ width: `${d.peso}%` }}
                           />
                         </div>
                       </div>
@@ -267,12 +258,12 @@ export default function DimensoesTab() {
                       <Badge
                         variant="outline"
                         className={
-                          d.status === 'Ativo'
+                          d.ativo
                             ? 'text-emerald-600 border-emerald-200 bg-emerald-50'
                             : 'text-muted-foreground'
                         }
                       >
-                        {d.status}
+                        {d.ativo ? 'Ativo' : 'Inativo'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -280,7 +271,7 @@ export default function DimensoesTab() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleEdit(d)}
-                        className="hover:bg-muted/80 text-muted-foreground hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -304,46 +295,37 @@ export default function DimensoesTab() {
         </div>
       </CardContent>
 
-      {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>
-              {editingId ? 'Editar Dimensão' : 'Nova Dimensão de Avaliação'}
-            </DialogTitle>
-            <DialogDescription>
-              Configure os detalhes e o peso desta dimensão para o cálculo final.
-            </DialogDescription>
+            <DialogTitle>{editingId ? 'Editar Dimensão' : 'Nova Dimensão'}</DialogTitle>
+            <DialogDescription>Configure os detalhes e o peso desta dimensão.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
               <Label>Nome da Dimensão</Label>
               <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                value={formData.nome}
+                onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
                 placeholder="Ex: Comportamental"
                 className="focus-visible:ring-[#ea5543]"
               />
             </div>
-
             <div className="space-y-2">
               <Label>Descrição</Label>
               <Textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Descreva o que será avaliado nesta dimensão..."
+                value={formData.descricao}
+                onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
+                placeholder="Descreva a dimensão..."
                 className="focus-visible:ring-[#ea5543] min-h-[80px]"
               />
             </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Tipo de Avaliado</Label>
                 <Select
-                  value={formData.type}
-                  onValueChange={(val: 'Funcionário' | 'Gestor') =>
-                    setFormData({ ...formData, type: val })
-                  }
+                  value={formData.tipo}
+                  onValueChange={(v) => setFormData({ ...formData, tipo: v })}
                 >
                   <SelectTrigger className="focus:ring-[#ea5543]">
                     <SelectValue />
@@ -354,7 +336,6 @@ export default function DimensoesTab() {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-2">
                 <Label>Peso (%)</Label>
                 <div className="relative">
@@ -362,35 +343,28 @@ export default function DimensoesTab() {
                     type="number"
                     min="0"
                     max="100"
-                    value={formData.weight === 0 && !editingId ? '' : formData.weight}
+                    value={formData.peso === 0 && !editingId ? '' : formData.peso}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        weight: e.target.value === '' ? 0 : Number(e.target.value),
-                      })
+                      setFormData({ ...formData, peso: Number(e.target.value) || 0 })
                     }
-                    placeholder="Ex: 20"
                     className="focus-visible:ring-[#ea5543] pr-8"
                   />
                   <span className="absolute right-3 top-2.5 text-muted-foreground text-sm">%</span>
                 </div>
               </div>
             </div>
-
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(val: any) => setFormData({ ...formData, status: val })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Ativo">Ativo</SelectItem>
-                  <SelectItem value="Inativo">Inativo</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+              <div className="space-y-0.5">
+                <Label>Status da Dimensão</Label>
+                <p className="text-sm text-muted-foreground">
+                  {formData.ativo ? 'Ativa no sistema' : 'Inativa no sistema'}
+                </p>
+              </div>
+              <Switch
+                checked={formData.ativo}
+                onCheckedChange={(c) => setFormData({ ...formData, ativo: c })}
+                className="data-[state=checked]:bg-[#ea5543]"
+              />
             </div>
           </div>
           <DialogFooter>
@@ -398,29 +372,27 @@ export default function DimensoesTab() {
               Cancelar
             </Button>
             <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white">
-              {editingId ? 'Salvar Alterações' : 'Criar Dimensão'}
+              {editingId ? 'Salvar' : 'Criar'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Alert */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Tem certeza absoluta?</AlertDialogTitle>
+            <AlertDialogTitle>Tem certeza?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. A dimensão será removida permanentemente e não
-              afetará avaliações passadas.
+              Esta ação não pode ser desfeita. A dimensão será removida do sistema.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground"
             >
-              Deletar Dimensão
+              Deletar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
