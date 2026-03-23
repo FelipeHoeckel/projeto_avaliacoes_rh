@@ -188,22 +188,31 @@ export type Database = {
       }
       dimensoes_avaliacao: {
         Row: {
+          ativo: boolean
           created_at: string
           descricao: string | null
           id: string
           nome: string
+          peso: number
+          tipo: string
         }
         Insert: {
+          ativo?: boolean
           created_at?: string
           descricao?: string | null
           id?: string
           nome: string
+          peso?: number
+          tipo?: string
         }
         Update: {
+          ativo?: boolean
           created_at?: string
           descricao?: string | null
           id?: string
           nome?: string
+          peso?: number
+          tipo?: string
         }
         Relationships: []
       }
@@ -542,6 +551,9 @@ export const Constants = {
 //   nome: character varying (not null)
 //   descricao: text (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+//   tipo: character varying (not null, default: 'Funcionário'::character varying)
+//   peso: integer (not null, default: 0)
+//   ativo: boolean (not null, default: true)
 // Table: historico_cargos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -788,6 +800,8 @@ export const Constants = {
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: dimensoes_avaliacao
+//   trg_audit_dimensoes_avaliacao: CREATE TRIGGER trg_audit_dimensoes_avaliacao AFTER INSERT OR DELETE OR UPDATE ON public.dimensoes_avaliacao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_cargos
 //   trg_audit_historico_cargos: CREATE TRIGGER trg_audit_historico_cargos AFTER INSERT OR DELETE OR UPDATE ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_contratos
