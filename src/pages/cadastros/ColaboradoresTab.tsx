@@ -53,7 +53,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar } from '@/components/ui/calendar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -105,6 +104,18 @@ const getAdmissionDate = (contracts: Contract[]) => {
   if (contracts.length === 0) return null
   const sorted = [...contracts].sort((a, b) => a.hireDate.getTime() - b.hireDate.getTime())
   return sorted[0].hireDate
+}
+
+const getLatestRole = (history: RoleHistoryRecord[]) => {
+  if (!history || history.length === 0) return null
+  const sorted = [...history].sort((a, b) => b.date.getTime() - a.date.getTime())
+  return sorted[0].roleId
+}
+
+const getLatestDept = (history: DeptHistoryRecord[]) => {
+  if (!history || history.length === 0) return null
+  const sorted = [...history].sort((a, b) => b.date.getTime() - a.date.getTime())
+  return sorted[0].departmentId
 }
 
 const initialEmployees = [
@@ -281,11 +292,14 @@ export default function ColaboradoresTab() {
   const activeRoles = initialDescritivos.filter((d) => d.status === 'Ativo')
 
   const filteredEmployees = employees.filter((emp) => {
+    const latestDeptId = getLatestDept(emp.departmentHistory) || emp.departmentId
+    const latestRoleId = getLatestRole(emp.roleHistory) || emp.roleId
+
     const matchesSearch =
       emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesSetor = filterSetor === 'Todos' || emp.departmentId === filterSetor
-    const matchesCargo = filterCargo === 'Todos' || emp.roleId === filterCargo
+    const matchesSetor = filterSetor === 'Todos' || latestDeptId === filterSetor
+    const matchesCargo = filterCargo === 'Todos' || latestRoleId === filterCargo
     return matchesSearch && matchesSetor && matchesCargo
   })
 
@@ -310,7 +324,7 @@ export default function ColaboradoresTab() {
   }
 
   const handleSave = () => {
-    if (!formData.name || !formData.email || !formData.departmentId || !formData.roleId) return
+    if (!formData.name || !formData.email) return
 
     if (editingId) {
       setEmployees(employees.map((e) => (e.id === editingId ? { ...e, ...formData } : e)))
@@ -508,12 +522,17 @@ export default function ColaboradoresTab() {
             </TableHeader>
             <TableBody>
               {filteredEmployees.map((emp) => {
+                const latestDeptId = getLatestDept(emp.departmentHistory) || emp.departmentId
+                const latestRoleId = getLatestRole(emp.roleHistory) || emp.roleId
+
                 const sectorName =
-                  initialSectors.find((s) => s.id === emp.departmentId)?.name ||
-                  'Setor Desconhecido'
+                  initialSectors.find((s) => s.id === latestDeptId)?.name || 'Sem Setor'
                 const roleName =
-                  initialDescritivos.find((d) => d.id === emp.roleId)?.cargoName ||
-                  'Cargo Desconhecido'
+                  initialDescritivos.find((d) => d.id === latestRoleId)?.cargoName || 'Sem Cargo'
+
+                const empIsManager = latestRoleId
+                  ? initialDescritivos.find((d) => d.id === latestRoleId)?.isManager
+                  : emp.isManager
 
                 const derivedStatus = getEmployeeStatus(emp.contracts)
                 const admissionDate = getAdmissionDate(emp.contracts)
@@ -545,7 +564,7 @@ export default function ColaboradoresTab() {
                       {admissionDate ? format(admissionDate, 'dd/MM/yyyy') : '-'}
                     </TableCell>
                     <TableCell>
-                      {emp.isManager ? (
+                      {empIsManager ? (
                         <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
                           <ShieldCheck className="w-4 h-4" /> Sim
                         </div>
@@ -687,64 +706,6 @@ export default function ColaboradoresTab() {
                       maxLength={15}
                       className="focus-visible:ring-[#ea5543]"
                     />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Setor Atual</Label>
-                    <Select
-                      value={formData.departmentId}
-                      onValueChange={(v) => setFormData({ ...formData, departmentId: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue placeholder="Selecione um setor" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeSectors.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Cargo Atual</Label>
-                    <Select
-                      value={formData.roleId}
-                      onValueChange={(v) => setFormData({ ...formData, roleId: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue placeholder="Selecione um cargo" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeRoles.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {r.cargoName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="col-span-1 md:col-span-2 space-y-3 pt-2">
-                    <Label className="text-[#6b7280]">Posição de Liderança?</Label>
-                    <div className="flex items-center space-x-3 bg-muted/30 p-3 rounded-lg border border-border/50">
-                      <Switch
-                        checked={formData.isManager}
-                        onCheckedChange={(checked) =>
-                          setFormData({ ...formData, isManager: checked })
-                        }
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium text-foreground">
-                          {formData.isManager ? 'É Gestor(a)' : 'Não é Gestor(a)'}
-                        </span>
-                        <span className="text-xs text-[#6b7280]">
-                          Permite que este colaborador seja selecionado como gestor de outros.
-                        </span>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </TabsContent>
