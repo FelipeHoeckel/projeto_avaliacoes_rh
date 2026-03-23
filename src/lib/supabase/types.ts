@@ -9,6 +9,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      criterios_avaliacao: {
+        Row: {
+          created_at: string
+          descritivo_funcao_id: string | null
+          dimensao_id: string | null
+          id: string
+          titulo: string
+        }
+        Insert: {
+          created_at?: string
+          descritivo_funcao_id?: string | null
+          dimensao_id?: string | null
+          id?: string
+          titulo: string
+        }
+        Update: {
+          created_at?: string
+          descritivo_funcao_id?: string | null
+          dimensao_id?: string | null
+          id?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'criterios_avaliacao_descritivo_funcao_id_fkey'
+            columns: ['descritivo_funcao_id']
+            isOneToOne: false
+            referencedRelation: 'descritivos_funcao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'criterios_avaliacao_dimensao_id_fkey'
+            columns: ['dimensao_id']
+            isOneToOne: false
+            referencedRelation: 'dimensoes_avaliacao'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       descritivos_funcao: {
         Row: {
           atividades_especificas: string | null
@@ -54,6 +93,27 @@ export type Database = {
           missao?: string | null
           nome?: string
           tipo?: string | null
+        }
+        Relationships: []
+      }
+      dimensoes_avaliacao: {
+        Row: {
+          created_at: string
+          descricao: string | null
+          id: string
+          nome: string
+        }
+        Insert: {
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome: string
+        }
+        Update: {
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome?: string
         }
         Relationships: []
       }
@@ -236,6 +296,12 @@ export const Constants = {
 // --- COLUMN TYPES (actual PostgreSQL types) ---
 // Use this to know the real database type when writing migrations.
 // "string" in TypeScript types above may be uuid, text, varchar, timestamptz, etc.
+// Table: criterios_avaliacao
+//   id: uuid (not null, default: gen_random_uuid())
+//   titulo: character varying (not null)
+//   dimensao_id: uuid (nullable)
+//   descritivo_funcao_id: uuid (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: descritivos_funcao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -250,6 +316,11 @@ export const Constants = {
 //   habilidades_aptidoes: text (nullable)
 //   autonomia: text (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: dimensoes_avaliacao
+//   id: uuid (not null, default: gen_random_uuid())
+//   nome: character varying (not null)
+//   descricao: text (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: setores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -258,13 +329,29 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 
 // --- CONSTRAINTS ---
+// Table: criterios_avaliacao
+//   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
+//   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
+//   PRIMARY KEY criterios_avaliacao_pkey: PRIMARY KEY (id)
 // Table: descritivos_funcao
 //   PRIMARY KEY descritivos_funcao_pkey: PRIMARY KEY (id)
+// Table: dimensoes_avaliacao
+//   PRIMARY KEY dimensoes_avaliacao_pkey: PRIMARY KEY (id)
 // Table: setores
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
 
 // --- ROW LEVEL SECURITY POLICIES ---
+// Table: criterios_avaliacao
+//   Policy "Allow authenticated users to delete criterios_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert criterios_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read criterios_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update criterios_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: descritivos_funcao
 //   Policy "Allow authenticated users to delete descritivos_funcao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -273,6 +360,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to read descritivos_funcao" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update descritivos_funcao" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: dimensoes_avaliacao
+//   Policy "Allow authenticated users to delete dimensoes_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert dimensoes_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read dimensoes_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update dimensoes_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: setores
@@ -287,9 +384,13 @@ export const Constants = {
 //     WITH CHECK: true
 
 // --- INDEXES ---
+// Table: criterios_avaliacao
+//   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
 // Table: descritivos_funcao
 //   CREATE INDEX idx_descritivos_funcao_ativo ON public.descritivos_funcao USING btree (ativo)
 //   CREATE INDEX idx_descritivos_funcao_nome ON public.descritivos_funcao USING btree (nome)
+// Table: dimensoes_avaliacao
+//   CREATE INDEX idx_dimensoes_avaliacao_nome ON public.dimensoes_avaliacao USING btree (nome)
 // Table: setores
 //   CREATE INDEX idx_setores_ativo ON public.setores USING btree (ativo)
 //   CREATE INDEX idx_setores_nome ON public.setores USING btree (nome)
