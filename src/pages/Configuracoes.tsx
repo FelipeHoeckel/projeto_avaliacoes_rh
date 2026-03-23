@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { Bell, Shield, Layers, CalendarRange, Send } from 'lucide-react'
+import { Bell, Shield, Layers, CalendarRange, Send, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DimensoesTab from '@/pages/configuracoes/DimensoesTab'
 import CiclosTab from '@/pages/configuracoes/CiclosTab'
 import ComunicacaoTab from '@/pages/configuracoes/ComunicacaoTab'
+import AuditoriaTab from '@/pages/configuracoes/AuditoriaTab'
 
 export default function Configuracoes() {
   const [activeTab, setActiveTab] = useState('dimensoes')
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto animate-fade-in">
+    <div className="space-y-6 max-w-[1200px] mx-auto animate-fade-in">
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-foreground">Configurações</h2>
         <p className="text-muted-foreground">Gerencie parâmetros e preferências do sistema.</p>
@@ -52,6 +53,17 @@ export default function Configuracoes() {
           </Button>
           <Button
             variant="ghost"
+            className={`w-full justify-start transition-colors ${
+              activeTab === 'auditoria'
+                ? 'bg-muted font-medium text-[#ea5543]'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            }`}
+            onClick={() => setActiveTab('auditoria')}
+          >
+            <History className="mr-2 h-4 w-4" /> Auditoria
+          </Button>
+          <Button
+            variant="ghost"
             className="w-full justify-start text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
             <Bell className="mr-2 h-4 w-4" /> Notificações
@@ -68,6 +80,7 @@ export default function Configuracoes() {
           {activeTab === 'dimensoes' && <DimensoesTab />}
           {activeTab === 'ciclos' && <CiclosTab />}
           {activeTab === 'comunicacao' && <ComunicacaoTab />}
+          {activeTab === 'auditoria' && <AuditoriaTab />}
         </div>
       </div>
     </div>
