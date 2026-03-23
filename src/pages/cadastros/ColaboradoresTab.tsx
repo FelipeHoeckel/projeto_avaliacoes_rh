@@ -56,10 +56,18 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar } from '@/components/ui/calendar'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 import { initialSectors } from './SetoresTab'
 import { initialDescritivos } from './DescritivosTab'
+
+export type Contract = {
+  id: string
+  hireDate: Date
+  terminationDate: Date | null
+  status: string
+}
 
 const initialEmployees = [
   {
@@ -74,6 +82,20 @@ const initialEmployees = [
     evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '1',
+    contracts: [
+      {
+        id: 'c-1',
+        hireDate: new Date('2018-02-01'),
+        terminationDate: new Date('2020-12-15'),
+        status: 'Inativo',
+      },
+      {
+        id: 'c-2',
+        hireDate: new Date('2022-03-15'),
+        terminationDate: null,
+        status: 'Ativo',
+      },
+    ],
   },
   {
     id: 'emp-2',
@@ -87,6 +109,14 @@ const initialEmployees = [
     evaluationCycle: '30 dias',
     status: 'Inativo',
     avatarSeed: '20',
+    contracts: [
+      {
+        id: 'c-3',
+        hireDate: new Date('2023-06-01'),
+        terminationDate: new Date('2024-01-10'),
+        status: 'Inativo',
+      },
+    ],
   },
   {
     id: 'emp-3',
@@ -100,6 +130,14 @@ const initialEmployees = [
     evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '3',
+    contracts: [
+      {
+        id: 'c-4',
+        hireDate: new Date('2020-01-10'),
+        terminationDate: null,
+        status: 'Ativo',
+      },
+    ],
   },
   {
     id: 'emp-4',
@@ -113,6 +151,14 @@ const initialEmployees = [
     evaluationCycle: '90 dias',
     status: 'Ativo',
     avatarSeed: '22',
+    contracts: [
+      {
+        id: 'c-5',
+        hireDate: new Date('2023-11-20'),
+        terminationDate: null,
+        status: 'Ativo',
+      },
+    ],
   },
   {
     id: 'emp-5',
@@ -126,6 +172,14 @@ const initialEmployees = [
     evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '23',
+    contracts: [
+      {
+        id: 'c-6',
+        hireDate: new Date('2019-05-15'),
+        terminationDate: null,
+        status: 'Ativo',
+      },
+    ],
   },
 ]
 
@@ -140,6 +194,7 @@ const emptyForm = {
   evaluationCycle: 'Normal',
   status: 'Ativo',
   avatarSeed: '0',
+  contracts: [] as Contract[],
 }
 
 export default function ColaboradoresTab() {
@@ -155,9 +210,17 @@ export default function ColaboradoresTab() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [employeeToDelete, setEmployeeToDelete] = useState<string | null>(null)
 
+  const [isContractDialogOpen, setIsContractDialogOpen] = useState(false)
+  const [contractFormData, setContractFormData] = useState<Contract>({
+    id: '',
+    hireDate: new Date(),
+    terminationDate: null,
+    status: 'Ativo',
+  })
+  const [contractToDelete, setContractToDelete] = useState<string | null>(null)
+
   const availableManagers = employees.filter((e) => e.isManager)
 
-  // Dynamic filter lists from active settings
   const activeSectors = initialSectors.filter((s) => s.status === 'Ativo')
   const activeRoles = initialDescritivos.filter((d) => d.status === 'Ativo')
 
@@ -206,6 +269,47 @@ export default function ColaboradoresTab() {
     }
     setIsDeleteDialogOpen(false)
     setEmployeeToDelete(null)
+  }
+
+  const openContractDialog = (contract?: Contract) => {
+    if (contract) {
+      setContractFormData(contract)
+    } else {
+      setContractFormData({
+        id: '',
+        hireDate: new Date(),
+        terminationDate: null,
+        status: 'Ativo',
+      })
+    }
+    setIsContractDialogOpen(true)
+  }
+
+  const handleSaveContract = () => {
+    if (!contractFormData.hireDate) return
+
+    if (contractFormData.id) {
+      setFormData((prev) => ({
+        ...prev,
+        contracts: prev.contracts.map((c) => (c.id === contractFormData.id ? contractFormData : c)),
+      }))
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        contracts: [...prev.contracts, { ...contractFormData, id: `contract-${Date.now()}` }],
+      }))
+    }
+    setIsContractDialogOpen(false)
+  }
+
+  const confirmDeleteContract = () => {
+    if (contractToDelete) {
+      setFormData((prev) => ({
+        ...prev,
+        contracts: prev.contracts.filter((c) => c.id !== contractToDelete),
+      }))
+    }
+    setContractToDelete(null)
   }
 
   return (
@@ -375,175 +479,304 @@ export default function ColaboradoresTab() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[700px] w-[95vw]">
-          <DialogHeader>
-            <DialogTitle className="text-xl">
+        <DialogContent className="sm:max-w-[750px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
+          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 shrink-0 bg-background">
+            <DialogTitle className="text-xl flex items-center gap-2">
+              <div className="w-2 h-6 bg-[#ea5543] rounded-sm" />
               {editingId ? 'Editar Colaborador' : 'Novo Colaborador'}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Nome Completo</Label>
-              <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ex: Carlos Eduardo"
-                className="focus-visible:ring-[#ea5543]"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">E-mail</Label>
-              <Input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="nome@empresa.com"
-                className="focus-visible:ring-[#ea5543]"
-              />
+
+          <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-hidden">
+            <div className="px-6 pt-4 shrink-0 bg-background">
+              <TabsList className="grid w-full grid-cols-2 bg-muted/40 p-1">
+                <TabsTrigger
+                  value="dados"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Dados Gerais
+                </TabsTrigger>
+                <TabsTrigger
+                  value="contratos"
+                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                >
+                  Histórico de Contratos
+                </TabsTrigger>
+              </TabsList>
             </div>
 
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Setor</Label>
-              <Select
-                value={formData.departmentId}
-                onValueChange={(v) => setFormData({ ...formData, departmentId: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um setor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeSectors.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Cargo</Label>
-              <Select
-                value={formData.roleId}
-                onValueChange={(v) => setFormData({ ...formData, roleId: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um cargo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeRoles.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.cargoName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
+              <TabsContent value="dados" className="m-0 space-y-4 focus-visible:outline-none">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Nome Completo</Label>
+                    <Input
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      placeholder="Ex: Carlos Eduardo"
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">E-mail</Label>
+                    <Input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="nome@empresa.com"
+                      className="focus-visible:ring-[#ea5543]"
+                    />
+                  </div>
 
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Data de Admissão</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
-                      !formData.admissionDate && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {formData.admissionDate ? (
-                      format(formData.admissionDate, 'dd/MM/yyyy')
-                    ) : (
-                      <span>Selecione a data</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={formData.admissionDate}
-                    onSelect={(date) =>
-                      setFormData({ ...formData, admissionDate: date || new Date() })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Setor</Label>
+                    <Select
+                      value={formData.departmentId}
+                      onValueChange={(v) => setFormData({ ...formData, departmentId: v })}
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue placeholder="Selecione um setor" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activeSectors.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Cargo</Label>
+                    <Select
+                      value={formData.roleId}
+                      onValueChange={(v) => setFormData({ ...formData, roleId: v })}
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue placeholder="Selecione um cargo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activeRoles.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.cargoName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Gestor Responsável</Label>
-              <Select
-                value={formData.manager}
-                onValueChange={(v) => setFormData({ ...formData, manager: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um gestor" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Nenhum">Nenhum</SelectItem>
-                  {availableManagers.map((m) => (
-                    <SelectItem key={m.id} value={m.name}>
-                      {m.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Data de Admissão</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant={'outline'}
+                          className={cn(
+                            'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
+                            !formData.admissionDate && 'text-muted-foreground',
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {formData.admissionDate ? (
+                            format(formData.admissionDate, 'dd/MM/yyyy')
+                          ) : (
+                            <span>Selecione a data</span>
+                          )}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={formData.admissionDate}
+                          onSelect={(date) =>
+                            setFormData({ ...formData, admissionDate: date || new Date() })
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
 
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Ciclo de Avaliação</Label>
-              <Select
-                value={formData.evaluationCycle}
-                onValueChange={(v) => setFormData({ ...formData, evaluationCycle: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Normal">Normal</SelectItem>
-                  <SelectItem value="30 dias">30 dias</SelectItem>
-                  <SelectItem value="90 dias">90 dias</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Gestor Responsável</Label>
+                    <Select
+                      value={formData.manager}
+                      onValueChange={(v) => setFormData({ ...formData, manager: v })}
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue placeholder="Selecione um gestor" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Nenhum">Nenhum</SelectItem>
+                        {availableManagers.map((m) => (
+                          <SelectItem key={m.id} value={m.name}>
+                            {m.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Status</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(v) => setFormData({ ...formData, status: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Ativo">Ativo</SelectItem>
-                  <SelectItem value="Inativo">Inativo</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Ciclo de Avaliação</Label>
+                    <Select
+                      value={formData.evaluationCycle}
+                      onValueChange={(v) => setFormData({ ...formData, evaluationCycle: v })}
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Normal">Normal</SelectItem>
+                        <SelectItem value="30 dias">30 dias</SelectItem>
+                        <SelectItem value="90 dias">90 dias</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <div className="col-span-1 md:col-span-2 space-y-3 pt-2">
-              <Label className="text-[#6b7280]">Posição de Liderança?</Label>
-              <div className="flex items-center space-x-3 bg-muted/30 p-3 rounded-lg border border-border/50">
-                <Switch
-                  checked={formData.isManager}
-                  onCheckedChange={(checked) => setFormData({ ...formData, isManager: checked })}
-                  className="data-[state=checked]:bg-[#ea5543]"
-                />
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium text-foreground">
-                    {formData.isManager ? 'É Gestor(a)' : 'Não é Gestor(a)'}
-                  </span>
-                  <span className="text-xs text-[#6b7280]">
-                    Permite que este colaborador seja selecionado como gestor de outros.
-                  </span>
+                  <div className="space-y-2">
+                    <Label className="text-[#6b7280]">Status</Label>
+                    <Select
+                      value={formData.status}
+                      onValueChange={(v) => setFormData({ ...formData, status: v })}
+                    >
+                      <SelectTrigger className="focus:ring-[#ea5543]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Ativo">Ativo</SelectItem>
+                        <SelectItem value="Inativo">Inativo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="col-span-1 md:col-span-2 space-y-3 pt-2">
+                    <Label className="text-[#6b7280]">Posição de Liderança?</Label>
+                    <div className="flex items-center space-x-3 bg-muted/30 p-3 rounded-lg border border-border/50">
+                      <Switch
+                        checked={formData.isManager}
+                        onCheckedChange={(checked) =>
+                          setFormData({ ...formData, isManager: checked })
+                        }
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-foreground">
+                          {formData.isManager ? 'É Gestor(a)' : 'Não é Gestor(a)'}
+                        </span>
+                        <span className="text-xs text-[#6b7280]">
+                          Permite que este colaborador seja selecionado como gestor de outros.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </TabsContent>
+
+              <TabsContent
+                value="contratos"
+                className="m-0 space-y-6 focus-visible:outline-none animate-fade-in"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-lg font-semibold text-foreground">
+                      Histórico de Contratos
+                    </Label>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Gerencie as contratações e desligamentos deste colaborador.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => openContractDialog()}
+                    className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                    size="sm"
+                  >
+                    <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
+                  </Button>
+                </div>
+
+                <div className="border border-[#f9c3ad]/30 rounded-md overflow-hidden bg-background mt-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableHead className="font-medium text-[#6b7280]">
+                          Data Contratação
+                        </TableHead>
+                        <TableHead className="font-medium text-[#6b7280]">
+                          Data Desligamento
+                        </TableHead>
+                        <TableHead className="font-medium text-[#6b7280]">Status</TableHead>
+                        <TableHead className="font-medium text-[#6b7280] text-right">
+                          Ações
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {formData.contracts.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                            Nenhum contrato registrado.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {formData.contracts.map((contract) => (
+                        <TableRow
+                          key={contract.id}
+                          className="hover:bg-[#f9c3ad]/10 group transition-colors border-[#f9c3ad]/20"
+                        >
+                          <TableCell className="text-sm font-medium">
+                            {format(contract.hireDate, 'dd/MM/yyyy')}
+                          </TableCell>
+                          <TableCell className="text-sm text-[#6b7280]">
+                            {contract.terminationDate
+                              ? format(contract.terminationDate, 'dd/MM/yyyy')
+                              : '-'}
+                          </TableCell>
+                          <TableCell>
+                            {contract.status === 'Ativo' ? (
+                              <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
+                                Ativo
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="secondary"
+                                className="text-[#6b7280] border-none shadow-none"
+                              >
+                                Inativo
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                onClick={() => openContractDialog(contract)}
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                onClick={() => setContractToDelete(contract.id)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
             </div>
-          </div>
-          <DialogFooter>
+          </Tabs>
+
+          <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 shrink-0 bg-muted/10">
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
@@ -553,6 +786,124 @@ export default function ColaboradoresTab() {
             </Button>
             <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ee725f] text-white">
               Salvar Colaborador
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isContractDialogOpen} onOpenChange={setIsContractDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              {contractFormData.id ? 'Editar Contrato' : 'Novo Contrato'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label className="text-[#6b7280]">Data Contratação</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={'outline'}
+                    className={cn(
+                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
+                      !contractFormData.hireDate && 'text-muted-foreground',
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {contractFormData.hireDate ? (
+                      format(contractFormData.hireDate, 'dd/MM/yyyy')
+                    ) : (
+                      <span>Selecione a data</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={contractFormData.hireDate}
+                    onSelect={(date) =>
+                      setContractFormData({ ...contractFormData, hireDate: date || new Date() })
+                    }
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-[#6b7280]">Data Desligamento (Opcional)</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={'outline'}
+                    className={cn(
+                      'w-full justify-start text-left font-normal focus-visible:ring-[#ea5543]',
+                      !contractFormData.terminationDate && 'text-muted-foreground',
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {contractFormData.terminationDate ? (
+                      format(contractFormData.terminationDate, 'dd/MM/yyyy')
+                    ) : (
+                      <span>Selecione a data</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={contractFormData.terminationDate || undefined}
+                    onSelect={(date) =>
+                      setContractFormData({ ...contractFormData, terminationDate: date || null })
+                    }
+                    initialFocus
+                  />
+                  <div className="p-3 border-t border-border">
+                    <Button
+                      variant="ghost"
+                      className="w-full text-xs h-8 text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
+                      onClick={() =>
+                        setContractFormData({ ...contractFormData, terminationDate: null })
+                      }
+                    >
+                      Limpar Data
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-[#6b7280]">Status</Label>
+              <Select
+                value={contractFormData.status}
+                onValueChange={(val) => setContractFormData({ ...contractFormData, status: val })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Status do contrato" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Ativo">Ativo</SelectItem>
+                  <SelectItem value="Inativo">Inativo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsContractDialogOpen(false)}
+              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveContract}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+            >
+              Salvar
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -573,6 +924,31 @@ export default function ColaboradoresTab() {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Sim, Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!contractToDelete}
+        onOpenChange={(open) => !open && setContractToDelete(null)}
+      >
+        <AlertDialogContent className="border-[#ea5543]/20">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Exclusão de Contrato</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este contrato do histórico?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteContract}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Sim, Excluir
