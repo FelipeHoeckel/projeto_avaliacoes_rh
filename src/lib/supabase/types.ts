@@ -138,6 +138,45 @@ export type Database = {
           },
         ]
       }
+      criterios_avaliacao_colaborador: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          dimensao_id: string
+          id: string
+          titulo: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          dimensao_id: string
+          id?: string
+          titulo: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          dimensao_id?: string
+          id?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'criterios_avaliacao_colaborador_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'criterios_avaliacao_colaborador_dimensao_id_fkey'
+            columns: ['dimensao_id']
+            isOneToOne: false
+            referencedRelation: 'dimensoes_avaliacao'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       descritivos_funcao: {
         Row: {
           atividades_especificas: string | null
@@ -532,6 +571,12 @@ export const Constants = {
 //   dimensao_id: uuid (nullable)
 //   descritivo_funcao_id: uuid (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: criterios_avaliacao_colaborador
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   dimensao_id: uuid (not null)
+//   titulo: character varying (not null)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: descritivos_funcao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -592,6 +637,10 @@ export const Constants = {
 //   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
 //   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
 //   PRIMARY KEY criterios_avaliacao_pkey: PRIMARY KEY (id)
+// Table: criterios_avaliacao_colaborador
+//   FOREIGN KEY criterios_avaliacao_colaborador_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   FOREIGN KEY criterios_avaliacao_colaborador_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
+//   PRIMARY KEY criterios_avaliacao_colaborador_pkey: PRIMARY KEY (id)
 // Table: descritivos_funcao
 //   PRIMARY KEY descritivos_funcao_pkey: PRIMARY KEY (id)
 // Table: dimensoes_avaliacao
@@ -635,6 +684,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to read criterios_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update criterios_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: criterios_avaliacao_colaborador
+//   Policy "Allow authenticated users to delete criterios_avaliacao_colabor" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert criterios_avaliacao_colabor" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read criterios_avaliacao_colaborad" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update criterios_avaliacao_colabor" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: descritivos_funcao
@@ -798,6 +857,8 @@ export const Constants = {
 // --- TRIGGERS ---
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: criterios_avaliacao_colaborador
+//   trg_audit_criterios_avaliacao_colaborador: CREATE TRIGGER trg_audit_criterios_avaliacao_colaborador AFTER INSERT OR DELETE OR UPDATE ON public.criterios_avaliacao_colaborador FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: dimensoes_avaliacao
@@ -821,6 +882,8 @@ export const Constants = {
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 // Table: criterios_avaliacao
 //   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
+// Table: criterios_avaliacao_colaborador
+//   CREATE INDEX idx_crit_aval_colab_colaborador ON public.criterios_avaliacao_colaborador USING btree (colaborador_id)
 // Table: descritivos_funcao
 //   CREATE INDEX idx_descritivos_funcao_ativo ON public.descritivos_funcao USING btree (ativo)
 //   CREATE INDEX idx_descritivos_funcao_nome ON public.descritivos_funcao USING btree (nome)

@@ -1,14 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import {
-  Plus,
-  Search,
-  MoreVertical,
-  Edit2,
-  Trash2,
-  Loader2,
-  Briefcase,
-  ListChecks,
-} from 'lucide-react'
+import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2, Briefcase } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -106,13 +97,6 @@ const formatDate = (dateStr: string | null) => {
   return `${d}/${m}/${y}`
 }
 
-type ColabCriterion = {
-  id?: string
-  titulo: string
-  dimensao_id: string
-  dimensoes_avaliacao?: { nome: string }
-}
-
 type FormData = {
   id?: string
   nome: string
@@ -121,7 +105,6 @@ type FormData = {
   telefone: string
   cargo_id: string
   setor_id: string
-  criterios_avaliacao: ColabCriterion[]
 }
 
 const emptyForm: FormData = {
@@ -131,7 +114,6 @@ const emptyForm: FormData = {
   telefone: '',
   cargo_id: '',
   setor_id: '',
-  criterios_avaliacao: [],
 }
 
 type Contract = {
@@ -162,7 +144,6 @@ export default function ColaboradoresTab() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
-  const [dimensions, setDimensions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -176,12 +157,6 @@ export default function ColaboradoresTab() {
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
-
-  // Criteria State
-  const [isCritDialogOpen, setIsCritDialogOpen] = useState(false)
-  const [critFormData, setCritFormData] = useState<ColabCriterion>({ titulo: '', dimensao_id: '' })
-  const [critToDelete, setCritToDelete] = useState<string | null>(null)
-  const [deletedCriteriaIds, setDeletedCriteriaIds] = useState<string[]>([])
 
   // Contracts State
   const [contracts, setContracts] = useState<Contract[]>([])
@@ -206,16 +181,13 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores, resDim] = await Promise.all([
+    const [resColab, resCargos, resSetores] = await Promise.all([
       supabase
         .from('colaboradores')
-        .select(
-          '*, descritivos_funcao(id, nome), setores(id, nome), criterios_avaliacao_colaborador(*, dimensoes_avaliacao(nome))',
-        )
+        .select('*, descritivos_funcao(id, nome), setores(id, nome)')
         .order('nome'),
       supabase.from('descritivos_funcao').select('id, nome').eq('ativo', true).order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
-      supabase.from('dimensoes_avaliacao').select('id, nome').eq('ativo', true).order('nome'),
     ])
 
     if (resColab.error) {
@@ -229,7 +201,6 @@ export default function ColaboradoresTab() {
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
-    if (resDim.data) setDimensions(resDim.data)
 
     setLoading(false)
   }
@@ -296,7 +267,6 @@ export default function ColaboradoresTab() {
         telefone: colab.telefone || '',
         cargo_id: colab.cargo_id || '',
         setor_id: colab.setor_id || '',
-        criterios_avaliacao: colab.criterios_avaliacao_colaborador || [],
       })
       loadAllHistories(colab.id)
     } else {
@@ -305,7 +275,6 @@ export default function ColaboradoresTab() {
       setCargoHistories([])
       setSetorHistories([])
     }
-    setDeletedCriteriaIds([])
     setIsDialogOpen(true)
   }
 
@@ -383,33 +352,6 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
     } else if (colabId) {
-      // Save criteria
-      if (deletedCriteriaIds.length > 0) {
-        await supabase.from('criterios_avaliacao_colaborador').delete().in('id', deletedCriteriaIds)
-      }
-
-      const toInsert = formData.criterios_avaliacao
-        .filter((c) => !c.id || c.id.startsWith('new-'))
-        .map((c) => ({
-          titulo: c.titulo,
-          dimensao_id: c.dimensao_id,
-          colaborador_id: colabId,
-        }))
-
-      const toUpdate = formData.criterios_avaliacao
-        .filter((c) => c.id && !c.id.startsWith('new-'))
-        .map((c) => ({
-          id: c.id,
-          titulo: c.titulo,
-          dimensao_id: c.dimensao_id,
-          colaborador_id: colabId,
-        }))
-
-      if (toInsert.length > 0)
-        await supabase.from('criterios_avaliacao_colaborador').insert(toInsert)
-      if (toUpdate.length > 0)
-        await supabase.from('criterios_avaliacao_colaborador').upsert(toUpdate)
-
       toast({ title: 'Sucesso', description: 'Colaborador salvo com sucesso.' })
       setIsDialogOpen(false)
       fetchData()
@@ -440,54 +382,6 @@ export default function ColaboradoresTab() {
     setSaving(false)
     setIsDeleteDialogOpen(false)
     setColaboradorToDelete(null)
-  }
-
-  // Criteria Methods
-  const handleSaveCrit = () => {
-    if (!critFormData.titulo || !critFormData.dimensao_id) {
-      toast({
-        title: 'Atenção',
-        description: 'Preencha todos os campos do critério.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    const selectedDim = dimensions.find((d) => d.id === critFormData.dimensao_id)
-
-    const newCrit = {
-      ...critFormData,
-      id: critFormData.id || `new-${Date.now()}`,
-      dimensoes_avaliacao: selectedDim ? { nome: selectedDim.nome } : undefined,
-    }
-
-    if (critFormData.id) {
-      setFormData((prev) => ({
-        ...prev,
-        criterios_avaliacao: prev.criterios_avaliacao.map((c) =>
-          c.id === critFormData.id ? newCrit : c,
-        ),
-      }))
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        criterios_avaliacao: [...prev.criterios_avaliacao, newCrit],
-      }))
-    }
-    setIsCritDialogOpen(false)
-  }
-
-  const confirmDeleteCrit = () => {
-    if (critToDelete) {
-      if (!critToDelete.startsWith('new-')) {
-        setDeletedCriteriaIds((prev) => [...prev, critToDelete])
-      }
-      setFormData((prev) => ({
-        ...prev,
-        criterios_avaliacao: prev.criterios_avaliacao.filter((c) => c.id !== critToDelete),
-      }))
-    }
-    setCritToDelete(null)
   }
 
   // Contract Methods
@@ -809,18 +703,12 @@ export default function ColaboradoresTab() {
             className="flex-1 flex flex-col overflow-hidden"
           >
             <div className="px-6 pt-4 shrink-0 bg-background">
-              <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-5 bg-muted/40 p-1 h-auto sm:h-10">
+              <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-4 bg-muted/40 p-1 h-auto sm:h-10">
                 <TabsTrigger
                   value="details"
                   className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
                 >
                   Dados Pessoais
-                </TabsTrigger>
-                <TabsTrigger
-                  value="criteria"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
-                >
-                  Critérios
                 </TabsTrigger>
                 <TabsTrigger
                   value="contracts"
@@ -947,93 +835,6 @@ export default function ColaboradoresTab() {
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent
-                value="criteria"
-                className="m-0 space-y-6 animate-fade-in focus-visible:outline-none h-full"
-              >
-                <div className="flex items-center justify-between mt-2">
-                  <div>
-                    <Label className="text-lg font-semibold text-foreground">
-                      Critérios de Avaliação
-                    </Label>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Defina métricas de performance individuais para este colaborador.
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setCritFormData({ titulo: '', dimensao_id: '' })
-                      setIsCritDialogOpen(true)
-                    }}
-                    className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                  >
-                    <Plus className="w-4 h-4 mr-1.5" /> Adicionar Critério
-                  </Button>
-                </div>
-
-                <div className="border border-border rounded-md overflow-hidden bg-background">
-                  <Table>
-                    <TableHeader className="bg-muted/30">
-                      <TableRow>
-                        <TableHead className="font-medium">Título</TableHead>
-                        <TableHead className="font-medium w-[150px]">Dimensão</TableHead>
-                        <TableHead className="font-medium text-right w-[100px]">Ações</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {formData.criterios_avaliacao.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                            Nenhum critério cadastrado para este colaborador.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {formData.criterios_avaliacao.map((crit) => (
-                        <TableRow
-                          key={crit.id}
-                          className="hover:bg-muted/50 group transition-colors"
-                        >
-                          <TableCell className="font-medium">{crit.titulo}</TableCell>
-                          <TableCell>
-                            <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
-                              {crit.dimensoes_avaliacao?.nome || '...'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                onClick={() => {
-                                  setCritFormData({
-                                    id: crit.id,
-                                    titulo: crit.titulo,
-                                    dimensao_id: crit.dimensao_id,
-                                  })
-                                  setIsCritDialogOpen(true)
-                                }}
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                onClick={() => setCritToDelete(crit.id!)}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
                 </div>
               </TabsContent>
 
@@ -1367,7 +1168,7 @@ export default function ColaboradoresTab() {
               </TabsContent>
             </div>
 
-            {(activeTab === 'details' || activeTab === 'criteria') && (
+            {activeTab === 'details' && (
               <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
                 <Button
                   variant="outline"
@@ -1388,7 +1189,7 @@ export default function ColaboradoresTab() {
               </DialogFooter>
             )}
 
-            {activeTab !== 'details' && activeTab !== 'criteria' && (
+            {activeTab !== 'details' && (
               <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
                 <Button
                   variant="outline"
@@ -1423,83 +1224,6 @@ export default function ColaboradoresTab() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Sim, Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Criterion Add/Edit Dialog */}
-      <Dialog open={isCritDialogOpen} onOpenChange={setIsCritDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              {critFormData.id ? 'Editar Critério' : 'Adicionar Critério'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Título do Critério</Label>
-              <Input
-                placeholder="Ex: Metas de Venda Q3"
-                value={critFormData.titulo}
-                onChange={(e) => setCritFormData({ ...critFormData, titulo: e.target.value })}
-                className="focus-visible:ring-[#ea5543]"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Dimensão Associada</Label>
-              <Select
-                value={critFormData.dimensao_id}
-                onValueChange={(val) => setCritFormData({ ...critFormData, dimensao_id: val })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione uma dimensão" />
-                </SelectTrigger>
-                <SelectContent>
-                  {dimensions.map((dim) => (
-                    <SelectItem key={dim.id} value={dim.id}>
-                      {dim.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsCritDialogOpen(false)}
-              className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10"
-            >
-              Cancelar
-            </Button>
-            <Button onClick={handleSaveCrit} className="bg-[#ea5543] hover:bg-[#ee725f] text-white">
-              {critFormData.id ? 'Salvar Critério' : 'Adicionar Critério'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Criteria Delete Alert */}
-      <AlertDialog open={!!critToDelete} onOpenChange={(open) => !open && setCritToDelete(null)}>
-        <AlertDialogContent className="border-[#ea5543]/20">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir Critério?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação removerá o critério da lista. Você precisará salvar o colaborador para
-              confirmar a alteração.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteCrit}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
               Sim, Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
