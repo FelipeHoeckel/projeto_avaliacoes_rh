@@ -66,7 +66,6 @@ export type Contract = {
   id: string
   hireDate: Date
   terminationDate: Date | null
-  status: string
 }
 
 const initialEmployees = [
@@ -86,13 +85,11 @@ const initialEmployees = [
         id: 'c-1',
         hireDate: new Date('2018-02-01'),
         terminationDate: new Date('2020-12-15'),
-        status: 'Inativo',
       },
       {
         id: 'c-2',
         hireDate: new Date('2022-03-15'),
         terminationDate: null,
-        status: 'Ativo',
       },
     ],
   },
@@ -112,7 +109,6 @@ const initialEmployees = [
         id: 'c-3',
         hireDate: new Date('2023-06-01'),
         terminationDate: new Date('2024-01-10'),
-        status: 'Inativo',
       },
     ],
   },
@@ -132,7 +128,6 @@ const initialEmployees = [
         id: 'c-4',
         hireDate: new Date('2020-01-10'),
         terminationDate: null,
-        status: 'Ativo',
       },
     ],
   },
@@ -152,7 +147,6 @@ const initialEmployees = [
         id: 'c-5',
         hireDate: new Date('2023-11-20'),
         terminationDate: null,
-        status: 'Ativo',
       },
     ],
   },
@@ -172,7 +166,6 @@ const initialEmployees = [
         id: 'c-6',
         hireDate: new Date('2019-05-15'),
         terminationDate: null,
-        status: 'Ativo',
       },
     ],
   },
@@ -209,7 +202,6 @@ export default function ColaboradoresTab() {
     id: '',
     hireDate: new Date(),
     terminationDate: null,
-    status: 'Ativo',
   })
   const [contractToDelete, setContractToDelete] = useState<string | null>(null)
 
@@ -227,7 +219,8 @@ export default function ColaboradoresTab() {
     return matchesSearch && matchesSetor && matchesCargo
   })
 
-  const hasActiveContract = formData.contracts.some((c) => c.status === 'Ativo')
+  // A contract is considered active automatically if it has no termination date
+  const hasActiveContract = formData.contracts.some((c) => !c.terminationDate)
 
   const openDialog = (employee?: typeof emptyForm & { id?: string }) => {
     if (employee) {
@@ -275,7 +268,6 @@ export default function ColaboradoresTab() {
         id: '',
         hireDate: new Date(),
         terminationDate: null,
-        status: 'Ativo',
       })
     }
     setIsContractDialogOpen(true)
@@ -669,7 +661,11 @@ export default function ColaboradoresTab() {
                     disabled={hasActiveContract}
                     className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
                     size="sm"
-                    title={hasActiveContract ? 'Já existe um contrato ativo.' : ''}
+                    title={
+                      hasActiveContract
+                        ? 'Já existe um contrato ativo (sem data de desligamento).'
+                        : ''
+                    }
                   >
                     <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
                   </Button>
@@ -685,7 +681,6 @@ export default function ColaboradoresTab() {
                         <TableHead className="font-medium text-[#6b7280]">
                           Data Desligamento
                         </TableHead>
-                        <TableHead className="font-medium text-[#6b7280]">Status</TableHead>
                         <TableHead className="font-medium text-[#6b7280] text-right">
                           Ações
                         </TableHead>
@@ -694,7 +689,7 @@ export default function ColaboradoresTab() {
                     <TableBody>
                       {formData.contracts.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
                             Nenhum contrato registrado.
                           </TableCell>
                         </TableRow>
@@ -711,20 +706,6 @@ export default function ColaboradoresTab() {
                             {contract.terminationDate
                               ? format(contract.terminationDate, 'dd/MM/yyyy')
                               : '-'}
-                          </TableCell>
-                          <TableCell>
-                            {contract.status === 'Ativo' ? (
-                              <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
-                                Ativo
-                              </Badge>
-                            ) : (
-                              <Badge
-                                variant="secondary"
-                                className="text-[#6b7280] border-none shadow-none"
-                              >
-                                Inativo
-                              </Badge>
-                            )}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
@@ -852,22 +833,6 @@ export default function ColaboradoresTab() {
                   </div>
                 </PopoverContent>
               </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-[#6b7280]">Status</Label>
-              <Select
-                value={contractFormData.status}
-                onValueChange={(val) => setContractFormData({ ...contractFormData, status: val })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Status do contrato" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Ativo">Ativo</SelectItem>
-                  <SelectItem value="Inativo">Inativo</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </div>
           <DialogFooter>
