@@ -1,10 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
 import { CalendarIcon, FilterX, Search, History } from 'lucide-react'
 import { format, isSameDay } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import {
@@ -39,105 +37,11 @@ interface AuditLog {
   field_changed: string
   old_value: string
   new_value: string
-  action: 'CREATE' | 'UPDATE' | 'DELETE'
+  action: 'CREATE' | 'INSERT' | 'UPDATE' | 'DELETE'
 }
 
-const MOCK_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: '1',
-    user_id: 'u1',
-    user_name: 'Ana Souza',
-    timestamp: '2026-03-20T10:30:00Z',
-    entity_type: 'Colaborador',
-    entity_id: 'c1',
-    entity_name: 'Carlos Santos',
-    field_changed: 'cargo',
-    old_value: 'Desenvolvedor Junior',
-    new_value: 'Desenvolvedor Pleno',
-    action: 'UPDATE',
-  },
-  {
-    id: '2',
-    user_id: 'u2',
-    user_name: 'Bruno Lima',
-    timestamp: '2026-03-19T14:15:00Z',
-    entity_type: 'Setor',
-    entity_id: 's1',
-    entity_name: 'Tecnologia da Informação',
-    field_changed: 'orcamento',
-    old_value: 'R$ 50.000',
-    new_value: 'R$ 75.000',
-    action: 'UPDATE',
-  },
-  {
-    id: '3',
-    user_id: 'u1',
-    user_name: 'Ana Souza',
-    timestamp: '2026-03-18T09:00:00Z',
-    entity_type: 'Descritivo de Função',
-    entity_id: 'd1',
-    entity_name: 'Analista de RH',
-    field_changed: 'requisitos',
-    old_value: 'N/A',
-    new_value: 'Ensino Superior Completo em Psicologia ou RH',
-    action: 'CREATE',
-  },
-  {
-    id: '4',
-    user_id: 'u3',
-    user_name: 'Mariana Costa',
-    timestamp: '2026-03-18T16:45:00Z',
-    entity_type: 'Colaborador',
-    entity_id: 'c2',
-    entity_name: 'Roberto Almeida',
-    field_changed: 'status',
-    old_value: 'Ativo',
-    new_value: 'Desligado',
-    action: 'UPDATE',
-  },
-  {
-    id: '5',
-    user_id: 'u2',
-    user_name: 'Bruno Lima',
-    timestamp: '2026-03-15T11:20:00Z',
-    entity_type: 'Setor',
-    entity_id: 's2',
-    entity_name: 'Marketing Temporário',
-    field_changed: 'N/A',
-    old_value: 'Setor de campanhas sazonais',
-    new_value: 'N/A',
-    action: 'DELETE',
-  },
-  {
-    id: '6',
-    user_id: 'u1',
-    user_name: 'Ana Souza',
-    timestamp: '2026-03-14T08:10:00Z',
-    entity_type: 'Ciclo de Avaliação',
-    entity_id: 'ca1',
-    entity_name: 'Avaliação Semestral',
-    field_changed: 'data_fim',
-    old_value: '2026-06-30',
-    new_value: '2026-07-15',
-    action: 'UPDATE',
-  },
-  {
-    id: '7',
-    user_id: 'u3',
-    user_name: 'Mariana Costa',
-    timestamp: '2026-03-10T15:30:00Z',
-    entity_type: 'Colaborador',
-    entity_id: 'c3',
-    entity_name: 'Fernanda Silva',
-    field_changed: 'todos',
-    old_value: 'N/A',
-    new_value: 'Novo registro de colaborador criado',
-    action: 'CREATE',
-  },
-]
-
 export default function AuditoriaTab() {
-  const [logs, setLogs] = useState<AuditLog[]>(MOCK_AUDIT_LOGS)
+  const [logs, setLogs] = useState<AuditLog[]>([])
   const [search, setSearch] = useState('')
   const [filterUser, setFilterUser] = useState<string>('all')
   const [filterEntity, setFilterEntity] = useState<string>('all')
@@ -152,11 +56,11 @@ export default function AuditoriaTab() {
           .select('*')
           .order('timestamp', { ascending: false })
 
-        if (!error && data && data.length > 0) {
+        if (!error && data) {
           const formattedData: AuditLog[] = data.map((item: any) => ({
             id: item.id,
-            user_id: item.user_id || 'unknown',
-            user_name: 'Usuário do Sistema',
+            user_id: item.user_id || 'Sistema',
+            user_name: item.user_id ? `User ${item.user_id.substring(0, 6)}` : 'Sistema Automático',
             timestamp: item.timestamp,
             entity_type: item.entity_type,
             entity_id: item.entity_id,
@@ -174,6 +78,18 @@ export default function AuditoriaTab() {
     }
 
     fetchAuditLogs()
+
+    // Realtime subscription for live updates
+    const subscription = supabase
+      .channel('audit_log_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_log' }, () => {
+        fetchAuditLogs()
+      })
+      .subscribe()
+
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [])
 
   const uniqueUsers = useMemo(() => Array.from(new Set(logs.map((l) => l.user_name))), [logs])
@@ -184,8 +100,8 @@ export default function AuditoriaTab() {
       // Text Search
       const searchMatch =
         search === '' ||
-        log.entity_name.toLowerCase().includes(search.toLowerCase()) ||
-        log.field_changed.toLowerCase().includes(search.toLowerCase())
+        log.entity_name?.toLowerCase().includes(search.toLowerCase()) ||
+        log.field_changed?.toLowerCase().includes(search.toLowerCase())
 
       // User Filter
       const userMatch = filterUser === 'all' || log.user_name === filterUser
@@ -194,7 +110,10 @@ export default function AuditoriaTab() {
       const entityMatch = filterEntity === 'all' || log.entity_type === filterEntity
 
       // Action Filter
-      const actionMatch = filterAction === 'all' || log.action === filterAction
+      const actionMatch =
+        filterAction === 'all' ||
+        log.action === filterAction ||
+        (filterAction === 'CREATE' && log.action === 'INSERT')
 
       // Date Filter
       const dateMatch = !filterDate || isSameDay(new Date(log.timestamp), filterDate)
@@ -214,6 +133,7 @@ export default function AuditoriaTab() {
   const getActionBadge = (action: string) => {
     switch (action) {
       case 'CREATE':
+      case 'INSERT':
         return (
           <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none">
             Criação
@@ -235,6 +155,7 @@ export default function AuditoriaTab() {
   }
 
   const formatDateString = (isoString: string) => {
+    if (!isoString) return ''
     return new Intl.DateTimeFormat('pt-BR', {
       day: '2-digit',
       month: '2-digit',
@@ -356,7 +277,7 @@ export default function AuditoriaTab() {
                 <TableHead className="w-[140px]">Data / Hora</TableHead>
                 <TableHead>Usuário</TableHead>
                 <TableHead>Entidade</TableHead>
-                <TableHead>Campo</TableHead>
+                <TableHead>Campo(s)</TableHead>
                 <TableHead className="max-w-[200px]">Valor Anterior</TableHead>
                 <TableHead className="max-w-[200px]">Valor Novo</TableHead>
                 <TableHead className="text-right">Ação</TableHead>
@@ -389,7 +310,10 @@ export default function AuditoriaTab() {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">
-                      <Badge variant="outline" className="font-normal bg-background">
+                      <Badge
+                        variant="outline"
+                        className="font-normal bg-background truncate max-w-[120px]"
+                      >
                         {log.field_changed}
                       </Badge>
                     </TableCell>
@@ -400,7 +324,10 @@ export default function AuditoriaTab() {
                             {log.old_value}
                           </div>
                         </TooltipTrigger>
-                        <TooltipContent side="bottom" className="max-w-[300px] text-xs">
+                        <TooltipContent
+                          side="bottom"
+                          className="max-w-[300px] text-xs max-h-[200px] overflow-auto"
+                        >
                           {log.old_value}
                         </TooltipContent>
                       </Tooltip>
@@ -412,7 +339,10 @@ export default function AuditoriaTab() {
                             {log.new_value}
                           </div>
                         </TooltipTrigger>
-                        <TooltipContent side="bottom" className="max-w-[300px] text-xs font-medium">
+                        <TooltipContent
+                          side="bottom"
+                          className="max-w-[300px] text-xs font-medium max-h-[200px] overflow-auto"
+                        >
                           {log.new_value}
                         </TooltipContent>
                       </Tooltip>
