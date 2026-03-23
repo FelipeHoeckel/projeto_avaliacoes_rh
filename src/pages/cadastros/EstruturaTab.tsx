@@ -1,8 +1,9 @@
-import { useState, useMemo } from 'react'
-import { Folder, ChevronRight, User, Star } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { Folder, ChevronRight, User, Star, Maximize2, Minimize2 } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -141,18 +142,43 @@ function buildEmployeeNode(emp: any, allEmps: any[]): NodeData {
   }
 }
 
-function TreeItem({ node, level = 0 }: { node: NodeData; level?: number }) {
+function TreeItem({
+  node,
+  level = 0,
+  expandSignal,
+  collapseSignal,
+}: {
+  node: NodeData
+  level?: number
+  expandSignal: number
+  collapseSignal: number
+}) {
   const hasChildren = node.children && node.children.length > 0
   const isDept = node.type === 'parent_dept' || node.type === 'child_dept'
   const isManager = node.type === 'manager'
   const isEmployee = node.type === 'employee'
 
-  // Expand departments by default to show the hierarchy clearly
-  const defaultOpen = isDept
+  const [isOpen, setIsOpen] = useState(isDept)
+
+  useEffect(() => {
+    if (expandSignal > 0 && hasChildren) setIsOpen(true)
+  }, [expandSignal, hasChildren])
+
+  useEffect(() => {
+    if (collapseSignal > 0 && hasChildren) setIsOpen(false)
+  }, [collapseSignal, hasChildren])
 
   return (
-    <Collapsible defaultOpen={defaultOpen}>
-      <CollapsibleTrigger className="group flex items-center gap-3 w-full sm:w-fit min-w-[280px] max-w-lg mb-2 bg-card hover:bg-[#f9c3ad]/10 p-2.5 pr-4 rounded-xl border border-border shadow-sm hover:border-[#ea5543]/40 transition-all text-left">
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleTrigger
+        disabled={!hasChildren}
+        className={cn(
+          'group flex items-center gap-3 w-full sm:w-fit min-w-[280px] max-w-lg mb-2 bg-card p-2.5 pr-4 rounded-xl border border-border shadow-sm transition-all text-left',
+          hasChildren
+            ? 'hover:bg-[#f9c3ad]/10 hover:border-[#ea5543]/40 cursor-pointer'
+            : 'cursor-default opacity-95',
+        )}
+      >
         <div className="flex items-center justify-center w-5 h-5 shrink-0">
           {hasChildren ? (
             <ChevronRight className="h-4 w-4 text-[#ea5543] transition-transform duration-200 group-data-[state=open]:rotate-90" />
@@ -205,7 +231,12 @@ function TreeItem({ node, level = 0 }: { node: NodeData; level?: number }) {
             {node.children!.map((child) => (
               <div key={child.id} className="relative">
                 <div className="absolute top-6 -left-6 w-6 h-[2px] bg-[#f9c3ad]/50" />
-                <TreeItem node={child} level={level + 1} />
+                <TreeItem
+                  node={child}
+                  level={level + 1}
+                  expandSignal={expandSignal}
+                  collapseSignal={collapseSignal}
+                />
               </div>
             ))}
           </div>
@@ -218,6 +249,8 @@ function TreeItem({ node, level = 0 }: { node: NodeData; level?: number }) {
 export default function EstruturaTab() {
   const [parentFilter, setParentFilter] = useState('Todos')
   const [childFilter, setChildFilter] = useState('Todos')
+  const [expandSignal, setExpandSignal] = useState(0)
+  const [collapseSignal, setCollapseSignal] = useState(0)
 
   const parentDepts = useMemo(() => MOCK_DEPARTMENTS.filter((d) => d.parentId === null), [])
 
@@ -280,58 +313,86 @@ export default function EstruturaTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 rounded-xl border shadow-sm">
-        <div className="flex-1 space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold">
-            Setor Pai (Departamento)
-          </Label>
-          <Select
-            value={parentFilter}
-            onValueChange={(val) => {
-              setParentFilter(val)
-              setChildFilter('Todos')
-            }}
-          >
-            <SelectTrigger className="focus:ring-[#ea5543]">
-              <SelectValue placeholder="Todos os Setores" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Todos">Todos os Setores</SelectItem>
-              {parentDepts.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 bg-card p-4 rounded-xl border shadow-sm">
+        <div className="flex flex-col sm:flex-row gap-4 flex-1 w-full">
+          <div className="flex-1 space-y-1.5">
+            <Label className="text-muted-foreground text-xs font-semibold">
+              Setor Pai (Departamento)
+            </Label>
+            <Select
+              value={parentFilter}
+              onValueChange={(val) => {
+                setParentFilter(val)
+                setChildFilter('Todos')
+              }}
+            >
+              <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectValue placeholder="Todos os Setores" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos os Setores</SelectItem>
+                {parentDepts.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex-1 space-y-1.5">
+            <Label className="text-muted-foreground text-xs font-semibold">
+              Setor Filho (Área)
+            </Label>
+            <Select
+              value={childFilter}
+              onValueChange={setChildFilter}
+              disabled={parentFilter !== 'Todos' && availableChildDepts.length === 0}
+            >
+              <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectValue placeholder="Todas as Áreas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todas as Áreas</SelectItem>
+                {availableChildDepts.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        <div className="flex-1 space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold">Setor Filho (Área)</Label>
-          <Select
-            value={childFilter}
-            onValueChange={setChildFilter}
-            disabled={parentFilter !== 'Todos' && availableChildDepts.length === 0}
+        <div className="flex items-center gap-2 w-full xl:w-auto shrink-0 pt-2 xl:pt-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExpandSignal((s) => s + 1)}
+            className="flex-1 xl:flex-none text-[#ea5543] border-[#ea5543]/30 hover:bg-[#ea5543]/10 transition-colors"
           >
-            <SelectTrigger className="focus:ring-[#ea5543]">
-              <SelectValue placeholder="Todas as Áreas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Todos">Todas as Áreas</SelectItem>
-              {availableChildDepts.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Maximize2 className="w-4 h-4 mr-1.5" /> Expandir Todos
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCollapseSignal((s) => s + 1)}
+            className="flex-1 xl:flex-none text-muted-foreground hover:bg-muted transition-colors"
+          >
+            <Minimize2 className="w-4 h-4 mr-1.5" /> Colapsar Todos
+          </Button>
         </div>
       </div>
 
       <div className="bg-card rounded-xl border border-border shadow-sm p-4 sm:p-6 overflow-x-auto min-h-[500px]">
         <div className="min-w-max pb-10">
           {treeData.map((node) => (
-            <TreeItem key={node.id} node={node} />
+            <TreeItem
+              key={node.id}
+              node={node}
+              expandSignal={expandSignal}
+              collapseSignal={collapseSignal}
+            />
           ))}
           {treeData.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
