@@ -9,6 +9,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          created_at: string | null
+          entity_id: string
+          entity_name: string
+          entity_type: string
+          field_changed: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          timestamp: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string | null
+          entity_id: string
+          entity_name: string
+          entity_type: string
+          field_changed: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          timestamp?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string | null
+          entity_id?: string
+          entity_name?: string
+          entity_type?: string
+          field_changed?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          timestamp?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       colaboradores: {
         Row: {
           cpf: string | null
@@ -433,6 +475,18 @@ export const Constants = {
 // --- COLUMN TYPES (actual PostgreSQL types) ---
 // Use this to know the real database type when writing migrations.
 // "string" in TypeScript types above may be uuid, text, varchar, timestamptz, etc.
+// Table: audit_log
+//   id: uuid (not null, default: gen_random_uuid())
+//   user_id: uuid (nullable)
+//   timestamp: timestamp with time zone (nullable, default: now())
+//   entity_type: character varying (not null)
+//   entity_id: uuid (not null)
+//   entity_name: character varying (not null)
+//   field_changed: character varying (not null)
+//   old_value: text (nullable)
+//   new_value: text (nullable)
+//   action: character varying (not null)
+//   created_at: timestamp with time zone (nullable, default: now())
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -491,6 +545,9 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 
 // --- CONSTRAINTS ---
+// Table: audit_log
+//   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
 // Table: colaboradores
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
@@ -518,6 +575,11 @@ export const Constants = {
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
 
 // --- ROW LEVEL SECURITY POLICIES ---
+// Table: audit_log
+//   Policy "Allow authenticated users to insert audit_log" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read audit_log" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
 // Table: colaboradores
 //   Policy "Allow authenticated users to delete colaboradores" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -600,6 +662,11 @@ export const Constants = {
 //     WITH CHECK: true
 
 // --- INDEXES ---
+// Table: audit_log
+//   CREATE INDEX idx_audit_log_entity_id ON public.audit_log USING btree (entity_id)
+//   CREATE INDEX idx_audit_log_entity_type ON public.audit_log USING btree (entity_type)
+//   CREATE INDEX idx_audit_log_timestamp ON public.audit_log USING btree ("timestamp")
+//   CREATE INDEX idx_audit_log_user_id ON public.audit_log USING btree (user_id)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 // Table: criterios_avaliacao

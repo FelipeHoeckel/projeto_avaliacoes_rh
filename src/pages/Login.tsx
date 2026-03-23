@@ -1,0 +1,80 @@
+import { useState } from 'react'
+import { useAuth } from '@/hooks/use-auth'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useToast } from '@/hooks/use-toast'
+import { Building2 } from 'lucide-react'
+
+export default function Login() {
+  const [email, setEmail] = useState('felipe.hoeckel@dicorpo.com.br')
+  const [password, setPassword] = useState('securepassword123')
+  const [loading, setLoading] = useState(false)
+  const { signIn } = useAuth()
+  const { toast } = useToast()
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    const { error } = await signIn(email, password)
+    if (error) {
+      toast({
+        title: 'Erro ao fazer login',
+        description: error.message,
+        variant: 'destructive',
+      })
+    }
+    setLoading(false)
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+      <div className="w-full max-w-md space-y-8 rounded-2xl border bg-card p-8 shadow-lg">
+        <div className="flex flex-col items-center space-y-2">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#ea5543]/10">
+            <Building2 className="h-6 w-6 text-[#ea5543]" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Acesso ao Sistema</h1>
+          <p className="text-sm text-muted-foreground text-center">
+            Entre com suas credenciais para gerenciar as avaliações de RH
+          </p>
+        </div>
+
+        <form onSubmit={handleLogin} className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">E-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="nome@empresa.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Senha</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+          </div>
+          <Button
+            type="submit"
+            className="w-full bg-[#ea5543] text-white hover:bg-[#ee725f] transition-transform active:scale-[0.98]"
+            disabled={loading}
+          >
+            {loading ? 'Entrando...' : 'Entrar'}
+          </Button>
+        </form>
+      </div>
+    </div>
+  )
+}
