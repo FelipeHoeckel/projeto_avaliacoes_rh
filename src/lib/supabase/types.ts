@@ -56,6 +56,7 @@ export type Database = {
           cargo_id: string | null
           cpf: string | null
           created_at: string
+          eh_gestor: boolean
           email: string | null
           id: string
           nome: string
@@ -66,6 +67,7 @@ export type Database = {
           cargo_id?: string | null
           cpf?: string | null
           created_at?: string
+          eh_gestor?: boolean
           email?: string | null
           id?: string
           nome: string
@@ -76,6 +78,7 @@ export type Database = {
           cargo_id?: string | null
           cpf?: string | null
           created_at?: string
+          eh_gestor?: boolean
           email?: string | null
           id?: string
           nome?: string
@@ -369,6 +372,7 @@ export type Database = {
         Row: {
           ativo: boolean
           created_at: string
+          gestor_id: string | null
           id: string
           nome: string
           setor_pai_id: string | null
@@ -376,6 +380,7 @@ export type Database = {
         Insert: {
           ativo?: boolean
           created_at?: string
+          gestor_id?: string | null
           id?: string
           nome: string
           setor_pai_id?: string | null
@@ -383,11 +388,19 @@ export type Database = {
         Update: {
           ativo?: boolean
           created_at?: string
+          gestor_id?: string | null
           id?: string
           nome?: string
           setor_pai_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: 'setores_gestor_id_fkey'
+            columns: ['gestor_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'setores_setor_pai_id_fkey'
             columns: ['setor_pai_id']
@@ -565,6 +578,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   cargo_id: uuid (nullable)
 //   setor_id: uuid (nullable)
+//   eh_gestor: boolean (not null, default: false)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -623,6 +637,7 @@ export const Constants = {
 //   setor_pai_id: uuid (nullable)
 //   ativo: boolean (not null, default: true)
 //   created_at: timestamp with time zone (not null, default: now())
+//   gestor_id: uuid (nullable)
 
 // --- CONSTRAINTS ---
 // Table: audit_log
@@ -657,6 +672,7 @@ export const Constants = {
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
 // Table: setores
+//   FOREIGN KEY setores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
 

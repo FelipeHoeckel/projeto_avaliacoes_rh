@@ -709,60 +709,61 @@ export default function DescritivosTab() {
                           </TableCell>
                         </TableRow>
                       )}
-                      {Object.entries(groupedCriteria).map(([dimension, items]) => (
-                        <React.Fragment key={dimension}>
-                          <TableRow className="bg-muted/10 hover:bg-muted/10">
-                            <TableCell
-                              colSpan={3}
-                              className="font-semibold text-sm text-[#ea5543] py-2 border-y border-[#f9c3ad]/20 bg-[#f9c3ad]/5"
-                            >
-                              {dimension}
+                      {Object.entries(groupedCriteria).flatMap(([dimension, items]) => [
+                        <TableRow
+                          key={`dim-${dimension}`}
+                          className="bg-muted/10 hover:bg-muted/10"
+                        >
+                          <TableCell
+                            colSpan={3}
+                            className="font-semibold text-sm text-[#ea5543] py-2 border-y border-[#f9c3ad]/20 bg-[#f9c3ad]/5"
+                          >
+                            {dimension}
+                          </TableCell>
+                        </TableRow>,
+                        ...items.map((crit) => (
+                          <TableRow
+                            key={crit.id}
+                            className="hover:bg-[#f9c3ad]/10 group transition-colors"
+                          >
+                            <TableCell className="pl-6 text-sm font-medium">
+                              {crit.titulo}
+                            </TableCell>
+                            <TableCell>
+                              <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
+                                {crit.dimensoes_avaliacao?.nome || '...'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                  onClick={() => {
+                                    setCritFormData({
+                                      id: crit.id,
+                                      titulo: crit.titulo,
+                                      dimensao_id: crit.dimensao_id,
+                                    })
+                                    setIsCritDialogOpen(true)
+                                  }}
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                  onClick={() => setCritToDelete(crit.id!)}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
-                          {items.map((crit) => (
-                            <TableRow
-                              key={crit.id}
-                              className="hover:bg-[#f9c3ad]/10 group transition-colors"
-                            >
-                              <TableCell className="pl-6 text-sm font-medium">
-                                {crit.titulo}
-                              </TableCell>
-                              <TableCell>
-                                <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium shadow-none">
-                                  {crit.dimensoes_avaliacao?.nome || '...'}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                    onClick={() => {
-                                      setCritFormData({
-                                        id: crit.id,
-                                        titulo: crit.titulo,
-                                        dimensao_id: crit.dimensao_id,
-                                      })
-                                      setIsCritDialogOpen(true)
-                                    }}
-                                  >
-                                    <Edit2 className="w-4 h-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                    onClick={() => setCritToDelete(crit.id!)}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </React.Fragment>
-                      ))}
+                        )),
+                      ])}
                     </TableBody>
                   </Table>
                 </div>
