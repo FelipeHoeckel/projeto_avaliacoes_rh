@@ -1,8 +1,19 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2, Briefcase } from 'lucide-react'
+import {
+  Plus,
+  Search,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Loader2,
+  Briefcase,
+  ShieldCheck,
+  User,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -105,6 +116,7 @@ type FormData = {
   telefone: string
   cargo_id: string
   setor_id: string
+  eh_gestor: boolean
 }
 
 const emptyForm: FormData = {
@@ -114,6 +126,7 @@ const emptyForm: FormData = {
   telefone: '',
   cargo_id: '',
   setor_id: '',
+  eh_gestor: false,
 }
 
 type Contract = {
@@ -186,7 +199,11 @@ export default function ColaboradoresTab() {
         .from('colaboradores')
         .select('*, descritivos_funcao(id, nome), setores!colaboradores_setor_id_fkey(id, nome)')
         .order('nome'),
-      supabase.from('descritivos_funcao').select('id, nome').eq('ativo', true).order('nome'),
+      supabase
+        .from('descritivos_funcao')
+        .select('id, nome, eh_cargo_gestao')
+        .eq('ativo', true)
+        .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
     ])
 
@@ -267,6 +284,7 @@ export default function ColaboradoresTab() {
         telefone: colab.telefone || '',
         cargo_id: colab.cargo_id || '',
         setor_id: colab.setor_id || '',
+        eh_gestor: colab.eh_gestor || false,
       })
       loadAllHistories(colab.id)
     } else {
@@ -327,6 +345,7 @@ export default function ColaboradoresTab() {
       telefone: formData.telefone?.replace(/\D/g, '') || null,
       cargo_id: formData.cargo_id || null,
       setor_id: formData.setor_id || null,
+      eh_gestor: formData.eh_gestor,
     }
 
     let colabId = formData.id
@@ -596,13 +615,14 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo</TableHead>
                 <TableHead className="text-[#6b7280]">Setor</TableHead>
+                <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-48 text-center">
+                  <TableCell colSpan={8} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando colaboradores...</span>
@@ -611,7 +631,7 @@ export default function ColaboradoresTab() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -653,6 +673,17 @@ export default function ColaboradoresTab() {
                       <span className="text-sm font-medium text-foreground">
                         {emp.setores?.nome || '-'}
                       </span>
+                    </TableCell>
+                    <TableCell>
+                      {emp.eh_gestor ? (
+                        <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
+                          <ShieldCheck className="w-4 h-4" /> Sim
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                          <User className="w-4 h-4" /> Não
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -796,9 +827,17 @@ export default function ColaboradoresTab() {
                     <Label className="text-[#6b7280]">Cargo</Label>
                     <Select
                       value={formData.cargo_id || 'none'}
-                      onValueChange={(v) =>
-                        setFormData({ ...formData, cargo_id: v === 'none' ? '' : v })
-                      }
+                      onValueChange={(v) => {
+                        const isNone = v === 'none'
+                        const cargoId = isNone ? '' : v
+                        const selectedCargo = cargos.find((c) => c.id === cargoId)
+
+                        setFormData((prev) => ({
+                          ...prev,
+                          cargo_id: cargoId,
+                          eh_gestor: selectedCargo?.eh_cargo_gestao ? true : prev.eh_gestor,
+                        }))
+                      }}
                     >
                       <SelectTrigger className="focus:ring-[#ea5543]">
                         <SelectValue placeholder="Selecione um cargo" />
@@ -834,6 +873,20 @@ export default function ColaboradoresTab() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="flex items-center space-x-3 pt-2 md:col-span-2">
+                    <Switch
+                      id="eh_gestor"
+                      checked={formData.eh_gestor}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, eh_gestor: checked })
+                      }
+                      className="data-[state=checked]:bg-[#ea5543]"
+                    />
+                    <Label htmlFor="eh_gestor" className="text-sm font-medium cursor-pointer">
+                      É Gestor?
+                    </Label>
                   </div>
                 </div>
               </TabsContent>

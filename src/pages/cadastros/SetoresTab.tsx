@@ -50,8 +50,10 @@ export type Sector = {
   id: string
   nome: string
   setor_pai_id: string | null
+  gestor_id: string | null
   ativo: boolean
   created_at?: string
+  gestor?: { nome: string } | null
 }
 
 // Keeping a dummy export to avoid breaking ColaboradoresTab before it is updated
@@ -60,6 +62,7 @@ export const initialSectors: any[] = []
 export default function SetoresTab() {
   const { toast } = useToast()
   const [sectors, setSectors] = useState<Sector[]>([])
+  const [gestores, setGestores] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -77,12 +80,16 @@ export default function SetoresTab() {
   const [formData, setFormData] = useState<Partial<Sector>>({
     nome: '',
     setor_pai_id: null,
+    gestor_id: null,
     ativo: true,
   })
 
   const fetchSectors = async () => {
     setLoading(true)
-    const { data, error } = await supabase.from('setores').select('*').order('nome')
+    const { data, error } = await supabase
+      .from('setores')
+      .select('*, gestor:colaboradores!setores_gestor_id_fkey(nome)')
+      .order('nome')
 
     if (error) {
       toast({
@@ -96,8 +103,18 @@ export default function SetoresTab() {
     setLoading(false)
   }
 
+  const fetchGestores = async () => {
+    const { data } = await supabase
+      .from('colaboradores')
+      .select('id, nome')
+      .eq('eh_gestor', true)
+      .order('nome')
+    if (data) setGestores(data)
+  }
+
   useEffect(() => {
     fetchSectors()
+    fetchGestores()
   }, [])
 
   const filtered = useMemo(() => {
@@ -126,10 +143,11 @@ export default function SetoresTab() {
         id: sector.id,
         nome: sector.nome,
         setor_pai_id: sector.setor_pai_id,
+        gestor_id: sector.gestor_id,
         ativo: sector.ativo,
       })
     } else {
-      setFormData({ nome: '', setor_pai_id: null, ativo: true })
+      setFormData({ nome: '', setor_pai_id: null, gestor_id: null, ativo: true })
     }
     setIsDialogOpen(true)
   }
@@ -148,6 +166,7 @@ export default function SetoresTab() {
     const payload = {
       nome: formData.nome.trim(),
       setor_pai_id: formData.setor_pai_id,
+      gestor_id: formData.gestor_id,
       ativo: formData.ativo !== undefined ? formData.ativo : true,
     }
 
@@ -275,6 +294,7 @@ export default function SetoresTab() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280]">Nome do Setor</TableHead>
                 <TableHead className="text-[#6b7280]">Pertence a (Setor Pai)</TableHead>
+                <TableHead className="text-[#6b7280]">Gestor Responsável</TableHead>
                 <TableHead className="text-[#6b7280] w-[150px]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280] w-[100px]">Ações</TableHead>
               </TableRow>
@@ -282,7 +302,7 @@ export default function SetoresTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center">
+                  <TableCell colSpan={5} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando setores...</span>
@@ -291,7 +311,7 @@ export default function SetoresTab() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center text-[#6b7280]">
+                  <TableCell colSpan={5} className="h-48 text-center text-[#6b7280]">
                     Nenhum setor encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -302,6 +322,7 @@ export default function SetoresTab() {
                     <TableCell className="text-[#6b7280]">
                       {getParentName(sector.setor_pai_id)}
                     </TableCell>
+                    <TableCell className="text-[#6b7280]">{sector.gestor?.nome || '-'}</TableCell>
                     <TableCell>
                       {sector.ativo ? (
                         <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
@@ -394,6 +415,28 @@ export default function SetoresTab() {
               <p className="text-xs text-muted-foreground">
                 Deixe "Nenhum" se este for um departamento principal.
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-[#6b7280]">Gestor Responsável</Label>
+              <Select
+                value={formData.gestor_id || 'none'}
+                onValueChange={(v) =>
+                  setFormData({ ...formData, gestor_id: v === 'none' ? null : v })
+                }
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um gestor (opcional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhum</SelectItem>
+                  {gestores.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex items-center space-x-3 pt-2">
