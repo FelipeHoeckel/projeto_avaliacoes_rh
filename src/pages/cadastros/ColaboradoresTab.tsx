@@ -79,7 +79,6 @@ const initialEmployees = [
     admissionDate: new Date('2022-03-15'),
     manager: 'Roberto Almeida',
     isManager: false,
-    evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '1',
     contracts: [
@@ -106,7 +105,6 @@ const initialEmployees = [
     admissionDate: new Date('2023-06-01'),
     manager: 'Ana Souza',
     isManager: false,
-    evaluationCycle: '30 dias',
     status: 'Inativo',
     avatarSeed: '20',
     contracts: [
@@ -127,7 +125,6 @@ const initialEmployees = [
     admissionDate: new Date('2020-01-10'),
     manager: 'Nenhum',
     isManager: true,
-    evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '3',
     contracts: [
@@ -148,7 +145,6 @@ const initialEmployees = [
     admissionDate: new Date('2023-11-20'),
     manager: 'Roberto Almeida',
     isManager: false,
-    evaluationCycle: '90 dias',
     status: 'Ativo',
     avatarSeed: '22',
     contracts: [
@@ -169,7 +165,6 @@ const initialEmployees = [
     admissionDate: new Date('2019-05-15'),
     manager: 'Nenhum',
     isManager: true,
-    evaluationCycle: 'Normal',
     status: 'Ativo',
     avatarSeed: '23',
     contracts: [
@@ -191,7 +186,6 @@ const emptyForm = {
   admissionDate: new Date(),
   manager: 'Nenhum',
   isManager: false,
-  evaluationCycle: 'Normal',
   status: 'Ativo',
   avatarSeed: '0',
   contracts: [] as Contract[],
@@ -232,6 +226,8 @@ export default function ColaboradoresTab() {
     const matchesCargo = filterCargo === 'Todos' || emp.roleId === filterCargo
     return matchesSearch && matchesSetor && matchesCargo
   })
+
+  const hasActiveContract = formData.contracts.some((c) => c.status === 'Ativo')
 
   const openDialog = (employee?: typeof emptyForm & { id?: string }) => {
     if (employee) {
@@ -370,7 +366,6 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Admissão</TableHead>
                 <TableHead className="text-[#6b7280]">Gestor Resp.</TableHead>
                 <TableHead className="text-[#6b7280]">Gestor?</TableHead>
-                <TableHead className="text-[#6b7280]">Ciclo Aval.</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -422,7 +417,6 @@ export default function ColaboradoresTab() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-[#6b7280]">{emp.evaluationCycle}</TableCell>
                     <TableCell>
                       {emp.status === 'Ativo' ? (
                         <Badge className="bg-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad] border-none shadow-none">
@@ -468,7 +462,7 @@ export default function ColaboradoresTab() {
               })}
               {filteredEmployees.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={7} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -618,23 +612,6 @@ export default function ColaboradoresTab() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Ciclo de Avaliação</Label>
-                    <Select
-                      value={formData.evaluationCycle}
-                      onValueChange={(v) => setFormData({ ...formData, evaluationCycle: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Normal">Normal</SelectItem>
-                        <SelectItem value="30 dias">30 dias</SelectItem>
-                        <SelectItem value="90 dias">90 dias</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
                     <Label className="text-[#6b7280]">Status</Label>
                     <Select
                       value={formData.status}
@@ -689,8 +666,10 @@ export default function ColaboradoresTab() {
                   <Button
                     type="button"
                     onClick={() => openContractDialog()}
+                    disabled={hasActiveContract}
                     className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
                     size="sm"
+                    title={hasActiveContract ? 'Já existe um contrato ativo.' : ''}
                   >
                     <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
                   </Button>
