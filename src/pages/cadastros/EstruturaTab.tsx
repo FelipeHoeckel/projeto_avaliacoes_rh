@@ -36,12 +36,45 @@ export default function EstruturaTab() {
       supabase.from('setores').select('*').order('nome'),
       supabase
         .from('colaboradores')
-        .select('*, descritivos_funcao(nome, eh_cargo_gestao)')
+        .select(
+          `
+          *,
+          descritivos_funcao(nome, eh_cargo_gestao),
+          historico_cargos(data_ingresso, descritivos_funcao(nome, eh_cargo_gestao)),
+          historico_setores(data_ingresso, setor_id)
+        `,
+        )
         .order('nome'),
     ])
 
     if (resSectors.data) setSectors(resSectors.data)
-    if (resColab.data) setEmployees(resColab.data)
+    if (resColab.data) {
+      // Map to use derived latest history for structural integrity
+      const derivedEmps = resColab.data.map((emp: any) => {
+        const sortedCargos = (emp.historico_cargos || [])
+          .slice()
+          .sort(
+            (a: any, b: any) =>
+              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+        const sortedSetores = (emp.historico_setores || [])
+          .slice()
+          .sort(
+            (a: any, b: any) =>
+              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+
+        const latestCargo = sortedCargos[0]
+        const latestSetor = sortedSetores[0]
+
+        return {
+          ...emp,
+          setor_id: latestSetor ? latestSetor.setor_id : emp.setor_id,
+          descritivos_funcao: latestCargo ? latestCargo.descritivos_funcao : emp.descritivos_funcao,
+        }
+      })
+      setEmployees(derivedEmps)
+    }
     setLoading(false)
   }
 

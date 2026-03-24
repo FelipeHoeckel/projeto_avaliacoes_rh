@@ -114,8 +114,6 @@ type FormData = {
   cpf: string
   email: string
   telefone: string
-  cargo_id: string
-  setor_id: string
   eh_gestor: boolean
 }
 
@@ -124,8 +122,6 @@ const emptyForm: FormData = {
   cpf: '',
   email: '',
   telefone: '',
-  cargo_id: '',
-  setor_id: '',
   eh_gestor: false,
 }
 
@@ -141,7 +137,7 @@ type CargoHistory = {
   colaborador_id?: string
   descritivo_funcao_id: string
   data_ingresso: string
-  descritivos_funcao?: { nome: string }
+  descritivos_funcao?: { id: string; nome: string; eh_cargo_gestao: boolean }
 }
 
 type SetorHistory = {
@@ -149,7 +145,7 @@ type SetorHistory = {
   colaborador_id?: string
   setor_id: string
   data_ingresso: string
-  setores?: { nome: string }
+  setores?: { id: string; nome: string }
 }
 
 export default function ColaboradoresTab() {
@@ -197,7 +193,11 @@ export default function ColaboradoresTab() {
     const [resColab, resCargos, resSetores] = await Promise.all([
       supabase
         .from('colaboradores')
-        .select('*, descritivos_funcao(id, nome), setores!colaboradores_setor_id_fkey(id, nome)')
+        .select(`
+          *,
+          historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
+          historico_setores(id, data_ingresso, setor_id, setores(id, nome))
+        `)
         .order('nome'),
       supabase
         .from('descritivos_funcao')
@@ -214,7 +214,26 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
     } else {
-      setColaboradores(resColab.data || [])
+      const mapped = (resColab.data || []).map((c: any) => {
+        const sortedCargos = (c.historico_cargos || [])
+          .slice()
+          .sort(
+            (a: any, b: any) =>
+              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+        const sortedSetores = (c.historico_setores || [])
+          .slice()
+          .sort(
+            (a: any, b: any) =>
+              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+        return {
+          ...c,
+          latestCargo: sortedCargos[0] || null,
+          latestSetor: sortedSetores[0] || null,
+        }
+      })
+      setColaboradores(mapped)
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
@@ -237,7 +256,7 @@ export default function ColaboradoresTab() {
     setLoadingCargoHist(true)
     const { data: dCargos } = await supabase
       .from('historico_cargos')
-      .select('*, descritivos_funcao(nome)')
+      .select('*, descritivos_funcao(id, nome, eh_cargo_gestao)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dCargos) setCargoHistories(dCargos)
@@ -247,7 +266,7 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select('*, setores(nome)')
+      .select('*, setores(id, nome)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dSetores) setSetorHistories(dSetores)
@@ -266,8 +285,11 @@ export default function ColaboradoresTab() {
         (c.email || '').toLowerCase().includes(search) ||
         (c.cpf || '').replace(/\D/g, '').includes(search.replace(/\D/g, ''))
 
-      const matchCargo = filterCargo === 'Todos' || c.cargo_id === filterCargo
-      const matchSetor = filterSetor === 'Todos' || c.setor_id === filterSetor
+      const derivedCargoId = c.latestCargo?.descritivo_funcao_id
+      const derivedSetorId = c.latestSetor?.setor_id
+
+      const matchCargo = filterCargo === 'Todos' || derivedCargoId === filterCargo
+      const matchSetor = filterSetor === 'Todos' || derivedSetorId === filterSetor
 
       return matchSearch && matchCargo && matchSetor
     })
@@ -282,8 +304,6 @@ export default function ColaboradoresTab() {
         cpf: colab.cpf || '',
         email: colab.email || '',
         telefone: colab.telefone || '',
-        cargo_id: colab.cargo_id || '',
-        setor_id: colab.setor_id || '',
         eh_gestor: colab.eh_gestor || false,
       })
       loadAllHistories(colab.id)
@@ -318,19 +338,6 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
       return
-    }
-
-    if (formData.eh_gestor && formData.cargo_id) {
-      const selectedCargo = cargos.find((c) => c.id === formData.cargo_id)
-      if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
-        toast({
-          title: 'Atenção',
-          description: 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-          className:
-            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-        })
-        return
-      }
     }
 
     // Validação: Impedir a remoção da permissão de gestor se o colaborador estiver responsável por um setor
@@ -375,8 +382,6 @@ export default function ColaboradoresTab() {
       cpf: rawCpf,
       email: formData.email?.trim() || null,
       telefone: formData.telefone?.replace(/\D/g, '') || null,
-      cargo_id: formData.cargo_id || null,
-      setor_id: formData.setor_id || null,
       eh_gestor: formData.eh_gestor,
     }
 
@@ -554,12 +559,27 @@ export default function ColaboradoresTab() {
       })
       return
     }
+
+    if (formData.eh_gestor) {
+      const selectedCargo = cargos.find((c) => c.id === cargoHistFormData.descritivo_funcao_id)
+      if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
+        toast({
+          title: 'Atenção',
+          description: 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
+          className:
+            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+        })
+        return
+      }
+    }
+
     setSaving(true)
     const payload = {
       colaborador_id: formData.id!,
       data_ingresso: cargoHistFormData.data_ingresso,
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
     }
+
     if (cargoHistFormData.id) {
       const { error } = await supabase
         .from('historico_cargos')
@@ -576,6 +596,7 @@ export default function ColaboradoresTab() {
     }
     setIsCargoHistDialogOpen(false)
     loadAllHistories(formData.id!)
+    fetchData() // Sync list view
     setSaving(false)
   }
 
@@ -586,6 +607,7 @@ export default function ColaboradoresTab() {
     if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
     else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
     loadAllHistories(formData.id!)
+    fetchData() // Sync list view
     setSaving(false)
     setCargoHistToDelete(null)
   }
@@ -622,6 +644,7 @@ export default function ColaboradoresTab() {
     }
     setIsSetorHistDialogOpen(false)
     loadAllHistories(formData.id!)
+    fetchData() // Sync list view
     setSaving(false)
   }
 
@@ -632,11 +655,14 @@ export default function ColaboradoresTab() {
     if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
     else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
     loadAllHistories(formData.id!)
+    fetchData() // Sync list view
     setSaving(false)
     setSetorHistToDelete(null)
   }
 
   const hasActiveContract = contracts.some((c) => !c.data_desligamento)
+  const latestFormCargo = cargoHistories.length > 0 ? cargoHistories[0] : null
+  const latestFormSetor = setorHistories.length > 0 ? setorHistories[0] : null
 
   return (
     <div className="space-y-4">
@@ -653,7 +679,7 @@ export default function ColaboradoresTab() {
           </div>
           <Select value={filterSetor} onValueChange={setFilterSetor}>
             <SelectTrigger className="w-full sm:w-[180px] focus:ring-[#ea5543]">
-              <SelectValue placeholder="Setor" />
+              <SelectValue placeholder="Setor Atual" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Setores</SelectItem>
@@ -666,7 +692,7 @@ export default function ColaboradoresTab() {
           </Select>
           <Select value={filterCargo} onValueChange={setFilterCargo}>
             <SelectTrigger className="w-full sm:w-[220px] focus:ring-[#ea5543]">
-              <SelectValue placeholder="Cargo" />
+              <SelectValue placeholder="Cargo Atual" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos os Cargos</SelectItem>
@@ -695,8 +721,8 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">CPF</TableHead>
                 <TableHead className="text-[#6b7280]">E-mail</TableHead>
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
-                <TableHead className="text-[#6b7280]">Cargo</TableHead>
-                <TableHead className="text-[#6b7280]">Setor</TableHead>
+                <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
+                <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -740,12 +766,12 @@ export default function ColaboradoresTab() {
                       {emp.telefone ? applyPhoneMask(emp.telefone) : '-'}
                     </TableCell>
                     <TableCell>
-                      {emp.descritivos_funcao?.nome ? (
+                      {emp.latestCargo?.descritivos_funcao?.nome ? (
                         <Badge
                           variant="outline"
                           className="font-normal text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
                         >
-                          {emp.descritivos_funcao.nome}
+                          {emp.latestCargo.descritivos_funcao.nome}
                         </Badge>
                       ) : (
                         <span className="text-[#6b7280] text-sm">-</span>
@@ -753,7 +779,7 @@ export default function ColaboradoresTab() {
                     </TableCell>
                     <TableCell>
                       <span className="text-sm font-medium text-foreground">
-                        {emp.setores?.nome || '-'}
+                        {emp.latestSetor?.setores?.nome || '-'}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -903,69 +929,29 @@ export default function ColaboradoresTab() {
 
                   <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
                     <Label className="text-lg font-semibold text-foreground">Alocação Atual</Label>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      Derivado automaticamente do histórico ativo do colaborador.
+                    </p>
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Cargo</Label>
-                    <Select
-                      value={formData.cargo_id || 'none'}
-                      onValueChange={(v) => {
-                        const isNone = v === 'none'
-                        const cargoId = isNone ? '' : v
-                        const selectedCargo = cargos.find((c) => c.id === cargoId)
-
-                        if (formData.eh_gestor && selectedCargo && !selectedCargo.eh_cargo_gestao) {
-                          toast({
-                            title: 'Atenção',
-                            description:
-                              'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-                            className:
-                              'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-                          })
-                          return
-                        }
-
-                        setFormData((prev) => ({
-                          ...prev,
-                          cargo_id: cargoId,
-                          eh_gestor: selectedCargo?.eh_cargo_gestao ? true : prev.eh_gestor,
-                        }))
-                      }}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue placeholder="Selecione um cargo" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Sem cargo definido</SelectItem>
-                        {cargos.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.nome}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-[#6b7280]">Cargo Atual</Label>
+                    <Input
+                      readOnly
+                      disabled
+                      value={latestFormCargo?.descritivos_funcao?.nome || 'Nenhum cargo registrado'}
+                      className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
+                    />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Setor</Label>
-                    <Select
-                      value={formData.setor_id || 'none'}
-                      onValueChange={(v) =>
-                        setFormData({ ...formData, setor_id: v === 'none' ? '' : v })
-                      }
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue placeholder="Selecione um setor" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Sem setor definido</SelectItem>
-                        {setores.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.nome}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-[#6b7280]">Setor Atual</Label>
+                    <Input
+                      readOnly
+                      disabled
+                      value={latestFormSetor?.setores?.nome || 'Nenhum setor registrado'}
+                      className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
+                    />
                   </div>
 
                   <div className="flex items-center space-x-3 pt-2 md:col-span-2">
@@ -973,8 +959,10 @@ export default function ColaboradoresTab() {
                       id="eh_gestor"
                       checked={formData.eh_gestor}
                       onCheckedChange={async (checked) => {
-                        if (checked && formData.cargo_id) {
-                          const selectedCargo = cargos.find((c) => c.id === formData.cargo_id)
+                        if (checked && latestFormCargo) {
+                          const selectedCargo = cargos.find(
+                            (c) => c.id === latestFormCargo.descritivo_funcao_id,
+                          )
                           if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
                             toast({
                               title: 'Atenção',
