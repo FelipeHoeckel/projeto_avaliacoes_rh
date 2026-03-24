@@ -32,7 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { BellRing, Calculator } from 'lucide-react'
+import { BellRing, Calculator, CheckCircle2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function Avaliacoes() {
@@ -43,6 +43,7 @@ export default function Avaliacoes() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [dimensoes, setDimensoes] = useState<any[]>([])
   const [criterios, setCriterios] = useState<any[]>([])
+  const [notificacoes, setNotificacoes] = useState<any[]>([])
 
   const [myColabId, setMyColabId] = useState<string | null>(null)
   const [filters, setFilters] = useState({ colaborador: 'all', gestor: 'all', ciclo: 'all' })
@@ -56,6 +57,21 @@ export default function Avaliacoes() {
     }
   }, [profile])
 
+  const fetchNotificacoes = async (colabId: string) => {
+    try {
+      const { data } = await supabase
+        .from('notificacoes')
+        .select('*')
+        .eq('colaborador_id', colabId)
+        .eq('lida', false)
+        .order('created_at', { ascending: false })
+
+      if (data) setNotificacoes(data)
+    } catch (error) {
+      console.error('Error fetching notifications:', error)
+    }
+  }
+
   const fetchData = async () => {
     if (!profile) return
     setLoading(true)
@@ -68,6 +84,10 @@ export default function Avaliacoes() {
 
       const currentColabId = myColab?.id || null
       setMyColabId(currentColabId)
+
+      if (currentColabId) {
+        fetchNotificacoes(currentColabId)
+      }
 
       const { data: cols } = await supabase
         .from('colaboradores')
@@ -107,10 +127,21 @@ export default function Avaliacoes() {
     }
   }
 
+  const markNotificationAsRead = async (id: string) => {
+    try {
+      await supabase.from('notificacoes').update({ lida: true }).eq('id', id)
+      setNotificacoes((prev) => prev.filter((n) => n.id !== id))
+    } catch (error) {
+      console.error('Error marking notification as read:', error)
+    }
+  }
+
   const openEvaluation = async (avaliacao: any) => {
     const canEdit =
       profile?.role === 'Admin' || profile?.role === 'RH' || avaliacao.gestor_id === myColabId
-    setIsReadOnly(!canEdit)
+
+    // Always readonly if it's already completed
+    setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
     setNotas({})
 
@@ -133,12 +164,16 @@ export default function Avaliacoes() {
 
     const requiredCriteria = criterios.filter((c) => dimensoes.some((d) => d.id === c.dimensao_id))
 
-    const missingCriteria = requiredCriteria.filter((c) => !notas[c.id]?.nota)
+    const missingCriteria = requiredCriteria.filter((c) => {
+      const nota = notas[c.id]?.nota
+      return nota === undefined || nota < 1 || nota > 10
+    })
 
     if (missingCriteria.length > 0) {
       toast({
         title: 'Avaliação Incompleta',
-        description: 'Por favor, preencha todas as notas antes de salvar a avaliação.',
+        description:
+          'Por favor, preencha todas as notas com valores entre 1 e 10 antes de salvar a avaliação.',
         className: 'bg-[#ea5543] text-white border-none',
       })
       return
@@ -160,6 +195,7 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
+      // Automatically complete the evaluation when fully saved
       await supabase
         .from('avaliacoes')
         .update({ status: 'Concluído' })
@@ -182,7 +218,7 @@ export default function Avaliacoes() {
     if (e) e.preventDefault()
     if (isReadOnly) {
       toast({
-        description: 'Você não tem permissão para editar esta avaliação.',
+        description: 'Você não tem permissão para editar esta avaliação ou ela já foi concluída.',
         className: 'bg-[#ea5543] text-white border-none',
       })
     }
@@ -252,25 +288,38 @@ export default function Avaliacoes() {
     return true
   })
 
-  const pendingEvals = useMemo(() => {
-    return avaliacoes.filter((av) => av.colaborador_id === myColabId && av.status !== 'Concluído')
-  }, [avaliacoes, myColabId])
-
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">Gestão de Avaliações</h1>
       </div>
 
-      {pendingEvals.length > 0 && (
-        <Alert className="bg-[#f9c3ad]/20 border-[#ea5543] text-[#ea5543]">
-          <BellRing className="h-4 w-4 stroke-[#ea5543]" />
-          <AlertTitle>Avaliação Pendente</AlertTitle>
-          <AlertDescription>
-            Você possui {pendingEvals.length} avaliação(ões) pendentes de ciência. Acesse através do
-            botão "Visualizar".
-          </AlertDescription>
-        </Alert>
+      {notificacoes.length > 0 && (
+        <div className="space-y-3">
+          {notificacoes.map((notif) => (
+            <Alert
+              key={notif.id}
+              className="bg-[#f9c3ad]/20 border-[#ea5543] text-foreground flex items-start gap-3"
+            >
+              <BellRing className="h-5 w-5 stroke-[#ea5543] mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <AlertTitle className="text-[#ea5543] text-base">{notif.titulo}</AlertTitle>
+                <AlertDescription className="text-sm mt-1 text-slate-700">
+                  {notif.mensagem}
+                </AlertDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => markNotificationAsRead(notif.id)}
+                className="shrink-0 text-[#ea5543] hover:bg-[#ea5543]/10 hover:text-[#ea5543] h-8"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+                Marcar como lida
+              </Button>
+            </Alert>
+          ))}
+        </div>
       )}
 
       <Card>
@@ -360,9 +409,10 @@ export default function Avaliacoes() {
               ) : (
                 filteredAvaliacoes.map((av) => {
                   const canEditAv =
-                    profile?.role === 'Admin' ||
-                    profile?.role === 'RH' ||
-                    av.gestor_id === myColabId
+                    (profile?.role === 'Admin' ||
+                      profile?.role === 'RH' ||
+                      av.gestor_id === myColabId) &&
+                    av.status !== 'Concluído'
                   return (
                     <TableRow key={av.id}>
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
@@ -427,8 +477,8 @@ export default function Avaliacoes() {
                 </DialogTitle>
                 <DialogDescription className="mt-2 text-base">
                   {isReadOnly
-                    ? 'Você está visualizando esta avaliação. Apenas o gestor responsável pode editá-la.'
-                    : `Preencha as notas de 1 a 10. A avaliação só poderá ser salva quando todos os critérios estiverem pontuados.`}
+                    ? 'Você está visualizando esta avaliação. Edição desabilitada.'
+                    : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva com todas as notas.`}
                 </DialogDescription>
                 <p className="text-sm text-muted-foreground mt-1">
                   Ciclo: <strong>{selectedAvaliacao?.ciclo}</strong> | Data Limite:{' '}
@@ -617,7 +667,7 @@ export default function Avaliacoes() {
                 onClick={handleSaveEvaluation}
                 className="bg-[#ea5543] hover:bg-[#ee725f] text-white px-8 font-semibold shadow-sm transition-transform active:scale-[0.98]"
               >
-                Salvar Avaliação
+                Concluir Avaliação
               </Button>
             )}
           </DialogFooter>
