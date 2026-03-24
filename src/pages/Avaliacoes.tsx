@@ -20,7 +20,73 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { Textarea } from '@/components/ui/textarea'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { Avaliacao, mockAvaliacoes } from '@/mocks/avaliacoes'
+
+const NotaSelector = ({
+  nota,
+  onChange,
+}: {
+  nota: number | string
+  onChange: (val: string) => void
+}) => {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          className={cn(
+            'w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea5543] focus-visible:ring-offset-2',
+            nota !== '' && nota !== undefined
+              ? 'border-[#ea5543] bg-[#ea5543] text-white shadow-md hover:bg-[#ee725f] hover:border-[#ee725f] scale-105'
+              : 'border-muted bg-muted/20 text-muted-foreground hover:bg-muted/50 hover:border-[#f9c3ad]',
+          )}
+        >
+          {nota !== '' && nota !== undefined ? nota : '-'}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[320px] p-5 rounded-2xl shadow-xl border-muted" align="center">
+        <div className="space-y-5">
+          <h4 className="text-xs font-semibold text-center text-muted-foreground uppercase tracking-widest">
+            Escala de Nota (1 a 10)
+          </h4>
+          <div className="flex flex-wrap justify-center gap-2">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+              <button
+                key={n}
+                onClick={() => {
+                  onChange(n.toString())
+                  setOpen(false)
+                }}
+                className={cn(
+                  'w-12 h-12 rounded-full flex items-center justify-center text-base font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea5543] focus-visible:ring-offset-2',
+                  nota === n
+                    ? 'bg-[#ea5543] text-white shadow-md scale-110 ring-2 ring-offset-1 ring-[#ea5543]'
+                    : 'bg-muted/50 hover:bg-[#f9c3ad] hover:text-[#ea5543] text-foreground hover:scale-105',
+                )}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="flex justify-center pt-2 border-t">
+            <button
+              onClick={() => {
+                onChange('')
+                setOpen(false)
+              }}
+              className="text-sm font-medium text-muted-foreground hover:text-destructive transition-colors"
+            >
+              Limpar nota
+            </button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 export default function Avaliacoes() {
   const { toast } = useToast()
@@ -62,7 +128,7 @@ export default function Avaliacoes() {
 
   const handleNotaChange = (dId: string, cId: string, value: string) => {
     if (!selectedEval) return
-    const num = value === '' ? '' : Math.max(0, Math.min(10, Number(value)))
+    const num = value === '' ? '' : Math.max(1, Math.min(10, Number(value)))
     setSelectedEval((prev) => {
       if (!prev) return prev
       const newDimensoes = prev.dimensoes.map((d) => {
@@ -115,27 +181,35 @@ export default function Avaliacoes() {
   if (view === 'detail' && selectedEval) {
     return (
       <div className="space-y-6 animate-fade-in pb-10">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setView('list')}
-            className="text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              Detalhes da Avaliação
-            </h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Preencha as notas e observações para cada critério.
-            </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setView('list')}
+              className="text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                Detalhes da Avaliação
+              </h2>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Preencha as notas e observações para cada critério.
+              </p>
+            </div>
           </div>
+          <Button
+            onClick={handleSave}
+            className="bg-[#ea5543] hover:bg-[#ee725f] text-white shrink-0 shadow-sm transition-transform active:scale-[0.98] w-full sm:w-auto"
+          >
+            <Save className="w-4 h-4 mr-2" /> Salvar Avaliação
+          </Button>
         </div>
 
         <div className="bg-card border rounded-xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="grid grid-cols-2 md:flex md:gap-8 gap-4">
+          <div className="grid grid-cols-2 md:flex md:gap-8 gap-4 w-full">
             <div>
               <p className="text-sm text-muted-foreground font-medium">Colaborador</p>
               <p className="font-semibold text-foreground">{selectedEval.colaborador}</p>
@@ -153,12 +227,6 @@ export default function Avaliacoes() {
               {getStatusBadge(selectedEval.status)}
             </div>
           </div>
-          <Button
-            onClick={handleSave}
-            className="bg-[#ea5543] hover:bg-[#ee725f] text-white shrink-0 shadow-sm transition-transform active:scale-[0.98]"
-          >
-            <Save className="w-4 h-4 mr-2" /> Salvar Avaliação
-          </Button>
         </div>
 
         <div className="space-y-8">
@@ -192,33 +260,26 @@ export default function Avaliacoes() {
                         <p className="text-sm text-muted-foreground">{crit.descricao}</p>
                       </div>
 
-                      <div className="flex flex-col items-center shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
-                          Nota (0-10)
+                      <div className="flex flex-col items-center shrink-0 min-w-[80px]">
+                        <span className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider text-center">
+                          Nota
                         </span>
-                        <div className="relative">
-                          <Input
-                            type="number"
-                            min="0"
-                            max="10"
-                            value={crit.nota ?? ''}
-                            onChange={(e) => handleNotaChange(dim.id, crit.id, e.target.value)}
-                            className="w-16 h-16 rounded-full text-center text-xl font-bold border-2 border-muted focus-visible:ring-[#ea5543] focus-visible:border-[#ea5543] bg-muted/20 hover:bg-muted/50 transition-colors [&::-webkit-inner-spin-button]:appearance-none"
-                            placeholder="-"
-                          />
-                        </div>
+                        <NotaSelector
+                          nota={crit.nota ?? ''}
+                          onChange={(val) => handleNotaChange(dim.id, crit.id, val)}
+                        />
                       </div>
                     </div>
 
-                    <div className="pt-2">
-                      <span className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                    <div className="pt-2 border-t border-muted/50 mt-4">
+                      <span className="text-xs font-medium text-muted-foreground mb-2 block">
                         Observações / Justificativa
                       </span>
                       <Textarea
                         placeholder="Adicione comentários sobre o desempenho neste critério..."
                         value={crit.observacao ?? ''}
                         onChange={(e) => handleObsChange(dim.id, crit.id, e.target.value)}
-                        className="resize-none min-h-[80px] focus-visible:ring-[#ea5543]"
+                        className="resize-none min-h-[80px] focus-visible:ring-[#ea5543] bg-muted/10"
                       />
                     </div>
                   </div>
