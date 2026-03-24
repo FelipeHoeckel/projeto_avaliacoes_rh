@@ -326,7 +326,27 @@ export default function ColaboradoresTab() {
         toast({
           title: 'Atenção',
           description: 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-          variant: 'destructive',
+          className:
+            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+        })
+        return
+      }
+    }
+
+    // Validação: Impedir a remoção da permissão de gestor se o colaborador estiver responsável por um setor
+    if (formData.id && !formData.eh_gestor) {
+      const { data: managedSectors } = await supabase
+        .from('setores')
+        .select('nome')
+        .eq('gestor_id', formData.id)
+
+      if (managedSectors && managedSectors.length > 0) {
+        const sectorNames = managedSectors.map((s) => s.nome).join(', ')
+        toast({
+          title: 'Alteração Bloqueada',
+          description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de remover a permissão de gestor.`,
+          className:
+            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
         })
         return
       }
@@ -398,6 +418,37 @@ export default function ColaboradoresTab() {
   const confirmDelete = async () => {
     if (!colaboradorToDelete?.id) return
     setSaving(true)
+
+    // Validação: Checar se o colaborador é gestor de algum setor antes de deletar
+    const { data: managedSectors, error: sectorError } = await supabase
+      .from('setores')
+      .select('nome')
+      .eq('gestor_id', colaboradorToDelete.id)
+
+    if (sectorError) {
+      toast({
+        title: 'Erro',
+        description: 'Falha ao validar vínculo de gestão do colaborador.',
+        variant: 'destructive',
+      })
+      setSaving(false)
+      return
+    }
+
+    if (managedSectors && managedSectors.length > 0) {
+      const sectorNames = managedSectors.map((s) => s.nome).join(', ')
+      toast({
+        title: 'Exclusão Bloqueada',
+        description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de deletar o colaborador.`,
+        className:
+          'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+      })
+      setSaving(false)
+      setIsDeleteDialogOpen(false)
+      setColaboradorToDelete(null)
+      return
+    }
+
     const { error } = await supabase.from('colaboradores').delete().eq('id', colaboradorToDelete.id)
 
     if (error) {
@@ -435,6 +486,25 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
       return
+    }
+
+    // Validação: Se está inativando (inserindo data_desligamento), checar se é gestor responsável
+    if (contractFormData.data_desligamento) {
+      const { data: managedSectors } = await supabase
+        .from('setores')
+        .select('nome')
+        .eq('gestor_id', formData.id!)
+
+      if (managedSectors && managedSectors.length > 0) {
+        const sectorNames = managedSectors.map((s) => s.nome).join(', ')
+        toast({
+          title: 'Inativação Bloqueada',
+          description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de inativar o colaborador.`,
+          className:
+            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+        })
+        return
+      }
     }
 
     setSaving(true)
@@ -849,7 +919,8 @@ export default function ColaboradoresTab() {
                             title: 'Atenção',
                             description:
                               'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-                            variant: 'destructive',
+                            className:
+                              'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
                           })
                           return
                         }
@@ -901,7 +972,7 @@ export default function ColaboradoresTab() {
                     <Switch
                       id="eh_gestor"
                       checked={formData.eh_gestor}
-                      onCheckedChange={(checked) => {
+                      onCheckedChange={async (checked) => {
                         if (checked && formData.cargo_id) {
                           const selectedCargo = cargos.find((c) => c.id === formData.cargo_id)
                           if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
@@ -909,11 +980,31 @@ export default function ColaboradoresTab() {
                               title: 'Atenção',
                               description:
                                 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-                              variant: 'destructive',
+                              className:
+                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
                             })
                             return
                           }
                         }
+
+                        if (!checked && formData.id) {
+                          const { data: managedSectors } = await supabase
+                            .from('setores')
+                            .select('nome')
+                            .eq('gestor_id', formData.id)
+
+                          if (managedSectors && managedSectors.length > 0) {
+                            const sectorNames = managedSectors.map((s) => s.nome).join(', ')
+                            toast({
+                              title: 'Alteração Bloqueada',
+                              description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de remover a permissão de gestor.`,
+                              className:
+                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+                            })
+                            return
+                          }
+                        }
+
                         setFormData({ ...formData, eh_gestor: checked })
                       }}
                       className="data-[state=checked]:bg-[#ea5543]"
