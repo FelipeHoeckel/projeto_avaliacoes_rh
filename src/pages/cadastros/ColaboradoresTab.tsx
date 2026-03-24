@@ -980,7 +980,7 @@ export default function ColaboradoresTab() {
                             toast({
                               title: 'Validação',
                               description:
-                                'O setor atual deste colaborador já possui um gestor responsável. Um setor pode ter apenas um gestor.',
+                                'Este setor já possui um gestor responsável. Um setor pode ter apenas um gestor.',
                               className:
                                 'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
                             })
