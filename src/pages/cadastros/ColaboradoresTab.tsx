@@ -320,6 +320,18 @@ export default function ColaboradoresTab() {
       return
     }
 
+    if (formData.eh_gestor && formData.cargo_id) {
+      const selectedCargo = cargos.find((c) => c.id === formData.cargo_id)
+      if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
+        toast({
+          title: 'Atenção',
+          description: 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
+
     setSaving(true)
 
     let query = supabase.from('colaboradores').select('id').eq('cpf', rawCpf)
@@ -832,6 +844,16 @@ export default function ColaboradoresTab() {
                         const cargoId = isNone ? '' : v
                         const selectedCargo = cargos.find((c) => c.id === cargoId)
 
+                        if (formData.eh_gestor && selectedCargo && !selectedCargo.eh_cargo_gestao) {
+                          toast({
+                            title: 'Atenção',
+                            description:
+                              'Colaboradores marcados como gestores só podem ter cargos de gestão.',
+                            variant: 'destructive',
+                          })
+                          return
+                        }
+
                         setFormData((prev) => ({
                           ...prev,
                           cargo_id: cargoId,
@@ -879,9 +901,21 @@ export default function ColaboradoresTab() {
                     <Switch
                       id="eh_gestor"
                       checked={formData.eh_gestor}
-                      onCheckedChange={(checked) =>
+                      onCheckedChange={(checked) => {
+                        if (checked && formData.cargo_id) {
+                          const selectedCargo = cargos.find((c) => c.id === formData.cargo_id)
+                          if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
+                            toast({
+                              title: 'Atenção',
+                              description:
+                                'Colaboradores marcados como gestores só podem ter cargos de gestão.',
+                              variant: 'destructive',
+                            })
+                            return
+                          }
+                        }
                         setFormData({ ...formData, eh_gestor: checked })
-                      }
+                      }}
                       className="data-[state=checked]:bg-[#ea5543]"
                     />
                     <Label htmlFor="eh_gestor" className="text-sm font-medium cursor-pointer">
