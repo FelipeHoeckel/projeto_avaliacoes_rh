@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Plus, Pencil, Trash2, ShieldAlert, KeyRound } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Plus, Pencil, Trash2, ShieldAlert, KeyRound, Search, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,6 +40,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
 interface Usuario {
   id: string
@@ -47,101 +48,124 @@ interface Usuario {
   email: string
   role: 'Admin' | 'Gestor' | 'RH' | 'Colaborador'
   status: boolean
+  created_at?: string
 }
-
-const initialMockData: Usuario[] = [
-  { id: '1', nome: 'Ana Souza', email: 'ana.souza@empresa.com', role: 'Admin', status: true },
-  {
-    id: '2',
-    nome: 'Carlos Eduardo',
-    email: 'carlos.eduardo@empresa.com',
-    role: 'Gestor',
-    status: true,
-  },
-  { id: '3', nome: 'Mariana Costa', email: 'mariana.costa@empresa.com', role: 'RH', status: true },
-  {
-    id: '4',
-    nome: 'Roberto Almeida',
-    email: 'roberto.almeida@empresa.com',
-    role: 'Colaborador',
-    status: false,
-  },
-]
 
 export default function UsuariosTab() {
   const { toast } = useToast()
-  const [usuarios, setUsuarios] = useState<Usuario[]>(initialMockData)
+  const [usuarios, setUsuarios] = useState<Usuario[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [search, setSearch] = useState('')
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteOpen, setDeleteDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  const [formData, setFormData] = useState<Omit<Usuario, 'id'>>({
+  const [formData, setFormData] = useState({
     nome: '',
     email: '',
+    password: '',
     role: 'Colaborador',
     status: true,
   })
 
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'Admin':
-        return 'bg-[#ea5543]/10 text-[#ea5543] border-[#ea5543]/20'
-      case 'RH':
-        return 'bg-[#ee725f]/10 text-[#ee725f] border-[#ee725f]/20'
-      case 'Gestor':
-        return 'bg-blue-100 text-blue-700 border-blue-200'
-      default:
-        return 'bg-secondary text-secondary-foreground border-transparent'
-    }
+  const fetchUsuarios = async () => {
+    setLoading(true)
+    const { data, error } = await supabase
+      .from('usuarios' as any)
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (!error && data) setUsuarios(data as Usuario[])
+    setLoading(false)
   }
 
+  useEffect(() => {
+    fetchUsuarios()
+    const sub = supabase
+      .channel('usuarios_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'usuarios' }, fetchUsuarios)
+      .subscribe()
+    return () => {
+      sub.unsubscribe()
+    }
+  }, [])
+
+  const filteredUsuarios = useMemo(() => {
+    return usuarios.filter(
+      (u) =>
+        u.nome.toLowerCase().includes(search.toLowerCase()) ||
+        u.email.toLowerCase().includes(search.toLowerCase()),
+    )
+  }, [usuarios, search])
+
   const handleEdit = (u: Usuario) => {
-    setFormData({
-      nome: u.nome,
-      email: u.email,
-      role: u.role,
-      status: u.status,
-    })
+    setFormData({ nome: u.nome, email: u.email, password: '', role: u.role, status: u.status })
     setEditingId(u.id)
     setDialogOpen(true)
   }
 
   const handleNew = () => {
-    setFormData({ nome: '', email: '', role: 'Colaborador', status: true })
+    setFormData({ nome: '', email: '', password: '', role: 'Colaborador', status: true })
     setEditingId(null)
     setDialogOpen(true)
   }
 
-  const handleSave = () => {
-    if (!formData.nome.trim() || !formData.email.trim()) {
+  const handleSave = async () => {
+    if (
+      !formData.nome.trim() ||
+      !formData.email.trim() ||
+      (!editingId && (!formData.password || formData.password.length < 6))
+    ) {
       return toast({
-        title: 'Campos Obrigatórios',
-        description: 'Preencha o nome e o email.',
+        title: 'Campos Inválidos',
+        description: 'Preencha nome, email e uma senha com mínimo 6 caracteres.',
         variant: 'destructive',
       })
     }
 
-    if (editingId) {
-      setUsuarios((prev) =>
-        prev.map((u) => (u.id === editingId ? { ...formData, id: editingId } : u)),
-      )
-      toast({ title: 'Sucesso', description: 'Usuário atualizado com sucesso.' })
-    } else {
-      const newId = Math.random().toString(36).substr(2, 9)
-      setUsuarios((prev) => [...prev, { ...formData, id: newId }])
-      toast({ title: 'Sucesso', description: 'Novo usuário adicionado.' })
+    setSaving(true)
+    try {
+      if (editingId) {
+        const { error } = await supabase
+          .from('usuarios' as any)
+          .update({ nome: formData.nome, role: formData.role, status: formData.status })
+          .eq('id', editingId)
+        if (error) throw error
+        toast({ title: 'Sucesso', description: 'Usuário atualizado com sucesso.' })
+      } else {
+        const { data, error } = await supabase.functions.invoke('manage-users', {
+          body: { action: 'createUser', ...formData },
+        })
+        if (error || data?.error) throw new Error(error?.message || data?.error)
+        toast({ title: 'Sucesso', description: 'Novo usuário adicionado.' })
+      }
+      setDialogOpen(false)
+      fetchUsuarios()
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' })
+    } finally {
+      setSaving(false)
     }
-    setDialogOpen(false)
   }
 
-  const handleDelete = () => {
-    if (deletingId) {
-      setUsuarios((prev) => prev.filter((u) => u.id !== deletingId))
-      toast({ title: 'Removido', description: 'O usuário foi removido.' })
+  const handleDelete = async () => {
+    if (!deletingId) return
+    setSaving(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-users', {
+        body: { action: 'deleteUser', id: deletingId },
+      })
+      if (error || data?.error) throw new Error(error?.message || data?.error)
+      toast({ title: 'Removido', description: 'O usuário foi removido do sistema.' })
+      setDeleteDialogOpen(false)
+      fetchUsuarios()
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' })
+    } finally {
+      setSaving(false)
     }
-    setDeleteDialogOpen(false)
   }
 
   return (
@@ -158,12 +182,23 @@ export default function UsuariosTab() {
             </CardDescription>
           </div>
         </div>
-        <Button
-          onClick={handleNew}
-          className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4 mr-2" /> Novo Usuário
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          <div className="relative w-full sm:w-[250px]">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nome ou email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8 focus-visible:ring-[#ea5543]"
+            />
+          </div>
+          <Button
+            onClick={handleNew}
+            className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
+          >
+            <Plus className="h-4 w-4 mr-2" /> Novo Usuário
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="px-0 md:px-6">
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
@@ -178,21 +213,37 @@ export default function UsuariosTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {usuarios.length === 0 ? (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
+                  </TableCell>
+                </TableRow>
+              ) : filteredUsuarios.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     Nenhum usuário encontrado.
                   </TableCell>
                 </TableRow>
               ) : (
-                usuarios.map((u) => (
+                filteredUsuarios.map((u) => (
                   <TableRow key={u.id}>
                     <TableCell className="font-medium">{u.nome}</TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={getRoleBadgeColor(u.role)}>
-                        {u.role === 'Admin' && <ShieldAlert className="w-3 h-3 mr-1" />}
-                        {u.role}
+                      <Badge
+                        variant="outline"
+                        className={
+                          u.role === 'Admin'
+                            ? 'bg-[#ea5543]/10 text-[#ea5543] border-[#ea5543]/20'
+                            : u.role === 'RH'
+                              ? 'bg-[#ee725f]/10 text-[#ee725f] border-[#ee725f]/20'
+                              : u.role === 'Gestor'
+                                ? 'bg-blue-100 text-blue-700 border-blue-200'
+                                : 'bg-secondary text-secondary-foreground border-transparent'
+                        }
+                      >
+                        {u.role === 'Admin' && <ShieldAlert className="w-3 h-3 mr-1" />} {u.role}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -257,18 +308,31 @@ export default function UsuariosTab() {
               <Input
                 type="email"
                 value={formData.email}
+                disabled={!!editingId}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="joao@empresa.com"
                 className="focus-visible:ring-[#ea5543]"
               />
             </div>
+            {!editingId && (
+              <div className="space-y-2">
+                <Label>Senha</Label>
+                <Input
+                  type="password"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  placeholder="********"
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Função (Role)</Label>
               <Select
                 value={formData.role}
                 onValueChange={(v: any) => setFormData({ ...formData, role: v })}
               >
-                <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectTrigger className="focus-visible:ring-[#ea5543]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,7 +347,7 @@ export default function UsuariosTab() {
               <div className="space-y-0.5">
                 <Label>Status de Acesso</Label>
                 <p className="text-sm text-muted-foreground">
-                  {formData.status ? 'Usuário ativo (pode logar)' : 'Usuário bloqueado'}
+                  {formData.status ? 'Usuário ativo' : 'Usuário bloqueado'}
                 </p>
               </div>
               <Switch
@@ -297,7 +361,12 @@ export default function UsuariosTab() {
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white">
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
+            >
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{' '}
               {editingId ? 'Salvar' : 'Adicionar'}
             </Button>
           </DialogFooter>
@@ -309,16 +378,17 @@ export default function UsuariosTab() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remover Usuário?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação removerá o acesso do usuário ao sistema. Não poderá ser desfeita.
+              Esta ação removerá o acesso do usuário ao sistema e não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
+              disabled={saving}
               className="bg-destructive text-destructive-foreground"
             >
-              Remover
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Remover
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
