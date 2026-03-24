@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Search, Eye, Filter, CheckCircle, AlertCircle } from 'lucide-react'
+import { Search, Eye, Filter, CheckCircle, AlertCircle, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -23,18 +23,20 @@ import { AvaliacaoDetalhe } from '@/components/AvaliacaoDetalhe'
 
 export default function Avaliacoes() {
   const [searchTerm, setSearchTerm] = useState('')
+  const [filterGestor, setFilterGestor] = useState('Todos')
   const [filterStatus, setFilterStatus] = useState('Todos')
   const [filterCiclo, setFilterCiclo] = useState('Todos')
 
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<Avaliacao | null>(null)
 
+  const gestores = Array.from(new Set(mockAvaliacoes.map((a) => a.gestor)))
+
   const filtered = mockAvaliacoes.filter((av) => {
-    const matchBusca =
-      av.colaborador.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      av.gestor.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchBusca = av.colaborador.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchGestor = filterGestor === 'Todos' ? true : av.gestor === filterGestor
     const matchStatus = filterStatus === 'Todos' ? true : av.status === filterStatus
     const matchCiclo = filterCiclo === 'Todos' ? true : av.ciclo === filterCiclo
-    return matchBusca && matchStatus && matchCiclo
+    return matchBusca && matchGestor && matchStatus && matchCiclo
   })
 
   if (selectedAvaliacao) {
@@ -57,12 +59,26 @@ export default function Avaliacoes() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por colaborador ou gestor..."
+              placeholder="Buscar por colaborador..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-9 focus-visible:ring-[#ea5543] border-[#f9c3ad]/40"
             />
           </div>
+          <Select value={filterGestor} onValueChange={setFilterGestor}>
+            <SelectTrigger className="w-full md:w-[200px] focus:ring-[#ea5543] border-[#f9c3ad]/40">
+              <User className="w-4 h-4 mr-2 text-muted-foreground" />
+              <SelectValue placeholder="Gestor" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos os Gestores</SelectItem>
+              {gestores.map((g) => (
+                <SelectItem key={g} value={g}>
+                  {g}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={filterCiclo} onValueChange={setFilterCiclo}>
             <SelectTrigger className="w-full md:w-[180px] focus:ring-[#ea5543] border-[#f9c3ad]/40">
               <Filter className="w-4 h-4 mr-2 text-muted-foreground" />

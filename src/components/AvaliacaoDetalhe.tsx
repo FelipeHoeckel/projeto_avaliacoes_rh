@@ -16,7 +16,7 @@ const getScoreStyle = (nota: number) => {
   if (nota === 0)
     return 'bg-muted text-muted-foreground border border-border hover:border-[#ea5543]/50'
   if (nota >= 1 && nota <= 3) return 'bg-[#ea5543] text-white border-transparent'
-  if (nota >= 4 && nota <= 6) return 'bg-[#ee725f] text-white border-transparent'
+  if (nota >= 4 && nota <= 6) return 'bg-[#ffc107] text-black border-transparent'
   if (nota >= 7 && nota <= 10) return 'bg-[#2ecc71] text-white border-transparent'
   return 'bg-muted text-muted-foreground'
 }
@@ -116,9 +116,6 @@ export function AvaliacaoDetalhe({ avaliacao, onClose }: AvaliacaoDetalheProps) 
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center gap-3 mb-2">
                         <h3 className="font-medium text-base text-foreground">{crit.titulo}</h3>
-                        <Badge variant="outline" className="text-xs text-muted-foreground">
-                          Peso: {crit.peso}%
-                        </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground leading-relaxed">
                         {crit.descricao}
