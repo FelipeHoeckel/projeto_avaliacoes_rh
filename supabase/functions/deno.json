@@ -1,5 +1,6 @@
 {
   "_versions": {
-    "audit-logger": 1
+    "audit-logger": 1,
+    "manage-users": 1
   }
 }
