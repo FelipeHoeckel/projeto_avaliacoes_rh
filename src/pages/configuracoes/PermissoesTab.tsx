@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Lock, Save, Loader2, ShieldAlert } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Save, Loader2, ShieldCheck, Filter } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -18,50 +18,166 @@ import {
 } from '@/components/ui/table'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
-import { useToast } from '@/hooks/use-toast'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { useToast } from '@/hooks/use-toast'
 
-type Role = 'Admin' | 'Gestor' | 'RH' | 'Colaborador'
-type Feature = string
-
-interface PermissionRow {
-  feature: Feature
-  roles: Record<Role, boolean>
+interface UserPermission {
+  id: string
+  name: string
+  role: string
+  status: 'Ativo' | 'Inativo'
+  permissions: {
+    setores: boolean
+    colaboradores: boolean
+    descritivos: boolean
+    dimensoes: boolean
+    criterios: boolean
+    avaliacoes: boolean
+    pdi: boolean
+    pdc: boolean
+    relatorios: boolean
+  }
 }
 
-const initialPermissions: PermissionRow[] = [
-  { feature: 'Cadastros', roles: { Admin: true, Gestor: false, RH: true, Colaborador: false } },
-  { feature: 'Setores', roles: { Admin: true, Gestor: true, RH: true, Colaborador: false } },
-  { feature: 'Colaboradores', roles: { Admin: true, Gestor: true, RH: true, Colaborador: false } },
+const mockUsers: UserPermission[] = [
   {
-    feature: 'Descritivos de Função',
-    roles: { Admin: true, Gestor: true, RH: true, Colaborador: true },
+    id: '1',
+    name: 'João Silva',
+    role: 'Admin',
+    status: 'Ativo',
+    permissions: {
+      setores: true,
+      colaboradores: true,
+      descritivos: true,
+      dimensoes: true,
+      criterios: true,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: true,
+    },
   },
   {
-    feature: 'Dimensões de Avaliação',
-    roles: { Admin: true, Gestor: false, RH: true, Colaborador: false },
+    id: '2',
+    name: 'Maria Souza',
+    role: 'RH',
+    status: 'Ativo',
+    permissions: {
+      setores: true,
+      colaboradores: true,
+      descritivos: true,
+      dimensoes: true,
+      criterios: true,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: true,
+    },
   },
   {
-    feature: 'Critérios de Avaliação',
-    roles: { Admin: true, Gestor: true, RH: true, Colaborador: false },
+    id: '3',
+    name: 'Carlos Eduardo',
+    role: 'Gestor',
+    status: 'Ativo',
+    permissions: {
+      setores: true,
+      colaboradores: true,
+      descritivos: true,
+      dimensoes: false,
+      criterios: true,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: true,
+    },
   },
-  { feature: 'Avaliações', roles: { Admin: true, Gestor: true, RH: true, Colaborador: true } },
-  { feature: 'PDI', roles: { Admin: true, Gestor: true, RH: true, Colaborador: true } },
-  { feature: 'PDC', roles: { Admin: true, Gestor: true, RH: true, Colaborador: true } },
-  { feature: 'Relatórios', roles: { Admin: true, Gestor: true, RH: true, Colaborador: false } },
-  { feature: 'Usuários', roles: { Admin: true, Gestor: false, RH: false, Colaborador: false } },
-  { feature: 'Permissões', roles: { Admin: true, Gestor: false, RH: false, Colaborador: false } },
+  {
+    id: '4',
+    name: 'Ana Costa',
+    role: 'Colaborador',
+    status: 'Ativo',
+    permissions: {
+      setores: false,
+      colaboradores: false,
+      descritivos: true,
+      dimensoes: false,
+      criterios: false,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: false,
+    },
+  },
+  {
+    id: '5',
+    name: 'Pedro Alves',
+    role: 'Gestor',
+    status: 'Inativo',
+    permissions: {
+      setores: true,
+      colaboradores: true,
+      descritivos: true,
+      dimensoes: false,
+      criterios: true,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: true,
+    },
+  },
+  {
+    id: '6',
+    name: 'Beatriz Lima',
+    role: 'Colaborador',
+    status: 'Ativo',
+    permissions: {
+      setores: false,
+      colaboradores: false,
+      descritivos: true,
+      dimensoes: false,
+      criterios: false,
+      avaliacoes: true,
+      pdi: true,
+      pdc: true,
+      relatorios: false,
+    },
+  },
 ]
 
 export default function PermissoesTab() {
   const { toast } = useToast()
-  const [permissions, setPermissions] = useState<PermissionRow[]>(initialPermissions)
+  const [users, setUsers] = useState<UserPermission[]>(mockUsers)
   const [isSaving, setIsSaving] = useState(false)
 
-  const handleToggle = (featureIndex: number, role: Role, value: boolean) => {
-    const newPermissions = [...permissions]
-    newPermissions[featureIndex].roles[role] = value
-    setPermissions(newPermissions)
+  const [filterRole, setFilterRole] = useState('Todos')
+  const [filterStatus, setFilterStatus] = useState('Todos')
+
+  const handleToggle = (
+    userId: string,
+    feature: keyof UserPermission['permissions'],
+    value: boolean,
+  ) => {
+    setUsers((prev) =>
+      prev.map((user) => {
+        if (user.id === userId) {
+          return {
+            ...user,
+            permissions: {
+              ...user.permissions,
+              [feature]: value,
+            },
+          }
+        }
+        return user
+      }),
+    )
   }
 
   const handleSave = async () => {
@@ -72,29 +188,37 @@ export default function PermissoesTab() {
 
     toast({
       title: 'Permissões atualizadas',
-      description: 'A matriz de controle de acesso foi salva com sucesso.',
+      description: 'A matriz de permissões por usuário foi salva com sucesso.',
     })
   }
+
+  const filteredUsers = useMemo(() => {
+    return users.filter((u) => {
+      const matchRole = filterRole === 'Todos' || u.role === filterRole
+      const matchStatus = filterStatus === 'Todos' || u.status === filterStatus
+      return matchRole && matchStatus
+    })
+  }, [users, filterRole, filterStatus])
 
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="pb-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
-              <Lock className="h-5 w-5 text-[#ea5543]" />
+              <ShieldCheck className="h-5 w-5 text-[#ea5543]" />
             </div>
             <div>
               <CardTitle className="text-xl">Matriz de Permissões</CardTitle>
               <CardDescription>
-                Controle granular de acesso às funcionalidades do sistema por perfil.
+                Controle granular de acesso às funcionalidades do sistema por usuário.
               </CardDescription>
             </div>
           </div>
           <Button
             onClick={handleSave}
             disabled={isSaving}
-            className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white hidden sm:flex"
+            className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto hidden sm:flex"
           >
             {isSaving ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -105,77 +229,148 @@ export default function PermissoesTab() {
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="px-0 md:px-6">
+
+      <CardContent className="px-0 md:px-6 space-y-4">
+        <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
+          <div className="flex items-center gap-2 w-full sm:w-[200px]">
+            <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+            <Select value={filterRole} onValueChange={setFilterRole}>
+              <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectValue placeholder="Role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos os Perfis</SelectItem>
+                <SelectItem value="Admin">Admin</SelectItem>
+                <SelectItem value="Gestor">Gestor</SelectItem>
+                <SelectItem value="RH">RH</SelectItem>
+                <SelectItem value="Colaborador">Colaborador</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-full sm:w-[200px]">
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="focus:ring-[#ea5543]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos os Status</SelectItem>
+                <SelectItem value="Ativo">Ativos</SelectItem>
+                <SelectItem value="Inativo">Inativos</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
-          <Table className="min-w-[700px]">
+          <Table className="min-w-[1200px]">
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="w-[30%]">Funcionalidade</TableHead>
-                <TableHead className="text-center w-[17.5%]">
-                  <Badge
-                    variant="outline"
-                    className="bg-[#ea5543]/10 text-[#ea5543] border-[#ea5543]/20"
-                  >
-                    <ShieldAlert className="w-3 h-3 mr-1" /> Admin
-                  </Badge>
-                </TableHead>
-                <TableHead className="text-center w-[17.5%]">
-                  <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200">
-                    Gestor
-                  </Badge>
-                </TableHead>
-                <TableHead className="text-center w-[17.5%]">
-                  <Badge
-                    variant="outline"
-                    className="bg-[#ee725f]/10 text-[#ee725f] border-[#ee725f]/20"
-                  >
-                    RH
-                  </Badge>
-                </TableHead>
-                <TableHead className="text-center w-[17.5%]">
-                  <Badge
-                    variant="outline"
-                    className="bg-secondary text-secondary-foreground border-transparent"
-                  >
-                    Colaborador
-                  </Badge>
-                </TableHead>
+                <TableHead className="w-[200px] sticky left-0 bg-muted/30 z-10">Usuário</TableHead>
+                <TableHead className="text-center">Setores</TableHead>
+                <TableHead className="text-center">Colaboradores</TableHead>
+                <TableHead className="text-center">Descritivos</TableHead>
+                <TableHead className="text-center">Dimensões</TableHead>
+                <TableHead className="text-center">Critérios</TableHead>
+                <TableHead className="text-center">Avaliações</TableHead>
+                <TableHead className="text-center">PDI</TableHead>
+                <TableHead className="text-center">PDC</TableHead>
+                <TableHead className="text-center">Relatórios</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {permissions.map((row, idx) => (
-                <TableRow key={row.feature} className="hover:bg-muted/30">
-                  <TableCell className="font-medium text-foreground">{row.feature}</TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      checked={row.roles.Admin}
-                      onCheckedChange={(checked) => handleToggle(idx, 'Admin', checked)}
-                      className="data-[state=checked]:bg-[#ea5543]"
-                    />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      checked={row.roles.Gestor}
-                      onCheckedChange={(checked) => handleToggle(idx, 'Gestor', checked)}
-                      className="data-[state=checked]:bg-[#ea5543]"
-                    />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      checked={row.roles.RH}
-                      onCheckedChange={(checked) => handleToggle(idx, 'RH', checked)}
-                      className="data-[state=checked]:bg-[#ea5543]"
-                    />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      checked={row.roles.Colaborador}
-                      onCheckedChange={(checked) => handleToggle(idx, 'Colaborador', checked)}
-                      className="data-[state=checked]:bg-[#ea5543]"
-                    />
+              {filteredUsers.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    Nenhum usuário encontrado com os filtros selecionados.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filteredUsers.map((user) => (
+                  <TableRow key={user.id} className="hover:bg-muted/30">
+                    <TableCell className="sticky left-0 bg-background/95 backdrop-blur-sm z-10 border-r md:border-r-0">
+                      <div className="flex flex-col">
+                        <span className="font-medium text-foreground">{user.name}</span>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1 py-0 h-4 border-[#ea5543]/20 text-[#ea5543]"
+                          >
+                            {user.role}
+                          </Badge>
+                          <span
+                            className={`text-[10px] ${user.status === 'Ativo' ? 'text-emerald-500' : 'text-muted-foreground'}`}
+                          >
+                            {user.status}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.setores}
+                        onCheckedChange={(c) => handleToggle(user.id, 'setores', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.colaboradores}
+                        onCheckedChange={(c) => handleToggle(user.id, 'colaboradores', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.descritivos}
+                        onCheckedChange={(c) => handleToggle(user.id, 'descritivos', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.dimensoes}
+                        onCheckedChange={(c) => handleToggle(user.id, 'dimensoes', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.criterios}
+                        onCheckedChange={(c) => handleToggle(user.id, 'criterios', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.avaliacoes}
+                        onCheckedChange={(c) => handleToggle(user.id, 'avaliacoes', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.pdi}
+                        onCheckedChange={(c) => handleToggle(user.id, 'pdi', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.pdc}
+                        onCheckedChange={(c) => handleToggle(user.id, 'pdc', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={user.permissions.relatorios}
+                        onCheckedChange={(c) => handleToggle(user.id, 'relatorios', c)}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
