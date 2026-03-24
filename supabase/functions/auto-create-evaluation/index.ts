@@ -103,36 +103,25 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Busca o gestor responsável do setor (ativo e eh_gestor = true)
+    // Busca o gestor responsável diretamente do campo gestor_id do colaborador
     let gestorId = null
     let avisoGestor = null
 
-    if (record.setor_id) {
-      const { data: gestores } = await supabase
+    if (record.gestor_id) {
+      const { data: gestor } = await supabase
         .from('colaboradores')
-        .select('id, eh_gestor, historico_contratos(data_desligamento)')
-        .eq('setor_id', record.setor_id)
-        .eq('eh_gestor', true)
+        .select('id, status')
+        .eq('id', record.gestor_id)
+        .maybeSingle()
 
-      if (gestores && gestores.length > 0) {
-        const gestorAtivo = gestores.find((g) => {
-          if (!g.historico_contratos || g.historico_contratos.length === 0) return true
-          const isDesligado = g.historico_contratos.some(
-            (c: any) => c.data_desligamento !== null && new Date(c.data_desligamento) <= new Date(),
-          )
-          return !isDesligado
-        })
-
-        if (gestorAtivo) {
-          gestorId = gestorAtivo.id
-        } else {
-          avisoGestor = 'Nenhum gestor ativo encontrado para este setor.'
-        }
+      // Valida se o gestor existe e está ativo
+      if (gestor && gestor.status === 'Ativo') {
+        gestorId = gestor.id
       } else {
-        avisoGestor = 'Nenhum gestor responsável encontrado para este setor.'
+        avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
       }
     } else {
-      avisoGestor = 'Colaborador sem setor definido, gestor não atribuído.'
+      avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
     }
 
     // A avaliação deve ser criada 30 dias ANTES da data_limite

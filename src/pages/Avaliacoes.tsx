@@ -532,7 +532,7 @@ export default function Avaliacoes() {
                         ) : (
                           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 max-w-[200px] leading-tight shadow-sm">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            Nenhum gestor responsável encontrado para este setor
+                            Nenhum gestor responsável encontrado para este colaborador
                           </div>
                         )}
                       </TableCell>
@@ -624,7 +624,7 @@ export default function Avaliacoes() {
                 {!selectedAvaliacao?.gestor_id && (
                   <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    Atenção: Nenhum gestor responsável encontrado para este setor.
+                    Atenção: Nenhum gestor responsável encontrado para este colaborador.
                   </div>
                 )}
               </div>
