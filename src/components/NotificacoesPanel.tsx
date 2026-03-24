@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Bell, Check } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Bell, Check, ExternalLink } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
@@ -9,17 +10,21 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 interface Notificacao {
   id: string
+  titulo: string
   mensagem: string
   tipo: string
   lido: boolean
   data_criacao: string
   avaliacao_id?: string
+  link?: string
 }
 
 export function NotificacoesPanel() {
+  const navigate = useNavigate()
   const { user, profile } = useAuth()
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
   const [open, setOpen] = useState(false)
@@ -47,8 +52,9 @@ export function NotificacoesPanel() {
   const fetchNotificacoes = async (colabId: string) => {
     const { data } = await supabase
       .from('notificacoes' as any)
-      .select('id, mensagem, tipo, lido, data_criacao, avaliacao_id')
+      .select('id, titulo, mensagem, tipo, lido, data_criacao, avaliacao_id, link')
       .eq('usuario_id', colabId)
+      .eq('lido', false)
       .order('data_criacao', { ascending: false })
       .limit(20)
 
@@ -81,7 +87,7 @@ export function NotificacoesPanel() {
     }
   }, [colaboradorId])
 
-  const unreadCount = notificacoes.filter((n) => !n.lido).length
+  const unreadCount = notificacoes.length
 
   const markAsRead = async (id: string) => {
     await supabase
@@ -89,7 +95,7 @@ export function NotificacoesPanel() {
       .update({ lido: true, data_leitura: new Date().toISOString() })
       .eq('id', id)
 
-    setNotificacoes((prev) => prev.map((n) => (n.id === id ? { ...n, lido: true } : n)))
+    setNotificacoes((prev) => prev.filter((n) => n.id !== id))
   }
 
   const markAllAsRead = async () => {
@@ -100,7 +106,17 @@ export function NotificacoesPanel() {
       .eq('usuario_id', colaboradorId)
       .eq('lido', false)
 
-    setNotificacoes((prev) => prev.map((n) => ({ ...n, lido: true })))
+    setNotificacoes([])
+  }
+
+  const handleNotificationClick = async (n: Notificacao) => {
+    if (!n.lido) {
+      await markAsRead(n.id)
+    }
+    setOpen(false)
+    if (n.link) {
+      navigate(n.link)
+    }
   }
 
   return (
@@ -113,13 +129,15 @@ export function NotificacoesPanel() {
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#ea5543] border-2 border-background animate-in zoom-in"></span>
+            <span className="absolute top-1.5 right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#ea5543] border-2 border-background text-[8px] font-bold text-white animate-in zoom-in">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[340px] p-0" align="end">
-        <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/20">
-          <h4 className="font-semibold text-sm">Notificações</h4>
+        <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50">
+          <h4 className="font-semibold text-sm text-slate-800">Notificações Não Lidas</h4>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
@@ -133,9 +151,9 @@ export function NotificacoesPanel() {
         </div>
         <ScrollArea className="h-[320px]">
           {notificacoes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground space-y-3 p-6 text-center">
-              <div className="p-3 bg-muted/50 rounded-full">
-                <Bell className="h-8 w-8 opacity-40" />
+            <div className="flex flex-col items-center justify-center h-[260px] text-muted-foreground space-y-3 p-6 text-center">
+              <div className="p-3 bg-slate-100 rounded-full">
+                <Bell className="h-8 w-8 text-slate-300" />
               </div>
               <p className="text-sm">Você não tem novas notificações no momento.</p>
             </div>
@@ -144,13 +162,13 @@ export function NotificacoesPanel() {
               {notificacoes.map((n) => (
                 <div
                   key={n.id}
-                  className={`px-4 py-3 border-b last:border-0 cursor-pointer transition-colors hover:bg-muted/50 ${!n.lido ? 'bg-[#f9c3ad]/10' : ''}`}
-                  onClick={() => !n.lido && markAsRead(n.id)}
+                  className="px-4 py-3 border-b last:border-0 cursor-pointer transition-colors hover:bg-slate-50 bg-[#f9c3ad]/5 group"
+                  onClick={() => handleNotificationClick(n)}
                 >
                   <div className="flex justify-between items-start gap-2 mb-1.5">
                     <Badge
                       variant="outline"
-                      className={`text-[10px] px-1.5 py-0 h-4 font-medium ${!n.lido ? 'text-[#ea5543] border-[#ea5543]/30 bg-[#ea5543]/5' : 'text-muted-foreground bg-transparent'}`}
+                      className="text-[10px] px-1.5 py-0 h-4 font-medium text-[#ea5543] border-[#ea5543]/30 bg-white"
                     >
                       {n.tipo === 'avaliacao_vencimento'
                         ? 'Vencimento'
@@ -167,16 +185,27 @@ export function NotificacoesPanel() {
                       })}
                     </span>
                   </div>
-                  <p
-                    className={`text-sm leading-snug ${!n.lido ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
-                  >
-                    {n.mensagem}
-                  </p>
+                  <h5 className="text-sm font-semibold text-slate-800 mb-0.5 leading-tight group-hover:text-[#ea5543] transition-colors">
+                    {n.titulo || 'Aviso do Sistema'}
+                  </h5>
+                  <p className="text-xs leading-snug text-slate-600 line-clamp-2">{n.mensagem}</p>
                 </div>
               ))}
             </div>
           )}
         </ScrollArea>
+        <div className="p-2 border-t bg-slate-50">
+          <Button
+            variant="ghost"
+            className="w-full text-xs text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20 h-8"
+            onClick={() => {
+              setOpen(false)
+              navigate('/notificacoes')
+            }}
+          >
+            Ver todas as notificações <ExternalLink className="w-3 h-3 ml-1.5" />
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   )

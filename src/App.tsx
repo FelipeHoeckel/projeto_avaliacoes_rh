@@ -16,6 +16,7 @@ import PDI from './pages/PDI'
 import PDC from './pages/PDC'
 import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
+import Notificacoes from './pages/Notificacoes'
 
 const UnauthorizedRedirect = () => {
   const { toast } = useToast()
@@ -149,6 +150,14 @@ const AppRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
               <Configuracoes />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notificacoes"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+              <Notificacoes />
             </ProtectedRoute>
           }
         />

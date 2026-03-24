@@ -36,6 +36,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
+import { NotificacoesPanel } from '@/components/NotificacoesPanel'
 
 const allNavigation = [
   {
@@ -108,7 +109,8 @@ export default function Layout() {
   })
 
   const currentRouteName =
-    navigation.find((item) => location.pathname.startsWith(item.href))?.name || 'Dashboard'
+    navigation.find((item) => location.pathname.startsWith(item.href))?.name ||
+    (location.pathname === '/notificacoes' ? 'Notificações' : 'Dashboard')
 
   return (
     <SidebarProvider>
@@ -176,8 +178,8 @@ export default function Layout() {
               </h1>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="relative hidden md:block w-64">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="relative hidden md:block w-64 mr-2">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   type="search"
@@ -186,9 +188,11 @@ export default function Layout() {
                 />
               </div>
 
+              <NotificacoesPanel />
+
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Button variant="ghost" className="relative h-8 w-8 rounded-full ml-1">
                     <Avatar className="h-8 w-8">
                       <AvatarImage
                         src={`https://img.usecurling.com/ppl/thumbnail?seed=${profile?.id || '1'}`}
