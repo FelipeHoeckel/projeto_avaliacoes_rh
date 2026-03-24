@@ -54,6 +54,11 @@ export default function Avaliacoes() {
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
 
+  const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
+  const [activeManagersMap, setActiveManagersMap] = useState<
+    Record<string, { id: string; nome: string }>
+  >({})
+
   const [myColabId, setMyColabId] = useState<string | null>(null)
   const [filters, setFilters] = useState({ colaborador: 'all', gestor: 'all', ciclo: 'all' })
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<any>(null)
@@ -104,10 +109,42 @@ export default function Avaliacoes() {
 
       const { data: cols } = await supabase
         .from('colaboradores')
-        .select('id, nome, eh_gestor, gestor_id')
+        .select('id, nome, eh_gestor, gestor_id, setor_id, status')
         .order('nome')
 
-      if (cols) setColaboradores(cols)
+      if (cols) {
+        setColaboradores(cols)
+
+        const managersMap: Record<string, { id: string; nome: string }> = {}
+        const activeManagers = cols.filter((c) => c.eh_gestor && c.status === 'Ativo')
+        activeManagers.forEach((m) => {
+          if (m.setor_id && !managersMap[m.setor_id]) {
+            managersMap[m.setor_id] = { id: m.id, nome: m.nome }
+          }
+        })
+        setActiveManagersMap(managersMap)
+      }
+
+      const { data: histSetores } = await supabase
+        .from('historico_setores')
+        .select('colaborador_id, setor_id, data_ingresso')
+
+      if (histSetores) {
+        const map: Record<string, string> = {}
+        const grouped: Record<string, any[]> = {}
+        histSetores.forEach((h) => {
+          if (!grouped[h.colaborador_id]) grouped[h.colaborador_id] = []
+          grouped[h.colaborador_id].push(h)
+        })
+
+        for (const cId in grouped) {
+          const sorted = grouped[cId].sort(
+            (a, b) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+          map[cId] = sorted[0].setor_id
+        }
+        setColabSectorMap(map)
+      }
 
       let avQuery = supabase
         .from('avaliacoes')
@@ -152,6 +189,24 @@ export default function Avaliacoes() {
     }
   }
 
+  const getEvaluatedManager = (av: any) => {
+    const colabId = av.colaborador_id
+    const sectorId =
+      colabSectorMap[colabId] || colaboradores.find((c) => c.id === colabId)?.setor_id
+
+    let computedManager = null
+    if (sectorId && activeManagersMap[sectorId]) {
+      computedManager = activeManagersMap[sectorId]
+    }
+
+    if (av.gestor_id) {
+      const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
+      return { id: av.gestor_id, nome }
+    }
+
+    return computedManager
+  }
+
   const markNotificationAsRead = async (id: string) => {
     try {
       await supabase.from('notificacoes').update({ lida: true }).eq('id', id)
@@ -162,8 +217,8 @@ export default function Avaliacoes() {
   }
 
   const openEvaluation = async (avaliacao: any) => {
-    const colab = colaboradores.find((c) => c.id === avaliacao.colaborador_id)
-    const actualGestorId = avaliacao.gestor_id || colab?.gestor_id
+    const actualGestor = getEvaluatedManager(avaliacao)
+    const actualGestorId = actualGestor?.id
 
     const canEdit =
       profile?.role === 'Admin' || profile?.role === 'RH' || actualGestorId === myColabId
@@ -235,9 +290,8 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
-      // Ensure the correct gestor is saved if it was missing
-      const colab = colaboradores.find((c) => c.id === selectedAvaliacao.colaborador_id)
-      const actualGestorId = selectedAvaliacao.gestor_id || colab?.gestor_id
+      const actualGestor = getEvaluatedManager(selectedAvaliacao)
+      const actualGestorId = actualGestor?.id || null
 
       await supabase
         .from('avaliacoes')
@@ -388,8 +442,8 @@ export default function Avaliacoes() {
     const sorted = [...scores].sort((a, b) => a.score - b.score)
     const lowest = sorted[0]
 
-    const colab = colaboradores.find((c) => c.id === selectedAvaliacao.colaborador_id)
-    const actualGestorId = selectedAvaliacao.gestor_id || colab?.gestor_id
+    const actualGestor = getEvaluatedManager(selectedAvaliacao)
+    const actualGestorId = actualGestor?.id || null
 
     try {
       const { error } = await supabase.from('pdis' as any).insert({
@@ -419,8 +473,8 @@ export default function Avaliacoes() {
   const filteredAvaliacoes = avaliacoes.filter((av) => {
     if (filters.colaborador !== 'all' && av.colaborador_id !== filters.colaborador) return false
 
-    const colab = colaboradores.find((c) => c.id === av.colaborador_id)
-    const actualGestorId = av.gestor_id || colab?.gestor_id
+    const actualGestor = getEvaluatedManager(av)
+    const actualGestorId = actualGestor?.id
     if (filters.gestor !== 'all' && actualGestorId !== filters.gestor) return false
 
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
@@ -547,12 +601,10 @@ export default function Avaliacoes() {
                 </TableRow>
               ) : (
                 filteredAvaliacoes.map((av) => {
-                  const colab = colaboradores.find((c) => c.id === av.colaborador_id)
-                  const actualGestorId = av.gestor_id || colab?.gestor_id
-                  const gestorNome =
-                    av.gestor?.nome || colaboradores.find((c) => c.id === actualGestorId)?.nome
+                  const actualGestor = getEvaluatedManager(av)
+                  const gestorNome = actualGestor?.nome
+                  const isManagerOfColab = actualGestor?.id === myColabId
 
-                  const isManagerOfColab = actualGestorId === myColabId
                   const canEditAv =
                     (profile?.role === 'Admin' || profile?.role === 'RH' || isManagerOfColab) &&
                     av.status !== 'Concluído'
@@ -655,14 +707,12 @@ export default function Avaliacoes() {
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
                 </p>
-                {!selectedAvaliacao?.gestor_id &&
-                  !colaboradores.find((c) => c.id === selectedAvaliacao?.colaborador_id)
-                    ?.gestor_id && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      Atenção: Nenhum gestor responsável encontrado para este colaborador.
-                    </div>
-                  )}
+                {!getEvaluatedManager(selectedAvaliacao) && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    Atenção: Nenhum gestor responsável encontrado para este colaborador.
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">

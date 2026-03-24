@@ -118,18 +118,20 @@ Deno.serve(async (req: Request) => {
         .limit(1)
 
       if (gestores && gestores.length > 0) {
-        // 3) Atribua este colaborador como gestor_id
+        // 3) Atribua o primeiro colaborador encontrado como gestor_id
         gestorId = gestores[0].id
       } else {
         // Se nenhum gestor for encontrado, deixe o campo vazio e registre um log de aviso
-        avisoGestor = 'Nenhum gestor ativo encontrado para o setor atual do colaborador.'
+        avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
         console.warn(
           `[AVISO] Criação de avaliação: ${avisoGestor} | Colaborador ID: ${colabId} | Setor ID: ${historico.setor_id}`,
         )
       }
     } else {
-      avisoGestor = 'Colaborador não possui um setor atual definido no histórico.'
-      console.warn(`[AVISO] Criação de avaliação: ${avisoGestor} | Colaborador ID: ${colabId}`)
+      avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
+      console.warn(
+        `[AVISO] Criação de avaliação: Colaborador não possui um setor atual definido no histórico. | Colaborador ID: ${colabId}`,
+      )
     }
 
     // A avaliação deve ser criada 30 dias ANTES da data_limite
