@@ -1,67 +1,74 @@
-import { Calendar, Clock, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Eye, Edit2, Search } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-
-const cycles = [
-  {
-    id: 1,
-    title: 'Avaliação de Desempenho H1 2026',
-    status: 'Em andamento',
-    dueDate: '15 de Abril, 2026',
-    completion: 68,
-    type: '360 Graus',
-    description: 'Avaliação semestral focada em competências técnicas e comportamentais.',
-  },
-  {
-    id: 2,
-    title: 'Pesquisa de Clima Organizacional',
-    status: 'Pendente',
-    dueDate: '30 de Maio, 2026',
-    completion: 0,
-    type: 'Pesquisa',
-    description: 'Levantamento anual sobre a satisfação e engajamento das equipes.',
-  },
-  {
-    id: 3,
-    title: 'Avaliação de Liderança 2025',
-    status: 'Concluída',
-    dueDate: '10 de Dezembro, 2025',
-    completion: 100,
-    type: 'Top-Down',
-    description: 'Feedback focado no desenvolvimento do corpo diretivo.',
-  },
-  {
-    id: 4,
-    title: 'Autoavaliação Trimestral',
-    status: 'Atrasada',
-    dueDate: '01 de Março, 2026',
-    completion: 45,
-    type: 'Autoavaliação',
-    description: 'Reflexão pessoal sobre metas e OKRs do trimestre passado.',
-  },
-]
+import { useToast } from '@/hooks/use-toast'
+import { Avaliacao, mockAvaliacoes } from '@/mocks/avaliacoes'
+import { AvaliacaoDialog } from '@/components/avaliacoes/AvaliacaoDialog'
 
 export default function Avaliacoes() {
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'Em andamento':
-        return <Clock className="h-4 w-4 text-primary" />
-      case 'Concluída':
-        return <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-      case 'Atrasada':
-        return <AlertCircle className="h-4 w-4 text-destructive" />
-      default:
-        return <Calendar className="h-4 w-4 text-muted-foreground" />
-    }
+  const { toast } = useToast()
+  const [data, setData] = useState<Avaliacao[]>(mockAvaliacoes)
+  const [filterColab, setFilterColab] = useState('')
+  const [filterGestor, setFilterGestor] = useState('Todos')
+  const [filterCiclo, setFilterCiclo] = useState('Todos')
+  const [filterStatus, setFilterStatus] = useState('Todos')
+
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [selectedEval, setSelectedEval] = useState<Avaliacao | null>(null)
+  const [isViewOnly, setIsViewOnly] = useState(false)
+
+  const gestores = useMemo(() => Array.from(new Set(data.map((d) => d.gestor))), [data])
+  const ciclos = useMemo(() => Array.from(new Set(data.map((d) => d.ciclo))), [data])
+
+  const filteredData = useMemo(() => {
+    return data.filter((d) => {
+      const matchColab = d.colaborador.toLowerCase().includes(filterColab.toLowerCase())
+      const matchGestor = filterGestor === 'Todos' || d.gestor === filterGestor
+      const matchCiclo = filterCiclo === 'Todos' || d.ciclo === filterCiclo
+      const matchStatus = filterStatus === 'Todos' || d.status === filterStatus
+      return matchColab && matchGestor && matchCiclo && matchStatus
+    })
+  }, [data, filterColab, filterGestor, filterCiclo, filterStatus])
+
+  const handleOpenDialog = (av: Avaliacao, viewOnly: boolean) => {
+    setSelectedEval(av)
+    setIsViewOnly(viewOnly)
+    setDialogOpen(true)
+  }
+
+  const handleSave = (updated: Avaliacao) => {
+    setData((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+    setDialogOpen(false)
+    toast({
+      title: 'Avaliação Salva',
+      description: 'As notas foram atualizadas com sucesso.',
+      className: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+    })
   }
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'Em andamento':
+      case 'Em Andamento':
         return (
-          <Badge className="bg-primary/10 text-primary hover:bg-primary/20 border-none">
-            Em andamento
+          <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none">
+            Em Andamento
           </Badge>
         )
       case 'Concluída':
@@ -83,80 +90,140 @@ export default function Avaliacoes() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Ciclos de Avaliação</h2>
-          <p className="text-muted-foreground">Gerencie as campanhas de feedback e performance.</p>
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <div className="w-2 h-6 bg-[#ea5543] rounded-sm" />
+          Avaliações
+        </h2>
+        <p className="text-muted-foreground mt-1">
+          Gerencie e acompanhe as campanhas de feedback e performance.
+        </p>
+      </div>
+
+      <div className="flex flex-col xl:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por colaborador..."
+            className="pl-9 focus-visible:ring-[#ea5543]"
+            value={filterColab}
+            onChange={(e) => setFilterColab(e.target.value)}
+          />
         </div>
-        <Button className="w-full sm:w-auto">Novo Ciclo</Button>
+        <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
+          <Select value={filterGestor} onValueChange={setFilterGestor}>
+            <SelectTrigger className="w-full sm:w-[180px] focus:ring-[#ea5543]">
+              <SelectValue placeholder="Gestor" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos Gestores</SelectItem>
+              {gestores.map((g) => (
+                <SelectItem key={g} value={g}>
+                  {g}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterCiclo} onValueChange={setFilterCiclo}>
+            <SelectTrigger className="w-full sm:w-[220px] focus:ring-[#ea5543]">
+              <SelectValue placeholder="Ciclo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos Ciclos</SelectItem>
+              {ciclos.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-full sm:w-[160px] focus:ring-[#ea5543]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos Status</SelectItem>
+              <SelectItem value="Pendente">Pendente</SelectItem>
+              <SelectItem value="Em Andamento">Em Andamento</SelectItem>
+              <SelectItem value="Concluída">Concluída</SelectItem>
+              <SelectItem value="Atrasada">Atrasada</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {cycles.map((cycle) => (
-          <Card
-            key={cycle.id}
-            className="group hover:shadow-md transition-all duration-300 border-l-4 hover:-translate-y-1"
-            style={{
-              borderLeftColor:
-                cycle.status === 'Concluída'
-                  ? '#10b981'
-                  : cycle.status === 'Atrasada'
-                    ? '#ef4444'
-                    : cycle.status === 'Em andamento'
-                      ? 'hsl(var(--primary))'
-                      : '#9ca3af',
-            }}
-          >
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-start mb-2">
-                {getStatusBadge(cycle.status)}
-                <Badge variant="outline" className="text-xs font-normal bg-background">
-                  {cycle.type}
-                </Badge>
-              </div>
-              <CardTitle className="text-lg leading-tight group-hover:text-primary transition-colors">
-                {cycle.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-4">
-              <p className="text-sm text-muted-foreground mb-4 line-clamp-2">{cycle.description}</p>
-
-              <div className="space-y-3">
-                <div className="flex items-center text-sm text-foreground/80">
-                  {getStatusIcon(cycle.status)}
-                  <span className="ml-2 font-medium">Prazo: {cycle.dueDate}</span>
-                </div>
-
-                {cycle.status !== 'Pendente' && (
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Taxa de Resposta</span>
-                      <span className="font-medium">{cycle.completion}%</span>
-                    </div>
-                    <div className="h-2 w-full bg-secondary/30 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary rounded-full transition-all duration-1000 ease-out"
-                        style={{
-                          width: `${cycle.completion}%`,
-                          backgroundColor: cycle.status === 'Concluída' ? '#10b981' : '',
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-            <CardFooter className="pt-0">
-              <Button
-                variant="ghost"
-                className="w-full justify-between text-primary hover:text-primary hover:bg-primary/5"
-              >
-                Ver Detalhes <ChevronRight className="h-4 w-4" />
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+        <div className="overflow-x-auto min-h-[400px]">
+          <Table className="min-w-[1000px]">
+            <TableHeader className="bg-muted/30">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-[#6b7280]">Colaborador</TableHead>
+                <TableHead className="text-[#6b7280]">Gestor</TableHead>
+                <TableHead className="text-[#6b7280]">Ciclo</TableHead>
+                <TableHead className="text-[#6b7280]">Data Início</TableHead>
+                <TableHead className="text-[#6b7280]">Data Fim</TableHead>
+                <TableHead className="text-[#6b7280]">Status</TableHead>
+                <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredData.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                    Nenhuma avaliação encontrada com os filtros aplicados.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredData.map((av) => (
+                  <TableRow key={av.id} className="hover:bg-muted/50 group transition-colors">
+                    <TableCell className="font-medium text-foreground">{av.colaborador}</TableCell>
+                    <TableCell className="text-muted-foreground">{av.gestor}</TableCell>
+                    <TableCell
+                      className="text-muted-foreground max-w-[200px] truncate"
+                      title={av.ciclo}
+                    >
+                      {av.ciclo}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{av.dataInicio}</TableCell>
+                    <TableCell className="text-muted-foreground">{av.dataFim}</TableCell>
+                    <TableCell>{getStatusBadge(av.status)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleOpenDialog(av, true)}
+                          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                          title="Visualizar"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleOpenDialog(av, false)}
+                          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                          title="Editar"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
+
+      <AvaliacaoDialog
+        avaliacao={selectedEval}
+        isOpen={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        isViewOnly={isViewOnly}
+        onSave={handleSave}
+      />
     </div>
   )
 }
