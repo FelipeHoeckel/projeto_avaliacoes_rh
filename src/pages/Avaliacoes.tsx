@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Eye, Edit2, Search } from 'lucide-react'
+import { ArrowLeft, Edit2, Search, Save, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -19,20 +19,18 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
+import { Textarea } from '@/components/ui/textarea'
 import { Avaliacao, mockAvaliacoes } from '@/mocks/avaliacoes'
-import { AvaliacaoDialog } from '@/components/avaliacoes/AvaliacaoDialog'
 
 export default function Avaliacoes() {
   const { toast } = useToast()
   const [data, setData] = useState<Avaliacao[]>(mockAvaliacoes)
+  const [view, setView] = useState<'list' | 'detail'>('list')
+  const [selectedEval, setSelectedEval] = useState<Avaliacao | null>(null)
+
   const [filterColab, setFilterColab] = useState('')
   const [filterGestor, setFilterGestor] = useState('Todos')
   const [filterCiclo, setFilterCiclo] = useState('Todos')
-  const [filterStatus, setFilterStatus] = useState('Todos')
-
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [selectedEval, setSelectedEval] = useState<Avaliacao | null>(null)
-  const [isViewOnly, setIsViewOnly] = useState(false)
 
   const gestores = useMemo(() => Array.from(new Set(data.map((d) => d.gestor))), [data])
   const ciclos = useMemo(() => Array.from(new Set(data.map((d) => d.ciclo))), [data])
@@ -42,50 +40,195 @@ export default function Avaliacoes() {
       const matchColab = d.colaborador.toLowerCase().includes(filterColab.toLowerCase())
       const matchGestor = filterGestor === 'Todos' || d.gestor === filterGestor
       const matchCiclo = filterCiclo === 'Todos' || d.ciclo === filterCiclo
-      const matchStatus = filterStatus === 'Todos' || d.status === filterStatus
-      return matchColab && matchGestor && matchCiclo && matchStatus
+      return matchColab && matchGestor && matchCiclo
     })
-  }, [data, filterColab, filterGestor, filterCiclo, filterStatus])
+  }, [data, filterColab, filterGestor, filterCiclo])
 
-  const handleOpenDialog = (av: Avaliacao, viewOnly: boolean) => {
-    setSelectedEval(av)
-    setIsViewOnly(viewOnly)
-    setDialogOpen(true)
+  const handleOpenDetail = (av: Avaliacao) => {
+    setSelectedEval(JSON.parse(JSON.stringify(av)))
+    setView('detail')
   }
 
-  const handleSave = (updated: Avaliacao) => {
-    setData((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
-    setDialogOpen(false)
+  const handleSave = () => {
+    if (!selectedEval) return
+    setData((prev) => prev.map((d) => (d.id === selectedEval.id ? selectedEval : d)))
+    setView('list')
     toast({
       title: 'Avaliação Salva',
-      description: 'As notas foram atualizadas com sucesso.',
+      description: 'As notas e observações foram atualizadas com sucesso.',
       className: 'bg-emerald-50 text-emerald-900 border-emerald-200',
     })
   }
 
+  const handleNotaChange = (dId: string, cId: string, value: string) => {
+    if (!selectedEval) return
+    const num = value === '' ? '' : Math.max(0, Math.min(10, Number(value)))
+    setSelectedEval((prev) => {
+      if (!prev) return prev
+      const newDimensoes = prev.dimensoes.map((d) => {
+        if (d.id === dId) {
+          const newCriterios = d.criterios.map((c) => {
+            if (c.id === cId) return { ...c, nota: num }
+            return c
+          })
+          return { ...d, criterios: newCriterios }
+        }
+        return d
+      })
+      return { ...prev, dimensoes: newDimensoes }
+    })
+  }
+
+  const handleObsChange = (dId: string, cId: string, value: string) => {
+    if (!selectedEval) return
+    setSelectedEval((prev) => {
+      if (!prev) return prev
+      const newDimensoes = prev.dimensoes.map((d) => {
+        if (d.id === dId) {
+          const newCriterios = d.criterios.map((c) => {
+            if (c.id === cId) return { ...c, observacao: value }
+            return c
+          })
+          return { ...d, criterios: newCriterios }
+        }
+        return d
+      })
+      return { ...prev, dimensoes: newDimensoes }
+    })
+  }
+
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'Em Andamento':
-        return (
-          <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none">
-            Em Andamento
-          </Badge>
-        )
-      case 'Concluída':
-        return (
-          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none">
-            Concluída
-          </Badge>
-        )
-      case 'Atrasada':
-        return (
-          <Badge className="bg-destructive/10 text-destructive hover:bg-destructive/20 border-none">
-            Atrasada
-          </Badge>
-        )
-      default:
-        return <Badge variant="secondary">Pendente</Badge>
+    if (status === 'Concluído') {
+      return (
+        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none flex items-center gap-1 w-fit">
+          <CheckCircle2 className="w-3 h-3" /> Concluído
+        </Badge>
+      )
     }
+    return (
+      <Badge className="bg-destructive/10 text-destructive hover:bg-destructive/20 border-none flex items-center gap-1 w-fit">
+        <AlertCircle className="w-3 h-3" /> Atrasado
+      </Badge>
+    )
+  }
+
+  if (view === 'detail' && selectedEval) {
+    return (
+      <div className="space-y-6 animate-fade-in pb-10">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setView('list')}
+            className="text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+              Detalhes da Avaliação
+            </h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Preencha as notas e observações para cada critério.
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-card border rounded-xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="grid grid-cols-2 md:flex md:gap-8 gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground font-medium">Colaborador</p>
+              <p className="font-semibold text-foreground">{selectedEval.colaborador}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground font-medium">Ciclo</p>
+              <p className="font-semibold text-foreground">{selectedEval.ciclo}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground font-medium">Data Limite</p>
+              <p className="font-semibold text-foreground">{selectedEval.dataLimite}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground font-medium mb-1">Status</p>
+              {getStatusBadge(selectedEval.status)}
+            </div>
+          </div>
+          <Button
+            onClick={handleSave}
+            className="bg-[#ea5543] hover:bg-[#ee725f] text-white shrink-0 shadow-sm transition-transform active:scale-[0.98]"
+          >
+            <Save className="w-4 h-4 mr-2" /> Salvar Avaliação
+          </Button>
+        </div>
+
+        <div className="space-y-8">
+          {selectedEval.dimensoes.map((dim) => (
+            <div key={dim.id} className="space-y-4">
+              <div className="flex items-center gap-3 border-b pb-2">
+                <div className="w-1.5 h-6 bg-[#ea5543] rounded-sm" />
+                <h3 className="text-lg font-semibold text-foreground">{dim.nome}</h3>
+                <Badge variant="secondary" className="bg-muted text-muted-foreground ml-auto">
+                  Peso da Dimensão: {dim.peso}%
+                </Badge>
+              </div>
+
+              <div className="grid gap-4">
+                {dim.criterios.map((crit) => (
+                  <div
+                    key={crit.id}
+                    className="bg-background border rounded-xl p-5 shadow-sm space-y-4 transition-colors hover:border-[#ea5543]/30"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-foreground text-base">{crit.titulo}</h4>
+                          <Badge
+                            variant="outline"
+                            className="text-xs text-muted-foreground border-muted-foreground/30"
+                          >
+                            Peso: {crit.peso}%
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{crit.descricao}</p>
+                      </div>
+
+                      <div className="flex flex-col items-center shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                          Nota (0-10)
+                        </span>
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            min="0"
+                            max="10"
+                            value={crit.nota ?? ''}
+                            onChange={(e) => handleNotaChange(dim.id, crit.id, e.target.value)}
+                            className="w-16 h-16 rounded-full text-center text-xl font-bold border-2 border-muted focus-visible:ring-[#ea5543] focus-visible:border-[#ea5543] bg-muted/20 hover:bg-muted/50 transition-colors [&::-webkit-inner-spin-button]:appearance-none"
+                            placeholder="-"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <span className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                        Observações / Justificativa
+                      </span>
+                      <Textarea
+                        placeholder="Adicione comentários sobre o desempenho neste critério..."
+                        value={crit.observacao ?? ''}
+                        onChange={(e) => handleObsChange(dim.id, crit.id, e.target.value)}
+                        className="resize-none min-h-[80px] focus-visible:ring-[#ea5543]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -137,18 +280,6 @@ export default function Avaliacoes() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-full sm:w-[160px] focus:ring-[#ea5543]">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Todos">Todos Status</SelectItem>
-              <SelectItem value="Pendente">Pendente</SelectItem>
-              <SelectItem value="Em Andamento">Em Andamento</SelectItem>
-              <SelectItem value="Concluída">Concluída</SelectItem>
-              <SelectItem value="Atrasada">Atrasada</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
@@ -160,8 +291,7 @@ export default function Avaliacoes() {
                 <TableHead className="text-[#6b7280]">Colaborador</TableHead>
                 <TableHead className="text-[#6b7280]">Gestor</TableHead>
                 <TableHead className="text-[#6b7280]">Ciclo</TableHead>
-                <TableHead className="text-[#6b7280]">Data Início</TableHead>
-                <TableHead className="text-[#6b7280]">Data Fim</TableHead>
+                <TableHead className="text-[#6b7280]">Data Limite</TableHead>
                 <TableHead className="text-[#6b7280]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -169,7 +299,7 @@ export default function Avaliacoes() {
             <TableBody>
               {filteredData.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                     Nenhuma avaliação encontrada com os filtros aplicados.
                   </TableCell>
                 </TableRow>
@@ -179,35 +309,22 @@ export default function Avaliacoes() {
                     <TableCell className="font-medium text-foreground">{av.colaborador}</TableCell>
                     <TableCell className="text-muted-foreground">{av.gestor}</TableCell>
                     <TableCell
-                      className="text-muted-foreground max-w-[200px] truncate"
+                      className="text-muted-foreground max-w-[250px] truncate"
                       title={av.ciclo}
                     >
                       {av.ciclo}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{av.dataInicio}</TableCell>
-                    <TableCell className="text-muted-foreground">{av.dataFim}</TableCell>
+                    <TableCell className="text-muted-foreground">{av.dataLimite}</TableCell>
                     <TableCell>{getStatusBadge(av.status)}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenDialog(av, true)}
-                          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                          title="Visualizar"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenDialog(av, false)}
-                          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                          title="Editar"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </Button>
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleOpenDetail(av)}
+                        className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20 font-medium opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                      >
+                        <Edit2 className="w-4 h-4 mr-2" /> Visualizar / Editar
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))
@@ -216,14 +333,6 @@ export default function Avaliacoes() {
           </Table>
         </div>
       </div>
-
-      <AvaliacaoDialog
-        avaliacao={selectedEval}
-        isOpen={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        isViewOnly={isViewOnly}
-        onSave={handleSave}
-      />
     </div>
   )
 }
