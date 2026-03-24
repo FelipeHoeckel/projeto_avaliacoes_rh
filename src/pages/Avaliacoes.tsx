@@ -190,6 +190,7 @@ export default function Avaliacoes() {
   }
 
   const getEvaluatedManager = (av: any) => {
+    if (!av) return null
     const colabId = av.colaborador_id
     const sectorId =
       colabSectorMap[colabId] || colaboradores.find((c) => c.id === colabId)?.setor_id
@@ -707,7 +708,7 @@ export default function Avaliacoes() {
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
                 </p>
-                {!getEvaluatedManager(selectedAvaliacao) && (
+                {selectedAvaliacao && !getEvaluatedManager(selectedAvaliacao) && (
                   <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     Atenção: Nenhum gestor responsável encontrado para este colaborador.
