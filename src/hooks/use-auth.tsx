@@ -38,14 +38,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let mounted = true
 
     const fetchProfile = async (userId: string) => {
-      const { data } = await supabase
-        .from('usuarios' as any)
-        .select('*')
-        .eq('id', userId)
-        .single()
-      if (mounted) {
-        setProfile(data as UserProfile)
-        setLoading(false)
+      try {
+        const { data, error } = await supabase
+          .from('usuarios' as any)
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle()
+
+        if (error) {
+          console.error('Error fetching profile:', error)
+        }
+
+        if (mounted) {
+          setProfile(data as UserProfile | null)
+          setLoading(false)
+        }
+      } catch (err) {
+        console.error('Exception fetching profile:', err)
+        if (mounted) {
+          setProfile(null)
+          setLoading(false)
+        }
       }
     }
 
