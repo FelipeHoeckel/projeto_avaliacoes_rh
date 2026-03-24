@@ -105,6 +105,7 @@ export type Database = {
       criterios_avaliacao: {
         Row: {
           created_at: string
+          descricao: string | null
           descritivo_funcao_id: string | null
           dimensao_id: string | null
           id: string
@@ -112,6 +113,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          descricao?: string | null
           descritivo_funcao_id?: string | null
           dimensao_id?: string | null
           id?: string
@@ -119,6 +121,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          descricao?: string | null
           descritivo_funcao_id?: string | null
           dimensao_id?: string | null
           id?: string
@@ -670,6 +673,7 @@ export const Constants = {
 //   dimensao_id: uuid (nullable)
 //   descritivo_funcao_id: uuid (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+//   descricao: text (nullable)
 // Table: criterios_avaliacao_colaborador
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
