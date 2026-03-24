@@ -48,7 +48,7 @@ export default function ColaboradoresTab() {
         const [colabRes, setorRes, cargoRes] = await Promise.all([
           supabase.from('colaboradores').select(`
             *,
-            setor:setores(id, nome),
+            setor:setores!colaboradores_setor_id_fkey(id, nome),
             cargo:descritivos_funcao(id, nome),
             historico_contratos(id, data_contratacao, data_desligamento)
           `),
