@@ -103,10 +103,12 @@ export type Database = {
           created_at: string
           eh_gestor: boolean
           email: string | null
+          gestor_id: string | null
           id: string
           last_evaluation_date: string | null
           nome: string
           setor_id: string | null
+          status: string
           telefone: string | null
         }
         Insert: {
@@ -115,10 +117,12 @@ export type Database = {
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
+          gestor_id?: string | null
           id?: string
           last_evaluation_date?: string | null
           nome: string
           setor_id?: string | null
+          status?: string
           telefone?: string | null
         }
         Update: {
@@ -127,10 +131,12 @@ export type Database = {
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
+          gestor_id?: string | null
           id?: string
           last_evaluation_date?: string | null
           nome?: string
           setor_id?: string | null
+          status?: string
           telefone?: string | null
         }
         Relationships: [
@@ -139,6 +145,13 @@ export type Database = {
             columns: ['cargo_id']
             isOneToOne: false
             referencedRelation: 'descritivos_funcao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'colaboradores_gestor_id_fkey'
+            columns: ['gestor_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
             referencedColumns: ['id']
           },
           {
@@ -852,6 +865,8 @@ export const Constants = {
 //   setor_id: uuid (nullable)
 //   eh_gestor: boolean (not null, default: false)
 //   last_evaluation_date: date (nullable)
+//   gestor_id: uuid (nullable)
+//   status: character varying (not null, default: 'Ativo'::character varying)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -964,6 +979,7 @@ export const Constants = {
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
+//   FOREIGN KEY colaboradores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY colaboradores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE SET NULL
 // Table: criterios_avaliacao
@@ -1459,6 +1475,7 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
+//   CREATE INDEX idx_colaboradores_gestor_id ON public.colaboradores USING btree (gestor_id)
 // Table: criterios_avaliacao
 //   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
 // Table: criterios_avaliacao_colaborador

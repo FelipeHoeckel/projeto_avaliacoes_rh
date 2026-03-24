@@ -104,8 +104,9 @@ export default function Avaliacoes() {
 
       const { data: cols } = await supabase
         .from('colaboradores')
-        .select('id, nome, eh_gestor')
+        .select('id, nome, eh_gestor, gestor_id')
         .order('nome')
+
       if (cols) setColaboradores(cols)
 
       let avQuery = supabase
@@ -119,7 +120,18 @@ export default function Avaliacoes() {
 
       if (profile.role !== 'Admin' && profile.role !== 'RH') {
         if (currentColabId) {
-          avQuery = avQuery.or(`colaborador_id.eq.${currentColabId},gestor_id.eq.${currentColabId}`)
+          const managedIds =
+            cols?.filter((c) => c.gestor_id === currentColabId).map((c) => c.id) || []
+          if (managedIds.length > 0) {
+            const managedIdsStr = managedIds.join(',')
+            avQuery = avQuery.or(
+              `colaborador_id.eq.${currentColabId},gestor_id.eq.${currentColabId},colaborador_id.in.(${managedIdsStr})`,
+            )
+          } else {
+            avQuery = avQuery.or(
+              `colaborador_id.eq.${currentColabId},gestor_id.eq.${currentColabId}`,
+            )
+          }
         } else {
           avQuery = avQuery.eq('id', '00000000-0000-0000-0000-000000000000')
         }
@@ -150,8 +162,11 @@ export default function Avaliacoes() {
   }
 
   const openEvaluation = async (avaliacao: any) => {
+    const colab = colaboradores.find((c) => c.id === avaliacao.colaborador_id)
+    const actualGestorId = avaliacao.gestor_id || colab?.gestor_id
+
     const canEdit =
-      profile?.role === 'Admin' || profile?.role === 'RH' || avaliacao.gestor_id === myColabId
+      profile?.role === 'Admin' || profile?.role === 'RH' || actualGestorId === myColabId
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
@@ -220,9 +235,16 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
+      // Ensure the correct gestor is saved if it was missing
+      const colab = colaboradores.find((c) => c.id === selectedAvaliacao.colaborador_id)
+      const actualGestorId = selectedAvaliacao.gestor_id || colab?.gestor_id
+
       await supabase
         .from('avaliacoes')
-        .update({ status: 'Concluído' })
+        .update({
+          status: 'Concluído',
+          gestor_id: actualGestorId,
+        })
         .eq('id', selectedAvaliacao.id)
 
       toast({
@@ -233,7 +255,7 @@ export default function Avaliacoes() {
 
       fetchData()
 
-      const updatedAv = { ...selectedAvaliacao, status: 'Concluído' }
+      const updatedAv = { ...selectedAvaliacao, status: 'Concluído', gestor_id: actualGestorId }
       setSelectedAvaliacao(updatedAv)
       setIsReadOnly(true)
       setActiveTab('resumo')
@@ -366,10 +388,13 @@ export default function Avaliacoes() {
     const sorted = [...scores].sort((a, b) => a.score - b.score)
     const lowest = sorted[0]
 
+    const colab = colaboradores.find((c) => c.id === selectedAvaliacao.colaborador_id)
+    const actualGestorId = selectedAvaliacao.gestor_id || colab?.gestor_id
+
     try {
       const { error } = await supabase.from('pdis' as any).insert({
         colaborador_id: selectedAvaliacao.colaborador_id,
-        gestor_id: selectedAvaliacao.gestor_id,
+        gestor_id: actualGestorId,
         objetivo: `Desenvolver competências em: ${lowest.name}`,
         descricao: `PDI gerado automaticamente a partir do ciclo ${selectedAvaliacao.ciclo}. Área de foco identificada com menor pontuação (${lowest.score.toFixed(1)}): ${lowest.name}.`,
         status: 'Em andamento',
@@ -393,7 +418,11 @@ export default function Avaliacoes() {
 
   const filteredAvaliacoes = avaliacoes.filter((av) => {
     if (filters.colaborador !== 'all' && av.colaborador_id !== filters.colaborador) return false
-    if (filters.gestor !== 'all' && av.gestor_id !== filters.gestor) return false
+
+    const colab = colaboradores.find((c) => c.id === av.colaborador_id)
+    const actualGestorId = av.gestor_id || colab?.gestor_id
+    if (filters.gestor !== 'all' && actualGestorId !== filters.gestor) return false
+
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
     return true
   })
@@ -518,17 +547,22 @@ export default function Avaliacoes() {
                 </TableRow>
               ) : (
                 filteredAvaliacoes.map((av) => {
+                  const colab = colaboradores.find((c) => c.id === av.colaborador_id)
+                  const actualGestorId = av.gestor_id || colab?.gestor_id
+                  const gestorNome =
+                    av.gestor?.nome || colaboradores.find((c) => c.id === actualGestorId)?.nome
+
+                  const isManagerOfColab = actualGestorId === myColabId
                   const canEditAv =
-                    (profile?.role === 'Admin' ||
-                      profile?.role === 'RH' ||
-                      av.gestor_id === myColabId) &&
+                    (profile?.role === 'Admin' || profile?.role === 'RH' || isManagerOfColab) &&
                     av.status !== 'Concluído'
+
                   return (
                     <TableRow key={av.id}>
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
                       <TableCell>
-                        {av.gestor?.nome ? (
-                          av.gestor.nome
+                        {gestorNome ? (
+                          gestorNome
                         ) : (
                           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 max-w-[200px] leading-tight shadow-sm">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -621,12 +655,14 @@ export default function Avaliacoes() {
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
                 </p>
-                {!selectedAvaliacao?.gestor_id && (
-                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    Atenção: Nenhum gestor responsável encontrado para este colaborador.
-                  </div>
-                )}
+                {!selectedAvaliacao?.gestor_id &&
+                  !colaboradores.find((c) => c.id === selectedAvaliacao?.colaborador_id)
+                    ?.gestor_id && (
+                    <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      Atenção: Nenhum gestor responsável encontrado para este colaborador.
+                    </div>
+                  )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
