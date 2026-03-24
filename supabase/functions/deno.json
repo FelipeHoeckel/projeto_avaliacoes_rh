@@ -2,7 +2,7 @@
   "_versions": {
     "audit-logger": 1,
     "manage-users": 1,
-    "auto-create-evaluation": 10,
+    "auto-create-evaluation": 11,
     "notify-deadlines": 4,
     "process-notifications": 2
   }

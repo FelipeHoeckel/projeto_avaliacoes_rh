@@ -108,18 +108,48 @@ Deno.serve(async (req: Request) => {
     let avisoGestor = null
 
     if (historico?.setor_id) {
-      // 2) Com o setor identificado, busque em colaboradores todos os que possuem setor_id igual e eh_gestor = true E status = 'Ativo'
+      // 2) Busque em colaboradores todos os que possuem setor_id igual e eh_gestor = true E status = 'Ativo'
+      // Aplicando a mesma validação avançada de Cadastros > Setores (baseada em histórico)
       const { data: gestores } = await supabase
         .from('colaboradores')
-        .select('id')
-        .eq('setor_id', historico.setor_id)
+        .select(`
+          id,
+          setor_id,
+          historico_contratos ( data_desligamento, data_contratacao ),
+          historico_setores ( setor_id, data_ingresso )
+        `)
         .eq('eh_gestor', true)
         .eq('status', 'Ativo')
-        .limit(1)
 
-      if (gestores && gestores.length > 0) {
-        // 3) Atribua o primeiro colaborador encontrado como gestor_id
-        gestorId = gestores[0].id
+      let validGestorId = null
+
+      if (gestores) {
+        for (const m of gestores) {
+          const sortedContracts = (m.historico_contratos || []).sort(
+            (a: any, b: any) =>
+              new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+          )
+
+          const isTerminated = sortedContracts.length > 0 && !!sortedContracts[0].data_desligamento
+
+          if (!isTerminated) {
+            const sortedSectors = (m.historico_setores || []).sort(
+              (a: any, b: any) =>
+                new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+            )
+            const latestSectorId = sortedSectors[0]?.setor_id || m.setor_id
+
+            // Verifica se o setor atual do gestor é o mesmo do colaborador
+            if (latestSectorId === historico.setor_id) {
+              validGestorId = m.id
+              break // 3) Atribua o primeiro colaborador encontrado como gestor_id
+            }
+          }
+        }
+      }
+
+      if (validGestorId) {
+        gestorId = validGestorId
       } else {
         // Se nenhum gestor for encontrado, deixe o campo vazio e registre um log de aviso
         avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'

@@ -109,7 +109,16 @@ export default function Avaliacoes() {
 
       const { data: cols } = await supabase
         .from('colaboradores')
-        .select('id, nome, eh_gestor, gestor_id, setor_id, status')
+        .select(`
+          id, 
+          nome, 
+          eh_gestor, 
+          gestor_id, 
+          setor_id, 
+          status,
+          historico_contratos ( data_desligamento, data_contratacao ),
+          historico_setores ( setor_id, data_ingresso )
+        `)
         .order('nome')
 
       if (cols) {
@@ -117,9 +126,24 @@ export default function Avaliacoes() {
 
         const managersMap: Record<string, { id: string; nome: string }> = {}
         const activeManagers = cols.filter((c) => c.eh_gestor && c.status === 'Ativo')
+
         activeManagers.forEach((m) => {
-          if (m.setor_id && !managersMap[m.setor_id]) {
-            managersMap[m.setor_id] = { id: m.id, nome: m.nome }
+          const sortedContracts = (m.historico_contratos || []).sort(
+            (a: any, b: any) =>
+              new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+          )
+          const isTerminated = sortedContracts.length > 0 && !!sortedContracts[0].data_desligamento
+
+          if (!isTerminated) {
+            const sortedSectors = (m.historico_setores || []).sort(
+              (a: any, b: any) =>
+                new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+            )
+            const latestSectorId = sortedSectors[0]?.setor_id || m.setor_id
+
+            if (latestSectorId && !managersMap[latestSectorId]) {
+              managersMap[latestSectorId] = { id: m.id, nome: m.nome }
+            }
           }
         })
         setActiveManagersMap(managersMap)
@@ -200,12 +224,21 @@ export default function Avaliacoes() {
       computedManager = activeManagersMap[sectorId]
     }
 
+    // Se já foi concluída, respeita o histórico exato do gestor que assinou.
+    if (av.status === 'Concluído' && av.gestor_id) {
+      const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
+      return { id: av.gestor_id, nome }
+    }
+
+    // Se está pendente, exibe o gestor ativo atual do setor
+    if (computedManager) return computedManager
+
     if (av.gestor_id) {
       const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
       return { id: av.gestor_id, nome }
     }
 
-    return computedManager
+    return null
   }
 
   const markNotificationAsRead = async (id: string) => {
