@@ -39,9 +39,10 @@ Deno.serve(async (req: Request) => {
       baseDate = new Date(contrato.data_contratacao)
     }
 
+    // 1) Busca em historico_setores o registro com MAX(data_ingresso) para identificar o setor atual do colaborador
     const { data: historico } = await supabase
       .from('historico_setores')
-      .select('data_ingresso')
+      .select('data_ingresso, setor_id')
       .eq('colaborador_id', colabId)
       .order('data_ingresso', { ascending: false })
       .limit(1)
@@ -103,25 +104,32 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Busca o gestor responsável diretamente do campo gestor_id do colaborador
     let gestorId = null
     let avisoGestor = null
 
-    if (record.gestor_id) {
-      const { data: gestor } = await supabase
+    if (historico?.setor_id) {
+      // 2) Com o setor identificado, busque em colaboradores todos os que possuem setor_id igual e eh_gestor = true E status = 'Ativo'
+      const { data: gestores } = await supabase
         .from('colaboradores')
-        .select('id, status')
-        .eq('id', record.gestor_id)
-        .maybeSingle()
+        .select('id')
+        .eq('setor_id', historico.setor_id)
+        .eq('eh_gestor', true)
+        .eq('status', 'Ativo')
+        .limit(1)
 
-      // Valida se o gestor existe e está ativo
-      if (gestor && gestor.status === 'Ativo') {
-        gestorId = gestor.id
+      if (gestores && gestores.length > 0) {
+        // 3) Atribua este colaborador como gestor_id
+        gestorId = gestores[0].id
       } else {
-        avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
+        // Se nenhum gestor for encontrado, deixe o campo vazio e registre um log de aviso
+        avisoGestor = 'Nenhum gestor ativo encontrado para o setor atual do colaborador.'
+        console.warn(
+          `[AVISO] Criação de avaliação: ${avisoGestor} | Colaborador ID: ${colabId} | Setor ID: ${historico.setor_id}`,
+        )
       }
     } else {
-      avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
+      avisoGestor = 'Colaborador não possui um setor atual definido no histórico.'
+      console.warn(`[AVISO] Criação de avaliação: ${avisoGestor} | Colaborador ID: ${colabId}`)
     }
 
     // A avaliação deve ser criada 30 dias ANTES da data_limite
@@ -160,6 +168,7 @@ Deno.serve(async (req: Request) => {
       },
     )
   } catch (err: any) {
+    console.error(`[ERRO] Falha ao criar avaliação: ${err.message}`)
     return new Response(JSON.stringify({ error: err.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
