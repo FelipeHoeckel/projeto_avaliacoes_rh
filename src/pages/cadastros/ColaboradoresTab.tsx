@@ -560,17 +560,17 @@ export default function ColaboradoresTab() {
       return
     }
 
-    if (formData.eh_gestor) {
-      const selectedCargo = cargos.find((c) => c.id === cargoHistFormData.descritivo_funcao_id)
-      if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
-        toast({
-          title: 'Atenção',
-          description: 'Colaboradores marcados como gestores só podem ter cargos de gestão.',
-          className:
-            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-        })
-        return
-      }
+    const selectedCargo = cargos.find((c) => c.id === cargoHistFormData.descritivo_funcao_id)
+    if (selectedCargo && selectedCargo.eh_cargo_gestao !== formData.eh_gestor) {
+      toast({
+        title: 'Atenção',
+        description: formData.eh_gestor
+          ? 'Colaboradores marcados como gestores só podem ter cargos de gestão.'
+          : 'Colaboradores não marcados como gestores não podem ter cargos de gestão.',
+        className:
+          'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+      })
+      return
     }
 
     setSaving(true)
@@ -967,7 +967,23 @@ export default function ColaboradoresTab() {
                             toast({
                               title: 'Atenção',
                               description:
-                                'Colaboradores marcados como gestores só podem ter cargos de gestão.',
+                                'O cargo atual do colaborador não é de gestão. Altere o histórico de cargos primeiro.',
+                              className:
+                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+                            })
+                            return
+                          }
+                        }
+
+                        if (!checked && latestFormCargo) {
+                          const selectedCargo = cargos.find(
+                            (c) => c.id === latestFormCargo.descritivo_funcao_id,
+                          )
+                          if (selectedCargo && selectedCargo.eh_cargo_gestao) {
+                            toast({
+                              title: 'Atenção',
+                              description:
+                                'O cargo atual do colaborador é de gestão. Altere o histórico de cargos primeiro.',
                               className:
                                 'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
                             })
@@ -1527,11 +1543,18 @@ export default function ColaboradoresTab() {
                   <SelectValue placeholder="Selecione um cargo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {cargos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
-                    </SelectItem>
-                  ))}
+                  {cargos
+                    .filter((c) => c.eh_cargo_gestao === formData.eh_gestor)
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome}
+                      </SelectItem>
+                    ))}
+                  {cargos.filter((c) => c.eh_cargo_gestao === formData.eh_gestor).length === 0 && (
+                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                      Nenhum cargo disponível.
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
