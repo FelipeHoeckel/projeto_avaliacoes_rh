@@ -163,6 +163,35 @@ export default function SetoresTab() {
     }
 
     setSaving(true)
+
+    // Validação: Verificar se o gestor já é responsável por outro setor
+    if (formData.gestor_id) {
+      let query = supabase.from('setores').select('id').eq('gestor_id', formData.gestor_id)
+
+      if (formData.id) {
+        query = query.neq('id', formData.id)
+      }
+
+      const { data: existingSectors, error: checkError } = await query
+
+      if (checkError) {
+        toast({ title: 'Erro', description: 'Falha ao validar gestor.', variant: 'destructive' })
+        setSaving(false)
+        return
+      }
+
+      if (existingSectors && existingSectors.length > 0) {
+        toast({
+          title: 'Atenção',
+          description:
+            'Este gestor já é responsável por outro setor. Um gestor pode ser responsável por apenas um setor.',
+          className: 'bg-[#ea5543] text-white border-none',
+        })
+        setSaving(false)
+        return
+      }
+    }
+
     const payload = {
       nome: formData.nome.trim(),
       setor_pai_id: formData.setor_pai_id,
