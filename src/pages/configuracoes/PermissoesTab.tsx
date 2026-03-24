@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { Save, Loader2, ShieldCheck, Filter } from 'lucide-react'
 import {
   Card,
@@ -27,143 +27,91 @@ import {
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
 interface UserPermission {
   id: string
   name: string
   role: string
   status: 'Ativo' | 'Inativo'
-  permissions: {
-    setores: boolean
-    colaboradores: boolean
-    descritivos: boolean
-    dimensoes: boolean
-    criterios: boolean
-    avaliacoes: boolean
-    pdi: boolean
-    pdc: boolean
-    relatorios: boolean
-  }
+  permissions: Record<string, boolean>
 }
 
-const mockUsers: UserPermission[] = [
-  {
-    id: '1',
-    name: 'João Silva',
-    role: 'Admin',
-    status: 'Ativo',
-    permissions: {
-      setores: true,
-      colaboradores: true,
-      descritivos: true,
-      dimensoes: true,
-      criterios: true,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: true,
-    },
-  },
-  {
-    id: '2',
-    name: 'Maria Souza',
-    role: 'RH',
-    status: 'Ativo',
-    permissions: {
-      setores: true,
-      colaboradores: true,
-      descritivos: true,
-      dimensoes: true,
-      criterios: true,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: true,
-    },
-  },
-  {
-    id: '3',
-    name: 'Carlos Eduardo',
-    role: 'Gestor',
-    status: 'Ativo',
-    permissions: {
-      setores: true,
-      colaboradores: true,
-      descritivos: true,
-      dimensoes: false,
-      criterios: true,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: true,
-    },
-  },
-  {
-    id: '4',
-    name: 'Ana Costa',
-    role: 'Colaborador',
-    status: 'Ativo',
-    permissions: {
-      setores: false,
-      colaboradores: false,
-      descritivos: true,
-      dimensoes: false,
-      criterios: false,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: false,
-    },
-  },
-  {
-    id: '5',
-    name: 'Pedro Alves',
-    role: 'Gestor',
-    status: 'Inativo',
-    permissions: {
-      setores: true,
-      colaboradores: true,
-      descritivos: true,
-      dimensoes: false,
-      criterios: true,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: true,
-    },
-  },
-  {
-    id: '6',
-    name: 'Beatriz Lima',
-    role: 'Colaborador',
-    status: 'Ativo',
-    permissions: {
-      setores: false,
-      colaboradores: false,
-      descritivos: true,
-      dimensoes: false,
-      criterios: false,
-      avaliacoes: true,
-      pdi: true,
-      pdc: true,
-      relatorios: false,
-    },
-  },
+const FEATURES = [
+  'setores',
+  'colaboradores',
+  'descritivos',
+  'dimensoes',
+  'criterios',
+  'avaliacoes',
+  'pdi',
+  'pdc',
+  'relatorios',
 ]
 
 export default function PermissoesTab() {
   const { toast } = useToast()
-  const [users, setUsers] = useState<UserPermission[]>(mockUsers)
+  const [users, setUsers] = useState<UserPermission[]>([])
+  const [originalUsers, setOriginalUsers] = useState<UserPermission[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
 
   const [filterRole, setFilterRole] = useState('Todos')
   const [filterStatus, setFilterStatus] = useState('Todos')
 
-  const handleToggle = (
-    userId: string,
-    feature: keyof UserPermission['permissions'],
-    value: boolean,
-  ) => {
+  const fetchPermissions = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const { data: usuariosData, error: uError } = await supabase
+        .from('usuarios' as any)
+        .select('*')
+        .order('nome')
+
+      if (uError) throw uError
+
+      const { data: permsData, error: pError } = await supabase
+        .from('permissoes_usuario' as any)
+        .select('*')
+        .is('setor_id', null)
+
+      if (pError) throw pError
+
+      const formattedData: UserPermission[] = (usuariosData || []).map((u: any) => {
+        const userPerms = (permsData || []).filter((p: any) => p.usuario_id === u.id)
+
+        const permissions: Record<string, boolean> = {}
+        FEATURES.forEach((feat) => {
+          const perm = userPerms.find((p: any) => p.funcionalidade === feat)
+          permissions[feat] = perm ? perm.permissao : false
+        })
+
+        return {
+          id: u.id,
+          name: u.nome,
+          role: u.role,
+          status: u.status ? 'Ativo' : 'Inativo',
+          permissions,
+        }
+      })
+
+      setUsers(formattedData)
+      setOriginalUsers(JSON.parse(JSON.stringify(formattedData))) // Deep copy for comparison
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao carregar',
+        description: error.message || 'Não foi possível carregar as permissões.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    fetchPermissions()
+  }, [fetchPermissions])
+
+  const handleToggle = (userId: string, feature: string, value: boolean) => {
     setUsers((prev) =>
       prev.map((user) => {
         if (user.id === userId) {
@@ -182,14 +130,57 @@ export default function PermissoesTab() {
 
   const handleSave = async () => {
     setIsSaving(true)
-    // Simulate API request
-    await new Promise((resolve) => setTimeout(resolve, 800))
-    setIsSaving(false)
 
-    toast({
-      title: 'Permissões atualizadas',
-      description: 'A matriz de permissões por usuário foi salva com sucesso.',
+    const changes: { usuario_id: string; funcionalidade: string; permissao: boolean }[] = []
+
+    users.forEach((user) => {
+      const original = originalUsers.find((ou) => ou.id === user.id)
+      if (!original) return
+
+      FEATURES.forEach((feat) => {
+        if (user.permissions[feat] !== original.permissions[feat]) {
+          changes.push({
+            usuario_id: user.id,
+            funcionalidade: feat,
+            permissao: user.permissions[feat],
+          })
+        }
+      })
     })
+
+    if (changes.length === 0) {
+      setIsSaving(false)
+      toast({ title: 'Sem alterações', description: 'Nenhuma permissão foi modificada.' })
+      return
+    }
+
+    try {
+      // Process updates sequentially or in parallel chunks
+      await Promise.all(
+        changes.map((change) =>
+          supabase.rpc('upsert_permissao' as any, {
+            p_usuario_id: change.usuario_id,
+            p_funcionalidade: change.funcionalidade,
+            p_permissao: change.permissao,
+          }),
+        ),
+      )
+
+      toast({
+        title: 'Permissões atualizadas',
+        description: 'A matriz de permissões foi salva com sucesso.',
+      })
+
+      setOriginalUsers(JSON.parse(JSON.stringify(users))) // Update baseline
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao salvar',
+        description: error.message || 'Ocorreu um erro ao atualizar as permissões no banco.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const filteredUsers = useMemo(() => {
@@ -217,7 +208,7 @@ export default function PermissoesTab() {
           </div>
           <Button
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || isLoading}
             className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto hidden sm:flex"
           >
             {isSaving ? (
@@ -234,7 +225,7 @@ export default function PermissoesTab() {
         <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
           <div className="flex items-center gap-2 w-full sm:w-[200px]">
             <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
-            <Select value={filterRole} onValueChange={setFilterRole}>
+            <Select value={filterRole} onValueChange={setFilterRole} disabled={isLoading}>
               <SelectTrigger className="focus:ring-[#ea5543]">
                 <SelectValue placeholder="Role" />
               </SelectTrigger>
@@ -248,7 +239,7 @@ export default function PermissoesTab() {
             </Select>
           </div>
           <div className="w-full sm:w-[200px]">
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <Select value={filterStatus} onValueChange={setFilterStatus} disabled={isLoading}>
               <SelectTrigger className="focus:ring-[#ea5543]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -266,21 +257,27 @@ export default function PermissoesTab() {
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead className="w-[200px] sticky left-0 bg-muted/30 z-10">Usuário</TableHead>
-                <TableHead className="text-center">Setores</TableHead>
-                <TableHead className="text-center">Colaboradores</TableHead>
-                <TableHead className="text-center">Descritivos</TableHead>
-                <TableHead className="text-center">Dimensões</TableHead>
-                <TableHead className="text-center">Critérios</TableHead>
-                <TableHead className="text-center">Avaliações</TableHead>
-                <TableHead className="text-center">PDI</TableHead>
-                <TableHead className="text-center">PDC</TableHead>
-                <TableHead className="text-center">Relatórios</TableHead>
+                {FEATURES.map((feat) => (
+                  <TableHead key={feat} className="text-center capitalize">
+                    {feat}
+                  </TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredUsers.length === 0 ? (
+              {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={FEATURES.length + 1} className="text-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-[#ea5543] mx-auto mb-2" />
+                    <p className="text-muted-foreground">Carregando permissões...</p>
+                  </TableCell>
+                </TableRow>
+              ) : filteredUsers.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={FEATURES.length + 1}
+                    className="text-center py-8 text-muted-foreground"
+                  >
                     Nenhum usuário encontrado com os filtros selecionados.
                   </TableCell>
                 </TableRow>
@@ -305,69 +302,15 @@ export default function PermissoesTab() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.setores}
-                        onCheckedChange={(c) => handleToggle(user.id, 'setores', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.colaboradores}
-                        onCheckedChange={(c) => handleToggle(user.id, 'colaboradores', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.descritivos}
-                        onCheckedChange={(c) => handleToggle(user.id, 'descritivos', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.dimensoes}
-                        onCheckedChange={(c) => handleToggle(user.id, 'dimensoes', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.criterios}
-                        onCheckedChange={(c) => handleToggle(user.id, 'criterios', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.avaliacoes}
-                        onCheckedChange={(c) => handleToggle(user.id, 'avaliacoes', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.pdi}
-                        onCheckedChange={(c) => handleToggle(user.id, 'pdi', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.pdc}
-                        onCheckedChange={(c) => handleToggle(user.id, 'pdc', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={user.permissions.relatorios}
-                        onCheckedChange={(c) => handleToggle(user.id, 'relatorios', c)}
-                        className="data-[state=checked]:bg-[#ea5543]"
-                      />
-                    </TableCell>
+                    {FEATURES.map((feat) => (
+                      <TableCell key={feat} className="text-center">
+                        <Switch
+                          checked={user.permissions[feat] || false}
+                          onCheckedChange={(c) => handleToggle(user.id, feat, c)}
+                          className="data-[state=checked]:bg-[#ea5543]"
+                        />
+                      </TableCell>
+                    ))}
                   </TableRow>
                 ))
               )}
@@ -378,7 +321,7 @@ export default function PermissoesTab() {
       <CardFooter className="px-4 md:px-6 pt-4 pb-6 sm:hidden border-t mt-4">
         <Button
           onClick={handleSave}
-          disabled={isSaving}
+          disabled={isSaving || isLoading}
           className="w-full bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
         >
           {isSaving ? (
