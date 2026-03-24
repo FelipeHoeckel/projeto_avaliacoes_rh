@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2 } from 'lucide-react'
+import { Plus, Search, MoreVertical, Edit2, Trash2, Loader2, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -52,6 +52,7 @@ export type Sector = {
   setor_pai_id: string | null
   ativo: boolean
   created_at?: string
+  gestorNome?: string | null
 }
 
 // Keeping a dummy export to avoid breaking ColaboradoresTab before it is updated
@@ -82,16 +83,62 @@ export default function SetoresTab() {
 
   const fetchSectors = async () => {
     setLoading(true)
-    const { data, error } = await supabase.from('setores').select('*').order('nome')
 
-    if (error) {
+    // Fetch sectors and active managers in parallel
+    const [resSectors, resManagers] = await Promise.all([
+      supabase.from('setores').select('*').order('nome'),
+      supabase
+        .from('colaboradores')
+        .select(`
+          id,
+          nome,
+          historico_contratos ( data_desligamento, data_contratacao ),
+          historico_setores ( setor_id, data_ingresso )
+        `)
+        .eq('eh_gestor', true),
+    ])
+
+    if (resSectors.error) {
       toast({
         title: 'Erro de Conexão',
         description: 'Não foi possível carregar a lista de setores.',
         variant: 'destructive',
       })
     } else {
-      setSectors(data || [])
+      const managerMap: Record<string, string> = {}
+
+      // Build a map of sector_id -> active manager name
+      if (resManagers.data) {
+        resManagers.data.forEach((m: any) => {
+          const sortedContracts = (m.historico_contratos || []).sort(
+            (a: any, b: any) =>
+              new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+          )
+
+          // A manager is active if they have no contract history or their latest contract is not terminated
+          const isTerminated = sortedContracts.length > 0 && !!sortedContracts[0].data_desligamento
+
+          if (!isTerminated) {
+            const sortedSectors = (m.historico_setores || []).sort(
+              (a: any, b: any) =>
+                new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+            )
+            const latestSectorId = sortedSectors[0]?.setor_id
+
+            if (latestSectorId) {
+              managerMap[latestSectorId] = m.nome
+            }
+          }
+        })
+      }
+
+      // Enrich sectors with their respective manager names
+      const enrichedSectors = (resSectors.data || []).map((s) => ({
+        ...s,
+        gestorNome: managerMap[s.id] || null,
+      }))
+
+      setSectors(enrichedSectors)
     }
     setLoading(false)
   }
@@ -276,6 +323,7 @@ export default function SetoresTab() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280]">Nome do Setor</TableHead>
                 <TableHead className="text-[#6b7280]">Pertence a (Setor Pai)</TableHead>
+                <TableHead className="text-[#6b7280]">Gestor Responsável</TableHead>
                 <TableHead className="text-[#6b7280] w-[150px]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280] w-[100px]">Ações</TableHead>
               </TableRow>
@@ -283,7 +331,7 @@ export default function SetoresTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center">
+                  <TableCell colSpan={5} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando setores...</span>
@@ -292,7 +340,7 @@ export default function SetoresTab() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center text-[#6b7280]">
+                  <TableCell colSpan={5} className="h-48 text-center text-[#6b7280]">
                     Nenhum setor encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -302,6 +350,16 @@ export default function SetoresTab() {
                     <TableCell className="font-medium text-foreground">{sector.nome}</TableCell>
                     <TableCell className="text-[#6b7280]">
                       {getParentName(sector.setor_pai_id)}
+                    </TableCell>
+                    <TableCell>
+                      {sector.gestorNome ? (
+                        <div className="flex items-center text-sm font-medium text-foreground gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-[#ea5543]" />
+                          {sector.gestorNome}
+                        </div>
+                      ) : (
+                        <span className="text-[#6b7280] text-sm">Sem gestor</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {sector.ativo ? (
