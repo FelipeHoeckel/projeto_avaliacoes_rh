@@ -1112,10 +1112,10 @@ export const Constants = {
 //     WITH CHECK: true
 // Table: notificacoes
 //   Policy "Colaboradores atualizam suas notificacoes" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
-//     WITH CHECK: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
+//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
+//     WITH CHECK: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
 //   Policy "Colaboradores veem suas notificacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
+//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
 // Table: pdis
 //   Policy "rls_pdis_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true

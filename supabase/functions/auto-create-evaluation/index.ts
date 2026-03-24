@@ -24,29 +24,45 @@ Deno.serve(async (req: Request) => {
 
     const colabId = record.id
 
-    // Fetch latest history to determine data_ingresso
+    // Calcula a data base (contratação ou mudança de setor mais recente)
+    let baseDate = new Date(record.created_at)
+
+    const { data: contrato } = await supabase
+      .from('historico_contratos')
+      .select('data_contratacao')
+      .eq('colaborador_id', colabId)
+      .order('data_contratacao', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (contrato?.data_contratacao) {
+      baseDate = new Date(contrato.data_contratacao)
+    }
+
     const { data: historico } = await supabase
       .from('historico_setores')
       .select('data_ingresso')
       .eq('colaborador_id', colabId)
       .order('data_ingresso', { ascending: false })
       .limit(1)
-      .single()
+      .maybeSingle()
 
-    let baseDate = new Date(record.created_at)
-    if (historico && historico.data_ingresso) {
-      baseDate = new Date(historico.data_ingresso)
+    if (historico?.data_ingresso) {
+      const sectorDate = new Date(historico.data_ingresso)
+      if (sectorDate > baseDate) {
+        baseDate = sectorDate
+      }
     }
 
     const now = new Date()
-    const diffTime = Math.abs(now.getTime() - baseDate.getTime())
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    const diffTime = now.getTime() - baseDate.getTime()
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
 
     let ciclo = '365 dias'
     if (diffDays < 30) ciclo = '30 dias'
     else if (diffDays <= 90) ciclo = '90 dias'
 
-    // Check duplicates for 365 days
+    // Verifica duplicação para ciclo de 365 dias
     if (ciclo === '365 dias') {
       const oneYearAgo = new Date()
       oneYearAgo.setFullYear(now.getFullYear() - 1)
@@ -69,7 +85,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Check if there is already a pending evaluation for this exact cycle
+    // Verifica se já existe avaliação pendente para o mesmo ciclo
     const { data: pendentes } = await supabase
       .from('avaliacoes')
       .select('id')
@@ -87,25 +103,42 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Get Gestor from Setor intelligently
+    // Busca o gestor responsável do setor (ativo e eh_gestor = true)
     let gestorId = null
+    let avisoGestor = null
+
     if (record.setor_id) {
-      // Look in the sector of the collaborator for someone who is a manager
-      const { data: gestor } = await supabase
+      const { data: gestores } = await supabase
         .from('colaboradores')
-        .select('id')
+        .select('id, eh_gestor, historico_contratos(data_desligamento)')
         .eq('setor_id', record.setor_id)
         .eq('eh_gestor', true)
-        .limit(1)
-        .maybeSingle()
 
-      if (gestor) {
-        gestorId = gestor.id
+      if (gestores && gestores.length > 0) {
+        const gestorAtivo = gestores.find((g) => {
+          if (!g.historico_contratos || g.historico_contratos.length === 0) return true
+          const isDesligado = g.historico_contratos.some(
+            (c: any) => c.data_desligamento !== null && new Date(c.data_desligamento) <= new Date(),
+          )
+          return !isDesligado
+        })
+
+        if (gestorAtivo) {
+          gestorId = gestorAtivo.id
+        } else {
+          avisoGestor = 'Nenhum gestor ativo encontrado para este setor.'
+        }
+      } else {
+        avisoGestor = 'Nenhum gestor responsável encontrado para este setor.'
       }
+    } else {
+      avisoGestor = 'Colaborador sem setor definido, gestor não atribuído.'
     }
 
+    // A avaliação deve ser criada 30 dias ANTES da data_limite
+    // Logo: data_limite = now + 30 dias
     const dataLimite = new Date()
-    dataLimite.setDate(now.getDate() + 15) // Give 15 days to complete
+    dataLimite.setDate(now.getDate() + 30)
 
     const { data: novaAvaliacao, error: insertError } = await supabase
       .from('avaliacoes')
@@ -121,15 +154,22 @@ Deno.serve(async (req: Request) => {
 
     if (insertError) throw insertError
 
-    // Update last_evaluation_date
+    // Atualiza data da última avaliação
     await supabase
       .from('colaboradores')
       .update({ last_evaluation_date: now.toISOString().split('T')[0] })
       .eq('id', colabId)
 
-    return new Response(JSON.stringify({ success: true, data: novaAvaliacao }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return new Response(
+      JSON.stringify({
+        success: true,
+        data: novaAvaliacao,
+        aviso: avisoGestor,
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
