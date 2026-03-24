@@ -1,11 +1,59 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import nodemailer from 'npm:nodemailer'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey)
+
+// Configuração SMTP do Outlook via Secrets
+const smtpHost = Deno.env.get('OUTLOOK_SMTP_HOST') || 'smtp.office365.com'
+const smtpPort = parseInt(Deno.env.get('OUTLOOK_SMTP_PORT') || '587')
+const smtpEmail = Deno.env.get('OUTLOOK_EMAIL') || ''
+const smtpPassword = Deno.env.get('OUTLOOK_PASSWORD') || ''
+
+const transporter = nodemailer.createTransport({
+  host: smtpHost,
+  port: smtpPort,
+  secure: smtpPort === 465,
+  requireTLS: true, // Necessário para Outlook/Office365
+  auth: {
+    user: smtpEmail,
+    pass: smtpPassword,
+  },
+})
+
+// Função auxiliar para gerar o template HTML
+const generateHtml = (titulo: string, mensagem: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${titulo}</title>
+</head>
+<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+    <div style="background-color: #ea5543; padding: 20px; text-align: center;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+    </div>
+    <div style="padding: 30px; color: #333333;">
+      <h2 style="color: #ea5543; margin-top: 0;">${titulo}</h2>
+      <p style="font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
+        ${mensagem}
+      </p>
+      <div style="text-align: center;">
+        <a href="https://dashboard-web-responsivo-bd4e1.goskip.app/avaliacoes" style="background-color: #ee725f; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block;">Acessar o Sistema</a>
+      </div>
+    </div>
+    <div style="background-color: #f9c3ad; padding: 15px; text-align: center; color: #ea5543; font-size: 12px;">
+      <p style="margin: 0;">Este é um e-mail automático. Por favor, não responda.</p>
+    </div>
+  </div>
+</body>
+</html>
+`
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -22,7 +70,8 @@ Deno.serve(async (req: Request) => {
         data_limite, 
         created_at,
         status,
-        colaboradores!avaliacoes_colaborador_id_fkey (nome)
+        colaborador:colaboradores!avaliacoes_colaborador_id_fkey (id, nome, email),
+        gestor:colaboradores!avaliacoes_gestor_id_fkey (id, nome, email)
       `)
       .eq('status', 'Pendente')
 
@@ -38,20 +87,21 @@ Deno.serve(async (req: Request) => {
     const startOfWeekISO = startOfWeek.toISOString()
 
     const notify = async (
-      usuario_id: string | null,
+      usuario: { id: string; email?: string | null } | null,
       colaborador_id: string,
       avaliacao_id: string,
       tipo: string,
       titulo: string,
       mensagem: string,
       periodo: 'diaria' | 'semanal' | 'unica',
+      colabNome: string,
     ) => {
-      if (!usuario_id) return
+      if (!usuario || !usuario.id) return
 
       let query = supabase
         .from('notificacoes')
         .select('id')
-        .eq('usuario_id', usuario_id)
+        .eq('usuario_id', usuario.id)
         .eq('avaliacao_id', avaliacao_id)
         .eq('tipo', tipo)
 
@@ -69,8 +119,9 @@ Deno.serve(async (req: Request) => {
       }
 
       if (!existing || existing.length === 0) {
+        // Criar notificação in-app
         await supabase.from('notificacoes').insert({
-          usuario_id,
+          usuario_id: usuario.id,
           colaborador_id,
           avaliacao_id,
           tipo,
@@ -81,6 +132,21 @@ Deno.serve(async (req: Request) => {
           lido: false,
           lida: false,
         })
+
+        // Enviar E-mail via SMTP se o e-mail estiver disponível e as credenciais configuradas
+        if (usuario.email && smtpEmail) {
+          try {
+            await transporter.sendMail({
+              from: `"RH - Avaliações" <${smtpEmail}>`,
+              to: usuario.email,
+              subject: `Avaliação Pendente - ${colabNome}`,
+              html: generateHtml(titulo, mensagem),
+            })
+            console.log(`Email enviado com sucesso para: ${usuario.email}`)
+          } catch (emailErr) {
+            console.error(`Falha ao enviar email para ${usuario.email}:`, emailErr)
+          }
+        }
       }
     }
 
@@ -88,9 +154,11 @@ Deno.serve(async (req: Request) => {
       const createdAt = new Date(av.created_at)
       const dataLimite = new Date(av.data_limite)
 
-      const colabNome = Array.isArray(av.colaboradores)
-        ? av.colaboradores[0]?.nome
-        : (av.colaboradores as any)?.nome || 'Colaborador'
+      // Garantir que os dados aninhados sejam lidos corretamente
+      const colabData = Array.isArray(av.colaborador) ? av.colaborador[0] : (av.colaborador as any)
+      const gestorData = Array.isArray(av.gestor) ? av.gestor[0] : (av.gestor as any)
+
+      const colabNome = colabData?.nome || 'Colaborador'
 
       const diffTimeCreated = now.getTime() - createdAt.getTime()
       const diffDaysCreated = diffTimeCreated / (1000 * 60 * 60 * 24)
@@ -101,83 +169,98 @@ Deno.serve(async (req: Request) => {
       // 1. Quando uma avaliação é criada (nas últimas 48h para garantir execução do cron)
       if (diffDaysCreated <= 2) {
         const titulo = 'Nova Avaliação Criada'
-        const msgGestor = `Uma nova avaliação para ${colabNome} foi criada e requer sua atenção.`
-        const msgColab = `Uma nova avaliação foi criada para você. Fique atento aos prazos.`
 
-        await notify(
-          av.gestor_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_criada',
-          titulo,
-          msgGestor,
-          'unica',
-        )
-        await notify(
-          av.colaborador_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_criada',
-          titulo,
-          msgColab,
-          'unica',
-        )
+        if (gestorData) {
+          await notify(
+            gestorData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_criada',
+            titulo,
+            `Uma nova avaliação para ${colabNome} foi criada e requer sua atenção.`,
+            'unica',
+            colabNome,
+          )
+        }
+
+        if (colabData) {
+          await notify(
+            colabData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_criada',
+            titulo,
+            `Uma nova avaliação foi criada para você. Fique atento aos prazos.`,
+            'unica',
+            colabNome,
+          )
+        }
       }
 
       // 2 & 3. Enquanto pendente
       if (diffDaysDeadline <= 7 && diffDaysDeadline >= 0) {
         // (3) Faltam <= 7 dias: diária para ambos
         const titulo = 'Avaliação Próxima do Vencimento'
-        const msgGestor = `A avaliação de ${colabNome} vence em ${diffDaysDeadline} dias.`
-        const msgColab = `Sua avaliação vence em ${diffDaysDeadline} dias. Não deixe para a última hora.`
 
-        await notify(
-          av.gestor_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_vencimento',
-          titulo,
-          msgGestor,
-          'diaria',
-        )
-        await notify(
-          av.colaborador_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_vencimento',
-          titulo,
-          msgColab,
-          'diaria',
-        )
+        if (gestorData) {
+          await notify(
+            gestorData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_vencimento',
+            titulo,
+            `A avaliação de ${colabNome} vence em ${diffDaysDeadline} dias.`,
+            'diaria',
+            colabNome,
+          )
+        }
+
+        if (colabData) {
+          await notify(
+            colabData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_vencimento',
+            titulo,
+            `Sua avaliação vence em ${diffDaysDeadline} dias. Não deixe para a última hora.`,
+            'diaria',
+            colabNome,
+          )
+        }
       } else if (diffDaysDeadline > 7) {
         // (2) Mais de 7 dias: gestor (diária), colaborador (semanal)
         const titulo = 'Avaliação Pendente'
-        const msgGestor = `A avaliação de ${colabNome} continua pendente.`
-        const msgColab = `Você tem uma avaliação pendente aguardando andamento.`
 
-        await notify(
-          av.gestor_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_pendente',
-          titulo,
-          msgGestor,
-          'diaria',
-        )
-        await notify(
-          av.colaborador_id,
-          av.colaborador_id,
-          av.id,
-          'avaliacao_pendente',
-          titulo,
-          msgColab,
-          'semanal',
-        )
+        if (gestorData) {
+          await notify(
+            gestorData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_pendente',
+            titulo,
+            `A avaliação de ${colabNome} continua pendente.`,
+            'diaria',
+            colabNome,
+          )
+        }
+
+        if (colabData) {
+          await notify(
+            colabData,
+            av.colaborador_id,
+            av.id,
+            'avaliacao_pendente',
+            titulo,
+            `Você tem uma avaliação pendente aguardando andamento.`,
+            'semanal',
+            colabNome,
+          )
+        }
       }
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Notificações processadas com sucesso.' }),
+      JSON.stringify({ success: true, message: 'Notificações e e-mails processados com sucesso.' }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,

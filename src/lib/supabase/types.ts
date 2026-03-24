@@ -1407,33 +1407,6 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION notify_pending_evaluation()
-//   CREATE OR REPLACE FUNCTION public.notify_pending_evaluation()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   BEGIN
-//       IF NEW.status = 'Pendente' AND (TG_OP = 'INSERT' OR OLD.status != 'Pendente') THEN
-//           INSERT INTO public.notificacoes (
-//               colaborador_id, titulo, mensagem, tipo, link,
-//               usuario_id, avaliacao_id, lido, data_criacao
-//           )
-//           VALUES (
-//               NEW.colaborador_id,
-//               'Avaliação Pendente',
-//               'Você possui uma nova avaliação de desempenho pendente. Por favor, acesse o painel para verificar.',
-//               'avaliacao_pendente',
-//               '/avaliacoes',
-//               NEW.colaborador_id,
-//               NEW.id,
-//               false,
-//               NOW()
-//           );
-//       END IF;
-//       RETURN NEW;
-//   END;
-//   $function$
-//
 // FUNCTION trigger_auto_eval_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_auto_eval_webhook()
 //    RETURNS trigger
@@ -1491,8 +1464,6 @@ export const Constants = {
 //
 
 // --- TRIGGERS ---
-// Table: avaliacoes
-//   trg_notify_pending_evaluation: CREATE TRIGGER trg_notify_pending_evaluation AFTER INSERT OR UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION notify_pending_evaluation()
 // Table: colaboradores
 //   on_colaborador_change_auto_eval: CREATE TRIGGER on_colaborador_change_auto_eval AFTER INSERT OR UPDATE OF setor_id ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_auto_eval_webhook()
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
