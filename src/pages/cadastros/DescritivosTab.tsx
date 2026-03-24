@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { Search, Edit2, Plus, Trash2, ShieldCheck, User, Loader2, MoreVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Table,
   TableBody,
@@ -56,6 +57,7 @@ type Dimension = {
 type Criterion = {
   id?: string
   titulo: string
+  descricao?: string
   dimensao_id: string
   dimensoes_avaliacao?: { nome: string }
 }
@@ -114,7 +116,11 @@ export default function DescritivosTab() {
 
   // Criteria Dialog
   const [isCritDialogOpen, setIsCritDialogOpen] = useState(false)
-  const [critFormData, setCritFormData] = useState<Criterion>({ titulo: '', dimensao_id: '' })
+  const [critFormData, setCritFormData] = useState<Criterion>({
+    titulo: '',
+    descricao: '',
+    dimensao_id: '',
+  })
   const [critToDelete, setCritToDelete] = useState<string | null>(null)
 
   const fetchData = async () => {
@@ -244,6 +250,7 @@ export default function DescritivosTab() {
         .filter((c) => !c.id || c.id.startsWith('new-'))
         .map((c) => ({
           titulo: c.titulo,
+          descricao: c.descricao || null,
           dimensao_id: c.dimensao_id,
           descritivo_funcao_id: descId,
         }))
@@ -253,6 +260,7 @@ export default function DescritivosTab() {
         .map((c) => ({
           id: c.id,
           titulo: c.titulo,
+          descricao: c.descricao || null,
           dimensao_id: c.dimensao_id,
           descritivo_funcao_id: descId,
         }))
@@ -311,7 +319,11 @@ export default function DescritivosTab() {
 
   const handleSaveCrit = () => {
     if (!critFormData.titulo || !critFormData.dimensao_id) {
-      toast({ title: 'Atenção', description: 'Preencha todos os campos.', variant: 'destructive' })
+      toast({
+        title: 'Atenção',
+        description: 'Preencha todos os campos obrigatórios.',
+        variant: 'destructive',
+      })
       return
     }
 
@@ -682,7 +694,7 @@ export default function DescritivosTab() {
                   <Button
                     type="button"
                     onClick={() => {
-                      setCritFormData({ titulo: '', dimensao_id: '' })
+                      setCritFormData({ titulo: '', descricao: '', dimensao_id: '' })
                       setIsCritDialogOpen(true)
                     }}
                     className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
@@ -744,6 +756,7 @@ export default function DescritivosTab() {
                                     setCritFormData({
                                       id: crit.id,
                                       titulo: crit.titulo,
+                                      descricao: crit.descricao || '',
                                       dimensao_id: crit.dimensao_id,
                                     })
                                     setIsCritDialogOpen(true)
@@ -803,7 +816,9 @@ export default function DescritivosTab() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Título do Critério</Label>
+              <Label>
+                Título do Critério <span className="text-[#ea5543]">*</span>
+              </Label>
               <Input
                 placeholder="Ex: Qualidade de Entrega"
                 value={critFormData.titulo}
@@ -812,7 +827,18 @@ export default function DescritivosTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Dimensão Associada</Label>
+              <Label>Descrição</Label>
+              <Textarea
+                placeholder="Descreva o critério em detalhes..."
+                value={critFormData.descricao || ''}
+                onChange={(e) => setCritFormData({ ...critFormData, descricao: e.target.value })}
+                className="focus-visible:ring-[#ea5543] min-h-[100px]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>
+                Dimensão Associada <span className="text-[#ea5543]">*</span>
+              </Label>
               <Select
                 value={critFormData.dimensao_id}
                 onValueChange={(val) => setCritFormData({ ...critFormData, dimensao_id: val })}
