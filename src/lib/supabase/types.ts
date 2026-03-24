@@ -368,6 +368,48 @@ export type Database = {
           },
         ]
       }
+      permissoes_usuario: {
+        Row: {
+          created_at: string
+          funcionalidade: string
+          id: string
+          permissao: boolean
+          setor_id: string | null
+          usuario_id: string
+        }
+        Insert: {
+          created_at?: string
+          funcionalidade: string
+          id?: string
+          permissao?: boolean
+          setor_id?: string | null
+          usuario_id: string
+        }
+        Update: {
+          created_at?: string
+          funcionalidade?: string
+          id?: string
+          permissao?: boolean
+          setor_id?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'permissoes_usuario_setor_id_fkey'
+            columns: ['setor_id']
+            isOneToOne: false
+            referencedRelation: 'setores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'permissoes_usuario_usuario_id_fkey'
+            columns: ['usuario_id']
+            isOneToOne: false
+            referencedRelation: 'usuarios'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       setores: {
         Row: {
           ativo: boolean
@@ -442,7 +484,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      upsert_permissao: {
+        Args: {
+          p_funcionalidade: string
+          p_permissao: boolean
+          p_usuario_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -658,6 +707,13 @@ export const Constants = {
 //   setor_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: permissoes_usuario
+//   id: uuid (not null, default: gen_random_uuid())
+//   usuario_id: uuid (not null)
+//   setor_id: uuid (nullable)
+//   funcionalidade: character varying (not null)
+//   permissao: boolean (not null, default: false)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: setores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -705,6 +761,10 @@ export const Constants = {
 //   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
+// Table: permissoes_usuario
+//   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
+//   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 // Table: setores
 //   FOREIGN KEY setores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
@@ -799,6 +859,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to update historico_setores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: permissoes_usuario
+//   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//   Policy "Admins deletam" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//   Policy "Admins inserem" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
 // Table: setores
 //   Policy "Allow authenticated users to delete setores" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -916,6 +986,28 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION upsert_permissao(uuid, character varying, boolean)
+//   CREATE OR REPLACE FUNCTION public.upsert_permissao(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean)
+//    RETURNS void
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//       v_id UUID;
+//   BEGIN
+//       SELECT id INTO v_id FROM public.permissoes_usuario
+//       WHERE usuario_id = p_usuario_id AND funcionalidade = p_funcionalidade AND setor_id IS NULL;
+//
+//       IF v_id IS NOT NULL THEN
+//           UPDATE public.permissoes_usuario
+//           SET permissao = p_permissao
+//           WHERE id = v_id;
+//       ELSE
+//           INSERT INTO public.permissoes_usuario (usuario_id, funcionalidade, permissao)
+//           VALUES (p_usuario_id, p_funcionalidade, p_permissao);
+//       END IF;
+//   END;
+//   $function$
+//
 
 // --- TRIGGERS ---
 // Table: colaboradores
@@ -932,6 +1024,8 @@ export const Constants = {
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: permissoes_usuario
+//   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: setores
 //   trg_audit_setores: CREATE TRIGGER trg_audit_setores AFTER INSERT OR DELETE OR UPDATE ON public.setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 
@@ -958,6 +1052,8 @@ export const Constants = {
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
+// Table: permissoes_usuario
+//   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: setores
 //   CREATE INDEX idx_setores_ativo ON public.setores USING btree (ativo)
 //   CREATE INDEX idx_setores_nome ON public.setores USING btree (nome)

@@ -24,7 +24,7 @@ const UnauthorizedRedirect = () => {
     toast({
       title: 'Acesso Negado',
       description: 'Você não tem permissão para acessar esta página.',
-      variant: 'destructive',
+      className: 'bg-[#ea5543] text-white border-none',
     })
   }, [toast])
 
