@@ -469,39 +469,68 @@ export type Database = {
       }
       notificacoes: {
         Row: {
+          avaliacao_id: string | null
           colaborador_id: string
           created_at: string
+          data_criacao: string | null
+          data_leitura: string | null
           id: string
           lida: boolean
+          lido: boolean | null
           link: string | null
           mensagem: string
           tipo: string
           titulo: string
+          usuario_id: string | null
         }
         Insert: {
+          avaliacao_id?: string | null
           colaborador_id: string
           created_at?: string
+          data_criacao?: string | null
+          data_leitura?: string | null
           id?: string
           lida?: boolean
+          lido?: boolean | null
           link?: string | null
           mensagem: string
           tipo?: string
           titulo: string
+          usuario_id?: string | null
         }
         Update: {
+          avaliacao_id?: string | null
           colaborador_id?: string
           created_at?: string
+          data_criacao?: string | null
+          data_leitura?: string | null
           id?: string
           lida?: boolean
+          lido?: boolean | null
           link?: string | null
           mensagem?: string
           tipo?: string
           titulo?: string
+          usuario_id?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: 'notificacoes_avaliacao_id_fkey'
+            columns: ['avaliacao_id']
+            isOneToOne: false
+            referencedRelation: 'avaliacoes'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'notificacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'notificacoes_usuario_id_fkey'
+            columns: ['usuario_id']
             isOneToOne: false
             referencedRelation: 'colaboradores'
             referencedColumns: ['id']
@@ -936,6 +965,11 @@ export const Constants = {
 //   tipo: character varying (not null, default: 'sistema'::character varying)
 //   link: character varying (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+//   avaliacao_id: uuid (nullable)
+//   usuario_id: uuid (nullable)
+//   lido: boolean (nullable, default: false)
+//   data_criacao: timestamp with time zone (nullable, default: now())
+//   data_leitura: timestamp with time zone (nullable)
 // Table: pdis
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1010,8 +1044,10 @@ export const Constants = {
 //   FOREIGN KEY notas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
 //   PRIMARY KEY notas_avaliacao_pkey: PRIMARY KEY (id)
 // Table: notificacoes
+//   FOREIGN KEY notificacoes_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
 //   FOREIGN KEY notificacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY notificacoes_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY notificacoes_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 // Table: pdis
 //   FOREIGN KEY pdis_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY pdis_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
@@ -1128,10 +1164,10 @@ export const Constants = {
 //     WITH CHECK: true
 // Table: notificacoes
 //   Policy "Colaboradores atualizam suas notificacoes" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
-//     WITH CHECK: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
+//     USING: ((usuario_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))))
+//     WITH CHECK: ((usuario_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))))
 //   Policy "Colaboradores veem suas notificacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text)))
+//     USING: ((usuario_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))))
 // Table: pdis
 //   Policy "rls_pdis_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1189,21 +1225,27 @@ export const Constants = {
 //             AND a.gestor_id IS NOT NULL
 //             AND a.data_limite = CURRENT_DATE + INTERVAL '7 days'
 //       LOOP
-//           -- Prevent duplicate notifications for the same day/evaluation
+//           -- Previne notificações duplicadas checando também o usuario_id e avaliacao_id
 //           IF NOT EXISTS (
 //               SELECT 1 FROM public.notificacoes
-//               WHERE colaborador_id = av.gestor_id
-//                 AND titulo = 'Avaliação Próxima do Vencimento'
-//                 AND mensagem LIKE '%' || av.colab_nome || '%'
-//                 AND created_at >= CURRENT_DATE
+//               WHERE (usuario_id = av.gestor_id OR colaborador_id = av.gestor_id)
+//                 AND tipo = 'avaliacao_vencimento'
+//                 AND avaliacao_id = av.id
 //           ) THEN
-//               INSERT INTO public.notificacoes (colaborador_id, titulo, mensagem, tipo, link)
+//               INSERT INTO public.notificacoes (
+//                   colaborador_id, titulo, mensagem, tipo, link,
+//                   usuario_id, avaliacao_id, lido, data_criacao
+//               )
 //               VALUES (
 //                   av.gestor_id,
 //                   'Avaliação Próxima do Vencimento',
 //                   'A avaliação do colaborador ' || av.colab_nome || ' vence em 7 dias (' || to_char(av.data_limite, 'DD/MM/YYYY') || ').',
-//                   'aviso',
-//                   '/avaliacoes'
+//                   'avaliacao_vencimento',
+//                   '/avaliacoes',
+//                   av.gestor_id,
+//                   av.id,
+//                   false,
+//                   NOW()
 //               );
 //           END IF;
 //       END LOOP;
@@ -1372,13 +1414,20 @@ export const Constants = {
 //   AS $function$
 //   BEGIN
 //       IF NEW.status = 'Pendente' AND (TG_OP = 'INSERT' OR OLD.status != 'Pendente') THEN
-//           INSERT INTO public.notificacoes (colaborador_id, titulo, mensagem, tipo, link)
+//           INSERT INTO public.notificacoes (
+//               colaborador_id, titulo, mensagem, tipo, link,
+//               usuario_id, avaliacao_id, lido, data_criacao
+//           )
 //           VALUES (
 //               NEW.colaborador_id,
 //               'Avaliação Pendente',
 //               'Você possui uma nova avaliação de desempenho pendente. Por favor, acesse o painel para verificar.',
-//               'pendencia',
-//               '/avaliacoes'
+//               'avaliacao_pendente',
+//               '/avaliacoes',
+//               NEW.colaborador_id,
+//               NEW.id,
+//               false,
+//               NOW()
 //           );
 //       END IF;
 //       RETURN NEW;
@@ -1497,6 +1546,7 @@ export const Constants = {
 // Table: notificacoes
 //   CREATE INDEX idx_notificacoes_colaborador ON public.notificacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_notificacoes_lida ON public.notificacoes USING btree (lida)
+//   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: setores
