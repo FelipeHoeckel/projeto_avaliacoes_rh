@@ -410,6 +410,33 @@ export type Database = {
           },
         ]
       }
+      usuarios: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          nome: string
+          role: string
+          status: boolean
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id: string
+          nome: string
+          role?: string
+          status?: boolean
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          nome?: string
+          role?: string
+          status?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -638,6 +665,13 @@ export const Constants = {
 //   ativo: boolean (not null, default: true)
 //   created_at: timestamp with time zone (not null, default: now())
 //   gestor_id: uuid (nullable)
+// Table: usuarios
+//   id: uuid (not null)
+//   nome: character varying (not null)
+//   email: character varying (not null)
+//   role: character varying (not null, default: 'Colaborador'::character varying)
+//   status: boolean (not null, default: true)
+//   created_at: timestamp with time zone (not null, default: now())
 
 // --- CONSTRAINTS ---
 // Table: audit_log
@@ -675,6 +709,9 @@ export const Constants = {
 //   FOREIGN KEY setores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
+// Table: usuarios
+//   FOREIGN KEY usuarios_id_fkey: FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
+//   PRIMARY KEY usuarios_pkey: PRIMARY KEY (id)
 
 // --- ROW LEVEL SECURITY POLICIES ---
 // Table: audit_log
@@ -772,6 +809,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to update setores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: usuarios
+//   Policy "Allow authenticated to delete usuarios" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated to insert usuarios" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated to update usuarios" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read usuarios" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
 
 // --- DATABASE FUNCTIONS ---
 // FUNCTION fn_audit_logger()
