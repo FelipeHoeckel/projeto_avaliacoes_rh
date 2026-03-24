@@ -98,7 +98,11 @@ export default function DashboardTab() {
             vencidos++
           }
         })
-        hasActiveContract ? ativos++ : inativos++
+        if (hasActiveContract) {
+          ativos++
+        } else {
+          inativos++
+        }
       }
       const sectorName = c.setor?.nome || 'Sem Setor'
       counts[sectorName] = (counts[sectorName] || 0) + 1
