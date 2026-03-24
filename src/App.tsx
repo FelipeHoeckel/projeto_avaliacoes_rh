@@ -3,6 +3,9 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
+import { useEffect } from 'react'
+
 import Login from './pages/Login'
 import Index from './pages/Index'
 import NotFound from './pages/NotFound'
@@ -14,8 +17,28 @@ import PDC from './pages/PDC'
 import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth()
+const UnauthorizedRedirect = () => {
+  const { toast } = useToast()
+
+  useEffect(() => {
+    toast({
+      title: 'Acesso Negado',
+      description: 'Você não tem permissão para acessar esta página.',
+      variant: 'destructive',
+    })
+  }, [toast])
+
+  return <Navigate to="/" replace />
+}
+
+const ProtectedRoute = ({
+  children,
+  allowedRoles,
+}: {
+  children: React.ReactNode
+  allowedRoles?: string[]
+}) => {
+  const { user, profile, loading } = useAuth()
 
   if (loading) {
     return (
@@ -26,6 +49,10 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (!user) return <Navigate to="/login" replace />
+
+  if (allowedRoles && profile && !allowedRoles.includes(profile.role)) {
+    return <UnauthorizedRedirect />
+  }
 
   return <>{children}</>
 }
@@ -49,12 +76,54 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       >
-        <Route path="/cadastros" element={<Cadastros />} />
-        <Route path="/avaliacoes" element={<Avaliacoes />} />
-        <Route path="/pdi" element={<PDI />} />
-        <Route path="/pdc" element={<PDC />} />
-        <Route path="/relatorios" element={<Relatorios />} />
-        <Route path="/configuracoes" element={<Configuracoes />} />
+        <Route
+          path="/cadastros"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+              <Cadastros />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/avaliacoes"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+              <Avaliacoes />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pdi"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+              <PDI />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pdc"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+              <PDC />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/relatorios"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+              <Relatorios />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/configuracoes"
+          element={
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+              <Configuracoes />
+            </ProtectedRoute>
+          }
+        />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
