@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
@@ -32,8 +32,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BellRing, Calculator, CheckCircle2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
 
 export default function Avaliacoes() {
   const { toast } = useToast()
@@ -50,6 +52,9 @@ export default function Avaliacoes() {
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<any>(null)
   const [notas, setNotas] = useState<Record<string, { nota: number; observacao: string }>>({})
   const [isReadOnly, setIsReadOnly] = useState(false)
+
+  const [activeTab, setActiveTab] = useState('avaliacao')
+  const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   useEffect(() => {
     if (profile) {
@@ -140,10 +145,10 @@ export default function Avaliacoes() {
     const canEdit =
       profile?.role === 'Admin' || profile?.role === 'RH' || avaliacao.gestor_id === myColabId
 
-    // Always readonly if it's already completed
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
     setNotas({})
+    setActiveTab(avaliacao.status === 'Concluído' ? 'resumo' : 'avaliacao')
 
     const { data: existingNotas } = await supabase
       .from('notas_avaliacao')
@@ -156,6 +161,17 @@ export default function Avaliacoes() {
         notasMap[n.criterio_id] = { nota: n.nota, observacao: n.observacao || '' }
       })
       setNotas(notasMap)
+    }
+
+    if (avaliacao.status === 'Concluído') {
+      const { data: hist } = await supabase
+        .from('avaliacoes')
+        .select('*, notas:notas_avaliacao(*)')
+        .eq('colaborador_id', avaliacao.colaborador_id)
+        .eq('status', 'Concluído')
+        .order('data_limite', { ascending: true })
+
+      if (hist) setHistoricoAvaliacoes(hist)
     }
   }
 
@@ -195,7 +211,6 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
-      // Automatically complete the evaluation when fully saved
       await supabase
         .from('avaliacoes')
         .update({ status: 'Concluído' })
@@ -207,8 +222,21 @@ export default function Avaliacoes() {
         className: 'bg-[#2ecc71] text-white border-none',
       })
 
-      setSelectedAvaliacao(null)
       fetchData()
+
+      const updatedAv = { ...selectedAvaliacao, status: 'Concluído' }
+      setSelectedAvaliacao(updatedAv)
+      setIsReadOnly(true)
+      setActiveTab('resumo')
+
+      const { data: hist } = await supabase
+        .from('avaliacoes')
+        .select('*, notas:notas_avaliacao(*)')
+        .eq('colaborador_id', updatedAv.colaborador_id)
+        .eq('status', 'Concluído')
+        .order('data_limite', { ascending: true })
+
+      if (hist) setHistoricoAvaliacoes(hist)
     } catch (error) {
       toast({ title: 'Erro ao salvar', variant: 'destructive' })
     }
@@ -279,6 +307,79 @@ export default function Avaliacoes() {
       }
     })
     return totalWeight > 0 ? totalWeightedScore / totalWeight : 0
+  }
+
+  const getDimensionScoresData = () => {
+    const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
+    return validDims.map((d) => ({
+      name: d.nome,
+      id: d.id,
+      score: Number(getDimensionScore(d.id).toFixed(1)),
+    }))
+  }
+
+  const getHistoricalData = () => {
+    return historicoAvaliacoes.map((av) => {
+      let totalWeightedScore = 0
+      let totalWeight = 0
+      const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
+
+      validDims.forEach((d) => {
+        const crits = criterios.filter((c) => c.dimensao_id === d.id)
+        let filledCount = 0
+        const sum = crits.reduce((acc, c) => {
+          const notaObj = av.notas?.find((n: any) => n.criterio_id === c.id)
+          const notaVal = notaObj?.nota || 0
+          if (notaVal > 0) filledCount++
+          return acc + notaVal
+        }, 0)
+        const dimScore = filledCount > 0 ? sum / filledCount : 0
+
+        if (dimScore > 0) {
+          totalWeightedScore += dimScore * (d.peso || 0)
+          totalWeight += d.peso || 0
+        }
+      })
+
+      return {
+        ciclo: av.ciclo,
+        data: new Date(av.data_limite).toLocaleDateString('pt-BR'),
+        pontuacao: totalWeight > 0 ? Number((totalWeightedScore / totalWeight).toFixed(1)) : 0,
+      }
+    })
+  }
+
+  const handleGeneratePDI = async () => {
+    if (!selectedAvaliacao) return
+    const scores = getDimensionScoresData()
+    if (scores.length === 0) return
+
+    const sorted = [...scores].sort((a, b) => a.score - b.score)
+    const lowest = sorted[0]
+
+    try {
+      const { error } = await supabase.from('pdis' as any).insert({
+        colaborador_id: selectedAvaliacao.colaborador_id,
+        gestor_id: selectedAvaliacao.gestor_id,
+        objetivo: `Desenvolver competências em: ${lowest.name}`,
+        descricao: `PDI gerado automaticamente a partir do ciclo ${selectedAvaliacao.ciclo}. Área de foco identificada com menor pontuação (${lowest.score.toFixed(1)}): ${lowest.name}.`,
+        status: 'Em andamento',
+        progresso: 0,
+        data_limite: new Date(new Date().setMonth(new Date().getMonth() + 3))
+          .toISOString()
+          .split('T')[0],
+      })
+
+      if (error) throw error
+
+      toast({
+        title: 'PDI Gerado com Sucesso',
+        description: `Um Plano de Desenvolvimento para '${lowest.name}' foi criado.`,
+        className: 'bg-[#2ecc71] text-white border-none',
+      })
+    } catch (error) {
+      toast({ title: 'Erro ao gerar PDI', variant: 'destructive' })
+    }
   }
 
   const filteredAvaliacoes = avaliacoes.filter((av) => {
@@ -461,7 +562,7 @@ export default function Avaliacoes() {
 
       <Dialog open={!!selectedAvaliacao} onOpenChange={(o) => !o && setSelectedAvaliacao(null)}>
         <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="p-6 border-b bg-white">
+          <DialogHeader className="p-6 border-b bg-white pb-4">
             <div className="flex items-start justify-between">
               <div>
                 <DialogTitle className="text-2xl text-[#ea5543] flex items-center gap-3">
@@ -477,8 +578,8 @@ export default function Avaliacoes() {
                 </DialogTitle>
                 <DialogDescription className="mt-2 text-base">
                   {isReadOnly
-                    ? 'Você está visualizando esta avaliação. Edição desabilitada.'
-                    : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva com todas as notas.`}
+                    ? 'Você está visualizando os detalhes desta avaliação.'
+                    : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva.`}
                 </DialogDescription>
                 <p className="text-sm text-muted-foreground mt-1">
                   Ciclo: <strong>{selectedAvaliacao?.ciclo}</strong> | Data Limite:{' '}
@@ -504,155 +605,201 @@ export default function Avaliacoes() {
             </div>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 p-6 bg-slate-50/50">
-            <div className="space-y-8 pb-8">
-              {dimensoes.map((dim) => {
-                const crits = criterios.filter((c) => c.dimensao_id === dim.id)
-                if (crits.length === 0) return null
-                const dimScore = getDimensionScore(dim.id)
-
-                return (
-                  <div
-                    key={dim.id}
-                    className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm"
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="flex-1 flex flex-col overflow-hidden"
+          >
+            <div className="px-6 pt-2 bg-white border-b">
+              <TabsList className="bg-slate-100/50">
+                <TabsTrigger
+                  value="avaliacao"
+                  className="data-[state=active]:bg-[#f9c3ad]/20 data-[state=active]:text-[#ea5543]"
+                >
+                  Detalhes da Avaliação
+                </TabsTrigger>
+                {selectedAvaliacao?.status === 'Concluído' && (
+                  <TabsTrigger
+                    value="resumo"
+                    className="data-[state=active]:bg-[#f9c3ad]/20 data-[state=active]:text-[#ea5543]"
                   >
-                    <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                      <div>
-                        <h3 className="text-xl font-bold text-slate-800 flex items-center gap-3">
-                          {dim.nome}
-                          <Badge
-                            variant="secondary"
-                            className="font-normal bg-slate-100 text-slate-600 border-none shadow-none"
-                          >
-                            Peso: {dim.peso}%
-                          </Badge>
-                        </h3>
-                        {dim.descricao && (
-                          <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                            {dim.descricao}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex flex-col items-end shrink-0">
-                        <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">
-                          Média Dimensão
-                        </span>
-                        <span
-                          className={cn(
-                            'text-2xl font-bold bg-slate-50 px-3 py-1 rounded-lg border',
-                            getScoreTextColor(dimScore),
-                          )}
-                        >
-                          {dimScore.toFixed(1)}
-                        </span>
-                      </div>
-                    </div>
+                    Resumo de Resultados
+                  </TabsTrigger>
+                )}
+              </TabsList>
+            </div>
 
-                    <div className="space-y-4">
-                      {crits.map((crit) => (
-                        <div
-                          key={crit.id}
-                          className="bg-white p-5 rounded-lg border border-slate-100 flex flex-col gap-4 transition-all hover:border-[#f9c3ad]/50 hover:shadow-md"
-                        >
-                          <div className="flex justify-between items-start gap-6">
-                            <div className="flex-1">
-                              <h4 className="font-semibold text-slate-800 text-base">
-                                {crit.titulo}
-                              </h4>
-                              {crit.descricao && (
-                                <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                                  {crit.descricao}
-                                </p>
+            <TabsContent
+              value="avaliacao"
+              className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col"
+            >
+              <ScrollArea className="flex-1 bg-slate-50/50">
+                <div className="p-6 space-y-8 pb-8">
+                  {dimensoes.map((dim) => {
+                    const crits = criterios.filter((c) => c.dimensao_id === dim.id)
+                    if (crits.length === 0) return null
+                    const dimScore = getDimensionScore(dim.id)
+
+                    return (
+                      <div
+                        key={dim.id}
+                        className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm"
+                      >
+                        <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                          <div>
+                            <h3 className="text-xl font-bold text-slate-800 flex items-center gap-3">
+                              {dim.nome}
+                              <Badge
+                                variant="secondary"
+                                className="font-normal bg-slate-100 text-slate-600 border-none shadow-none"
+                              >
+                                Peso: {dim.peso}%
+                              </Badge>
+                            </h3>
+                            {dim.descricao && (
+                              <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                                {dim.descricao}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-end shrink-0">
+                            <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">
+                              Média Dimensão
+                            </span>
+                            <span
+                              className={cn(
+                                'text-2xl font-bold bg-slate-50 px-3 py-1 rounded-lg border',
+                                getScoreTextColor(dimScore),
                               )}
-                            </div>
+                            >
+                              {dimScore.toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
 
-                            <div className="flex flex-col items-center gap-2 shrink-0">
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                Nota
-                              </span>
-                              {isReadOnly ? (
-                                <button
-                                  onClick={handleUnauthorizedEdit}
-                                  className={cn(
-                                    'w-14 h-14 rounded-full border-4 font-bold text-xl shadow-sm flex-shrink-0 flex items-center justify-center cursor-not-allowed opacity-80',
-                                    getBubbleColor(notas[crit.id]?.nota),
+                        <div className="space-y-4">
+                          {crits.map((crit) => (
+                            <div
+                              key={crit.id}
+                              className="bg-white p-5 rounded-lg border border-slate-100 flex flex-col gap-4 transition-all hover:border-[#f9c3ad]/50 hover:shadow-md"
+                            >
+                              <div className="flex justify-between items-start gap-6">
+                                <div className="flex-1">
+                                  <h4 className="font-semibold text-slate-800 text-base">
+                                    {crit.titulo}
+                                  </h4>
+                                  {crit.descricao && (
+                                    <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                                      {crit.descricao}
+                                    </p>
                                   )}
-                                >
-                                  {notas[crit.id]?.nota || '-'}
-                                </button>
-                              ) : (
-                                <Popover>
-                                  <PopoverTrigger asChild>
+                                </div>
+
+                                <div className="flex flex-col items-center gap-2 shrink-0">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                    Nota
+                                  </span>
+                                  {isReadOnly ? (
                                     <button
+                                      onClick={handleUnauthorizedEdit}
                                       className={cn(
-                                        'w-14 h-14 rounded-full border-4 font-bold text-xl transition-transform shadow-sm flex-shrink-0 flex items-center justify-center hover:scale-105 focus:outline-none focus:ring-4 focus:ring-[#f9c3ad]/50',
+                                        'w-14 h-14 rounded-full border-4 font-bold text-xl shadow-sm flex-shrink-0 flex items-center justify-center cursor-not-allowed opacity-80',
                                         getBubbleColor(notas[crit.id]?.nota),
                                       )}
                                     >
                                       {notas[crit.id]?.nota || '-'}
                                     </button>
-                                  </PopoverTrigger>
-                                  <PopoverContent
-                                    className="w-[320px] p-4 bg-white rounded-xl shadow-2xl border-slate-200"
-                                    align="end"
-                                  >
-                                    <p className="text-sm font-semibold mb-3 text-slate-700 text-center">
-                                      Atribuir Nota (1 a 10)
-                                    </p>
-                                    <div className="flex flex-wrap gap-2 justify-center">
-                                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                  ) : (
+                                    <Popover>
+                                      <PopoverTrigger asChild>
                                         <button
-                                          key={n}
-                                          onClick={() => updateNota(crit.id, n)}
                                           className={cn(
-                                            'w-11 h-11 rounded-full font-bold text-sm transition-transform hover:scale-110 shadow-sm border-2',
-                                            getBubbleColor(n),
-                                            notas[crit.id]?.nota === n
-                                              ? 'ring-4 ring-offset-2 ring-slate-300 scale-110 border-white'
-                                              : 'border-transparent',
+                                            'w-14 h-14 rounded-full border-4 font-bold text-xl transition-transform shadow-sm flex-shrink-0 flex items-center justify-center hover:scale-105 focus:outline-none focus:ring-4 focus:ring-[#f9c3ad]/50',
+                                            getBubbleColor(notas[crit.id]?.nota),
                                           )}
                                         >
-                                          {n}
+                                          {notas[crit.id]?.nota || '-'}
                                         </button>
-                                      ))}
-                                    </div>
-                                  </PopoverContent>
-                                </Popover>
-                              )}
-                            </div>
-                          </div>
+                                      </PopoverTrigger>
+                                      <PopoverContent
+                                        className="w-[320px] p-4 bg-white rounded-xl shadow-2xl border-slate-200"
+                                        align="end"
+                                      >
+                                        <p className="text-sm font-semibold mb-3 text-slate-700 text-center">
+                                          Atribuir Nota (1 a 10)
+                                        </p>
+                                        <div className="flex flex-wrap gap-2 justify-center">
+                                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                            <button
+                                              key={n}
+                                              onClick={() => updateNota(crit.id, n)}
+                                              className={cn(
+                                                'w-11 h-11 rounded-full font-bold text-sm transition-transform hover:scale-110 shadow-sm border-2',
+                                                getBubbleColor(n),
+                                                notas[crit.id]?.nota === n
+                                                  ? 'ring-4 ring-offset-2 ring-slate-300 scale-110 border-white'
+                                                  : 'border-transparent',
+                                              )}
+                                            >
+                                              {n}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
+                                  )}
+                                </div>
+                              </div>
 
-                          <div
-                            onClick={isReadOnly ? handleUnauthorizedEdit : undefined}
-                            className="pt-2"
-                          >
-                            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">
-                              Observações / Justificativas
-                            </label>
-                            <Textarea
-                              readOnly={isReadOnly}
-                              placeholder={
-                                isReadOnly
-                                  ? 'Nenhuma observação registrada.'
-                                  : 'Adicione justificativas detalhadas para a nota atribuída...'
-                              }
-                              value={notas[crit.id]?.observacao || ''}
-                              onChange={(e) => updateObs(crit.id, e.target.value)}
-                              className={cn(
-                                'resize-none min-h-[80px] bg-slate-50/50 focus:bg-white transition-colors border-slate-200',
-                                isReadOnly &&
-                                  'cursor-not-allowed opacity-80 focus:ring-0 focus:border-slate-200 bg-slate-100',
-                              )}
-                            />
-                          </div>
+                              <div
+                                onClick={isReadOnly ? handleUnauthorizedEdit : undefined}
+                                className="pt-2"
+                              >
+                                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">
+                                  Observações / Justificativas
+                                </label>
+                                <Textarea
+                                  readOnly={isReadOnly}
+                                  placeholder={
+                                    isReadOnly
+                                      ? 'Nenhuma observação registrada.'
+                                      : 'Adicione justificativas detalhadas para a nota atribuída...'
+                                  }
+                                  value={notas[crit.id]?.observacao || ''}
+                                  onChange={(e) => updateObs(crit.id, e.target.value)}
+                                  className={cn(
+                                    'resize-none min-h-[80px] bg-slate-50/50 focus:bg-white transition-colors border-slate-200',
+                                    isReadOnly &&
+                                      'cursor-not-allowed opacity-80 focus:ring-0 focus:border-slate-200 bg-slate-100',
+                                  )}
+                                />
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </ScrollArea>
+                      </div>
+                    )
+                  })}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent
+              value="resumo"
+              className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col"
+            >
+              <ScrollArea className="flex-1 bg-slate-50/50">
+                <div className="p-6">
+                  <AvaliacoesResumo
+                    scoresData={getDimensionScoresData()}
+                    historicalData={getHistoricalData()}
+                    onGeneratePDI={handleGeneratePDI}
+                    showPDIButton={profile?.role !== 'Colaborador'}
+                  />
+                </div>
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
 
           <DialogFooter className="p-4 border-t bg-white mt-auto flex sm:justify-end">
             <Button
@@ -660,9 +807,9 @@ export default function Avaliacoes() {
               onClick={() => setSelectedAvaliacao(null)}
               className="font-medium"
             >
-              {isReadOnly ? 'Fechar Visualização' : 'Cancelar'}
+              {isReadOnly ? 'Fechar' : 'Cancelar'}
             </Button>
-            {!isReadOnly && (
+            {!isReadOnly && activeTab === 'avaliacao' && (
               <Button
                 onClick={handleSaveEvaluation}
                 className="bg-[#ea5543] hover:bg-[#ee725f] text-white px-8 font-semibold shadow-sm transition-transform active:scale-[0.98]"

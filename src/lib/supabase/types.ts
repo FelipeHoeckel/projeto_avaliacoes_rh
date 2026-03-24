@@ -454,6 +454,47 @@ export type Database = {
           },
         ]
       }
+      notificacoes: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          id: string
+          lida: boolean
+          link: string | null
+          mensagem: string
+          tipo: string
+          titulo: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          id?: string
+          lida?: boolean
+          link?: string | null
+          mensagem: string
+          tipo?: string
+          titulo: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          id?: string
+          lida?: boolean
+          link?: string | null
+          mensagem?: string
+          tipo?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notificacoes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       permissoes_usuario: {
         Row: {
           created_at: string
@@ -570,6 +611,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_and_notify_deadlines: { Args: never; Returns: undefined }
       get_user_accessible_sectors: {
         Args: { p_uid: string }
         Returns: string[]
@@ -819,6 +861,15 @@ export const Constants = {
 //   nota: integer (nullable)
 //   observacao: text (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: notificacoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   titulo: character varying (not null)
+//   mensagem: text (not null)
+//   lida: boolean (not null, default: false)
+//   tipo: character varying (not null, default: 'sistema'::character varying)
+//   link: character varying (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: permissoes_usuario
 //   id: uuid (not null, default: gen_random_uuid())
 //   usuario_id: uuid (not null)
@@ -881,6 +932,9 @@ export const Constants = {
 //   UNIQUE notas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY notas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
 //   PRIMARY KEY notas_avaliacao_pkey: PRIMARY KEY (id)
+// Table: notificacoes
+//   FOREIGN KEY notificacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY notificacoes_pkey: PRIMARY KEY (id)
 // Table: permissoes_usuario
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
@@ -991,6 +1045,12 @@ export const Constants = {
 //   Policy "Allow authenticated users to update notas_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: notificacoes
+//   Policy "Colaboradores atualizam suas notificacoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
+//     WITH CHECK: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
+//   Policy "Colaboradores veem suas notificacoes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
@@ -1022,6 +1082,43 @@ export const Constants = {
 //     USING: true
 
 // --- DATABASE FUNCTIONS ---
+// FUNCTION check_and_notify_deadlines()
+//   CREATE OR REPLACE FUNCTION public.check_and_notify_deadlines()
+//    RETURNS void
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//       av RECORD;
+//   BEGIN
+//       FOR av IN
+//           SELECT a.id, a.gestor_id, a.data_limite, c.nome as colab_nome
+//           FROM public.avaliacoes a
+//           JOIN public.colaboradores c ON c.id = a.colaborador_id
+//           WHERE a.status = 'Pendente'
+//             AND a.gestor_id IS NOT NULL
+//             AND a.data_limite = CURRENT_DATE + INTERVAL '7 days'
+//       LOOP
+//           -- Prevent duplicate notifications for the same day/evaluation
+//           IF NOT EXISTS (
+//               SELECT 1 FROM public.notificacoes
+//               WHERE colaborador_id = av.gestor_id
+//                 AND titulo = 'Avaliação Próxima do Vencimento'
+//                 AND mensagem LIKE '%' || av.colab_nome || '%'
+//                 AND created_at >= CURRENT_DATE
+//           ) THEN
+//               INSERT INTO public.notificacoes (colaborador_id, titulo, mensagem, tipo, link)
+//               VALUES (
+//                   av.gestor_id,
+//                   'Avaliação Próxima do Vencimento',
+//                   'A avaliação do colaborador ' || av.colab_nome || ' vence em 7 dias (' || to_char(av.data_limite, 'DD/MM/YYYY') || ').',
+//                   'aviso',
+//                   '/avaliacoes'
+//               );
+//           END IF;
+//       END LOOP;
+//   END;
+//   $function$
+//
 // FUNCTION fn_audit_logger()
 //   CREATE OR REPLACE FUNCTION public.fn_audit_logger()
 //    RETURNS trigger
@@ -1177,6 +1274,26 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION notify_pending_evaluation()
+//   CREATE OR REPLACE FUNCTION public.notify_pending_evaluation()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       IF NEW.status = 'Pendente' AND (TG_OP = 'INSERT' OR OLD.status != 'Pendente') THEN
+//           INSERT INTO public.notificacoes (colaborador_id, titulo, mensagem, tipo, link)
+//           VALUES (
+//               NEW.colaborador_id,
+//               'Avaliação Pendente',
+//               'Você possui uma nova avaliação de desempenho pendente. Por favor, acesse o painel para verificar.',
+//               'pendencia',
+//               '/avaliacoes'
+//           );
+//       END IF;
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_auto_eval_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_auto_eval_webhook()
 //    RETURNS trigger
@@ -1234,6 +1351,8 @@ export const Constants = {
 //
 
 // --- TRIGGERS ---
+// Table: avaliacoes
+//   trg_notify_pending_evaluation: CREATE TRIGGER trg_notify_pending_evaluation AFTER INSERT OR UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION notify_pending_evaluation()
 // Table: colaboradores
 //   on_colaborador_change_auto_eval: CREATE TRIGGER on_colaborador_change_auto_eval AFTER INSERT OR UPDATE OF setor_id ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_auto_eval_webhook()
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
@@ -1283,6 +1402,9 @@ export const Constants = {
 // Table: notas_avaliacao
 //   CREATE INDEX idx_notas_avaliacao_avaliacao ON public.notas_avaliacao USING btree (avaliacao_id)
 //   CREATE UNIQUE INDEX notas_avaliacao_avaliacao_id_criterio_id_key ON public.notas_avaliacao USING btree (avaliacao_id, criterio_id)
+// Table: notificacoes
+//   CREATE INDEX idx_notificacoes_colaborador ON public.notificacoes USING btree (colaborador_id)
+//   CREATE INDEX idx_notificacoes_lida ON public.notificacoes USING btree (lida)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: setores
