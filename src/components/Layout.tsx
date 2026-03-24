@@ -38,16 +38,41 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
 
 const allNavigation = [
-  { name: 'Cadastros', href: '/cadastros', icon: Users, roles: ['Admin', 'Gestor', 'RH'] },
+  {
+    name: 'Cadastros',
+    href: '/cadastros',
+    icon: Users,
+    roles: ['Admin', 'Gestor', 'RH'],
+    features: ['setores', 'colaboradores', 'descritivos'],
+  },
   {
     name: 'Avaliações',
     href: '/avaliacoes',
     icon: CheckSquare,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
+    features: ['avaliacoes'],
   },
-  { name: 'PDI', href: '/pdi', icon: Target, roles: ['Admin', 'Gestor', 'RH', 'Colaborador'] },
-  { name: 'PDC', href: '/pdc', icon: UsersRound, roles: ['Admin', 'Gestor', 'RH', 'Colaborador'] },
-  { name: 'Relatórios', href: '/relatorios', icon: PieChart, roles: ['Admin', 'Gestor', 'RH'] },
+  {
+    name: 'PDI',
+    href: '/pdi',
+    icon: Target,
+    roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
+    features: ['pdi'],
+  },
+  {
+    name: 'PDC',
+    href: '/pdc',
+    icon: UsersRound,
+    roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
+    features: ['pdc'],
+  },
+  {
+    name: 'Relatórios',
+    href: '/relatorios',
+    icon: PieChart,
+    roles: ['Admin', 'Gestor', 'RH'],
+    features: ['relatorios'],
+  },
   {
     name: 'Configurações',
     href: '/configuracoes',
@@ -59,16 +84,28 @@ const allNavigation = [
 export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { profile, signOut } = useAuth()
+  const { profile, permissions, signOut } = useAuth()
 
   const handleLogout = async () => {
     await signOut()
     navigate('/login')
   }
 
-  const navigation = allNavigation.filter((item) =>
-    profile ? item.roles.includes(profile.role) : false,
-  )
+  const navigation = allNavigation.filter((item) => {
+    if (!profile) return false
+    const isAdmin = profile.role === 'Admin'
+
+    if (isAdmin) return true
+
+    if (item.roles && !item.roles.includes(profile.role)) return false
+
+    if (item.features && item.features.length > 0) {
+      const hasFeature = item.features.some((f) => permissions[f])
+      if (!hasFeature) return false
+    }
+
+    return true
+  })
 
   const currentRouteName =
     navigation.find((item) => location.pathname.startsWith(item.href))?.name || 'Dashboard'

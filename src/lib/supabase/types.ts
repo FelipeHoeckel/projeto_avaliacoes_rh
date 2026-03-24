@@ -484,6 +484,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_user_accessible_sectors: {
+        Args: { p_uid: string }
+        Returns: string[]
+      }
+      get_user_role: { Args: { p_uid: string }; Returns: string }
+      has_feature_permission: {
+        Args: { p_feature: string; p_uid: string }
+        Returns: boolean
+      }
       upsert_permissao: {
         Args: {
           p_funcionalidade: string
@@ -780,85 +789,77 @@ export const Constants = {
 //   Policy "Allow authenticated users to read audit_log" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 // Table: colaboradores
-//   Policy "Allow authenticated users to delete colaboradores" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_colaboradores_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
+//   Policy "rls_colaboradores_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
+//   Policy "rls_colaboradores_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
+//   Policy "rls_colaboradores_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
 // Table: criterios_avaliacao
-//   Policy "Allow authenticated users to delete criterios_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert criterios_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read criterios_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update criterios_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_criterios_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
+//   Policy "rls_criterios_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
+//   Policy "rls_criterios_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
+//   Policy "rls_criterios_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
 // Table: criterios_avaliacao_colaborador
-//   Policy "Allow authenticated users to delete criterios_avaliacao_colabor" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert criterios_avaliacao_colabor" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read criterios_avaliacao_colaborad" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update criterios_avaliacao_colabor" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_crit_colab_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_crit_colab_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_crit_colab_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_crit_colab_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: descritivos_funcao
-//   Policy "Allow authenticated users to delete descritivos_funcao" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert descritivos_funcao" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read descritivos_funcao" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update descritivos_funcao" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_descritivos_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
+//   Policy "rls_descritivos_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
+//   Policy "rls_descritivos_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying))
+//   Policy "rls_descritivos_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
 // Table: dimensoes_avaliacao
-//   Policy "Allow authenticated users to delete dimensoes_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert dimensoes_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read dimensoes_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update dimensoes_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_dimensoes_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
+//   Policy "rls_dimensoes_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
+//   Policy "rls_dimensoes_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
+//   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 // Table: historico_cargos
-//   Policy "Allow authenticated users to delete historico_cargos" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert historico_cargos" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read historico_cargos" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update historico_cargos" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_hist_cargos_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_cargos_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_cargos_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_cargos_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: historico_contratos
-//   Policy "Allow authenticated users to delete historico_contratos" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert historico_contratos" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read historico_contratos" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update historico_contratos" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_hist_contratos_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_contratos_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_contratos_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_contratos_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: historico_setores
-//   Policy "Allow authenticated users to delete historico_setores" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert historico_setores" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read historico_setores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update historico_setores" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_hist_setores_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_setores_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_setores_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//   Policy "rls_hist_setores_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
@@ -870,15 +871,14 @@ export const Constants = {
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
 // Table: setores
-//   Policy "Allow authenticated users to delete setores" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert setores" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read setores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update setores" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//   Policy "rls_setores_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
+//   Policy "rls_setores_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
+//   Policy "rls_setores_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying) OR (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))
+//   Policy "rls_setores_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
 // Table: usuarios
 //   Policy "Allow authenticated to delete usuarios" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -983,6 +983,66 @@ export const Constants = {
 //       RETURN OLD;
 //     END IF;
 //     RETURN NEW;
+//   END;
+//   $function$
+//
+// FUNCTION get_user_accessible_sectors(uuid)
+//   CREATE OR REPLACE FUNCTION public.get_user_accessible_sectors(p_uid uuid)
+//    RETURNS SETOF uuid
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_user_email VARCHAR;
+//       v_colab_id UUID;
+//       v_colab_setor UUID;
+//   BEGIN
+//       SELECT email INTO v_user_email FROM public.usuarios WHERE id = p_uid;
+//       SELECT id, setor_id INTO v_colab_id, v_colab_setor FROM public.colaboradores WHERE email = v_user_email;
+//
+//       -- Sector the user belongs to
+//       IF v_colab_setor IS NOT NULL THEN
+//           RETURN NEXT v_colab_setor;
+//       END IF;
+//
+//       -- Sectors the user manages
+//       IF v_colab_id IS NOT NULL THEN
+//           RETURN QUERY SELECT id FROM public.setores WHERE gestor_id = v_colab_id;
+//       END IF;
+//
+//       -- Sectors granted explicitly
+//       RETURN QUERY SELECT setor_id FROM public.permissoes_usuario WHERE usuario_id = p_uid AND setor_id IS NOT NULL AND permissao = true;
+//   END;
+//   $function$
+//
+// FUNCTION get_user_role(uuid)
+//   CREATE OR REPLACE FUNCTION public.get_user_role(p_uid uuid)
+//    RETURNS character varying
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_role VARCHAR;
+//   BEGIN
+//       SELECT role INTO v_role FROM public.usuarios WHERE id = p_uid;
+//       RETURN v_role;
+//   END;
+//   $function$
+//
+// FUNCTION has_feature_permission(uuid, character varying)
+//   CREATE OR REPLACE FUNCTION public.has_feature_permission(p_uid uuid, p_feature character varying)
+//    RETURNS boolean
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//       RETURN EXISTS (
+//           SELECT 1 FROM public.permissoes_usuario
+//           WHERE usuario_id = p_uid
+//             AND funcionalidade = p_feature
+//             AND permissao = true
+//             AND setor_id IS NULL
+//       );
 //   END;
 //   $function$
 //

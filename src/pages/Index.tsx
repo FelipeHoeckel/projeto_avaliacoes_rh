@@ -6,13 +6,31 @@ import { useAuth } from '@/hooks/use-auth'
 
 const Index = () => {
   const navigate = useNavigate()
-  const { profile } = useAuth()
+  const { profile, permissions } = useAuth()
 
   const handleNavigate = () => {
-    if (profile?.role === 'Colaborador') {
-      navigate('/avaliacoes')
-    } else {
+    const isAdmin = profile?.role === 'Admin'
+
+    if (isAdmin) {
       navigate('/cadastros')
+    } else {
+      if (permissions['avaliacoes']) {
+        navigate('/avaliacoes')
+      } else if (
+        permissions['colaboradores'] ||
+        permissions['setores'] ||
+        permissions['descritivos']
+      ) {
+        navigate('/cadastros')
+      } else if (permissions['pdi']) {
+        navigate('/pdi')
+      } else if (permissions['pdc']) {
+        navigate('/pdc')
+      } else if (permissions['relatorios']) {
+        navigate('/relatorios')
+      } else {
+        navigate('/configuracoes')
+      }
     }
   }
 

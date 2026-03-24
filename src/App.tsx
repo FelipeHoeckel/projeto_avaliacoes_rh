@@ -34,11 +34,13 @@ const UnauthorizedRedirect = () => {
 const ProtectedRoute = ({
   children,
   allowedRoles,
+  requiredFeatures,
 }: {
   children: React.ReactNode
   allowedRoles?: string[]
+  requiredFeatures?: string[]
 }) => {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, permissions, loading } = useAuth()
 
   if (loading) {
     return (
@@ -50,8 +52,19 @@ const ProtectedRoute = ({
 
   if (!user) return <Navigate to="/login" replace />
 
-  if (allowedRoles && (!profile || !allowedRoles.includes(profile.role))) {
-    return <UnauthorizedRedirect />
+  const isAdmin = profile?.role === 'Admin'
+
+  if (!isAdmin) {
+    if (allowedRoles && (!profile || !allowedRoles.includes(profile.role))) {
+      return <UnauthorizedRedirect />
+    }
+
+    if (requiredFeatures && requiredFeatures.length > 0) {
+      const hasPermission = requiredFeatures.some((feat) => permissions[feat])
+      if (!hasPermission) {
+        return <UnauthorizedRedirect />
+      }
+    }
   }
 
   return <>{children}</>
@@ -79,7 +92,10 @@ const AppRoutes = () => {
         <Route
           path="/cadastros"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Gestor', 'RH']}
+              requiredFeatures={['setores', 'colaboradores', 'descritivos']}
+            >
               <Cadastros />
             </ProtectedRoute>
           }
@@ -87,7 +103,10 @@ const AppRoutes = () => {
         <Route
           path="/avaliacoes"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}
+              requiredFeatures={['avaliacoes']}
+            >
               <Avaliacoes />
             </ProtectedRoute>
           }
@@ -95,7 +114,10 @@ const AppRoutes = () => {
         <Route
           path="/pdi"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}
+              requiredFeatures={['pdi']}
+            >
               <PDI />
             </ProtectedRoute>
           }
@@ -103,7 +125,10 @@ const AppRoutes = () => {
         <Route
           path="/pdc"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}
+              requiredFeatures={['pdc']}
+            >
               <PDC />
             </ProtectedRoute>
           }
@@ -111,7 +136,10 @@ const AppRoutes = () => {
         <Route
           path="/relatorios"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Gestor', 'RH']}
+              requiredFeatures={['relatorios']}
+            >
               <Relatorios />
             </ProtectedRoute>
           }
@@ -119,7 +147,7 @@ const AppRoutes = () => {
         <Route
           path="/configuracoes"
           element={
-            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH']}>
+            <ProtectedRoute allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}>
               <Configuracoes />
             </ProtectedRoute>
           }

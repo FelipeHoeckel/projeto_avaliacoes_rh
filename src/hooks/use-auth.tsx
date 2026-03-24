@@ -14,6 +14,7 @@ interface AuthContextType {
   user: User | null
   session: Session | null
   profile: UserProfile | null
+  permissions: Record<string, boolean>
   signUp: (email: string, password: string) => Promise<{ error: any }>
   signIn: (email: string, password: string) => Promise<{ error: any }>
   signOut: () => Promise<{ error: any }>
@@ -32,31 +33,51 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [permissions, setPermissions] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let mounted = true
 
-    const fetchProfile = async (userId: string) => {
+    const fetchProfileAndPermissions = async (userId: string) => {
       try {
-        const { data, error } = await supabase
+        const { data: profileData, error: profileError } = await supabase
           .from('usuarios' as any)
           .select('*')
           .eq('id', userId)
           .maybeSingle()
 
-        if (error) {
-          console.error('Error fetching profile:', error)
+        if (profileError) {
+          console.error('Error fetching profile:', profileError)
+        }
+
+        const { data: permsData, error: permsError } = await supabase
+          .from('permissoes_usuario' as any)
+          .select('funcionalidade, permissao')
+          .eq('usuario_id', userId)
+          .is('setor_id', null)
+
+        if (permsError) {
+          console.error('Error fetching permissions:', permsError)
+        }
+
+        const perms: Record<string, boolean> = {}
+        if (permsData) {
+          permsData.forEach((p: any) => {
+            perms[p.funcionalidade] = p.permissao
+          })
         }
 
         if (mounted) {
-          setProfile(data as UserProfile | null)
+          setProfile(profileData as UserProfile | null)
+          setPermissions(perms)
           setLoading(false)
         }
       } catch (err) {
         console.error('Exception fetching profile:', err)
         if (mounted) {
           setProfile(null)
+          setPermissions({})
           setLoading(false)
         }
       }
@@ -69,9 +90,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(session?.user ?? null)
       if (session?.user) {
         setLoading(true)
-        fetchProfile(session.user.id)
+        fetchProfileAndPermissions(session.user.id)
       } else {
         setProfile(null)
+        setPermissions({})
         setLoading(false)
       }
     })
@@ -81,7 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSession(session)
         setUser(session?.user ?? null)
         if (session?.user) {
-          fetchProfile(session.user.id)
+          fetchProfileAndPermissions(session.user.id)
         } else {
           setLoading(false)
         }
@@ -120,7 +142,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, signUp, signIn, signOut, loading }}>
+    <AuthContext.Provider
+      value={{ user, session, profile, permissions, signUp, signIn, signOut, loading }}
+    >
       {children}
     </AuthContext.Provider>
   )
