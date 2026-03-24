@@ -51,6 +51,51 @@ export type Database = {
         }
         Relationships: []
       }
+      avaliacoes: {
+        Row: {
+          ciclo: string
+          colaborador_id: string
+          created_at: string
+          data_limite: string
+          gestor_id: string | null
+          id: string
+          status: string
+        }
+        Insert: {
+          ciclo: string
+          colaborador_id: string
+          created_at?: string
+          data_limite: string
+          gestor_id?: string | null
+          id?: string
+          status?: string
+        }
+        Update: {
+          ciclo?: string
+          colaborador_id?: string
+          created_at?: string
+          data_limite?: string
+          gestor_id?: string | null
+          id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'avaliacoes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'avaliacoes_gestor_id_fkey'
+            columns: ['gestor_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       colaboradores: {
         Row: {
           cargo_id: string | null
@@ -59,6 +104,7 @@ export type Database = {
           eh_gestor: boolean
           email: string | null
           id: string
+          last_evaluation_date: string | null
           nome: string
           setor_id: string | null
           telefone: string | null
@@ -70,6 +116,7 @@ export type Database = {
           eh_gestor?: boolean
           email?: string | null
           id?: string
+          last_evaluation_date?: string | null
           nome: string
           setor_id?: string | null
           telefone?: string | null
@@ -81,6 +128,7 @@ export type Database = {
           eh_gestor?: boolean
           email?: string | null
           id?: string
+          last_evaluation_date?: string | null
           nome?: string
           setor_id?: string | null
           telefone?: string | null
@@ -371,6 +419,41 @@ export type Database = {
           },
         ]
       }
+      notas_avaliacao: {
+        Row: {
+          avaliacao_id: string
+          created_at: string
+          criterio_id: string
+          id: string
+          nota: number | null
+          observacao: string | null
+        }
+        Insert: {
+          avaliacao_id: string
+          created_at?: string
+          criterio_id: string
+          id?: string
+          nota?: number | null
+          observacao?: string | null
+        }
+        Update: {
+          avaliacao_id?: string
+          created_at?: string
+          criterio_id?: string
+          id?: string
+          nota?: number | null
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notas_avaliacao_avaliacao_id_fkey'
+            columns: ['avaliacao_id']
+            isOneToOne: false
+            referencedRelation: 'avaliacoes'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       permissoes_usuario: {
         Row: {
           created_at: string
@@ -657,6 +740,14 @@ export const Constants = {
 //   new_value: text (nullable)
 //   action: character varying (not null)
 //   created_at: timestamp with time zone (nullable, default: now())
+// Table: avaliacoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   gestor_id: uuid (nullable)
+//   ciclo: character varying (not null)
+//   data_limite: date (not null)
+//   status: character varying (not null, default: 'Pendente'::character varying)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -667,6 +758,7 @@ export const Constants = {
 //   cargo_id: uuid (nullable)
 //   setor_id: uuid (nullable)
 //   eh_gestor: boolean (not null, default: false)
+//   last_evaluation_date: date (nullable)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -720,6 +812,13 @@ export const Constants = {
 //   setor_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: notas_avaliacao
+//   id: uuid (not null, default: gen_random_uuid())
+//   avaliacao_id: uuid (not null)
+//   criterio_id: uuid (not null)
+//   nota: integer (nullable)
+//   observacao: text (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: permissoes_usuario
 //   id: uuid (not null, default: gen_random_uuid())
 //   usuario_id: uuid (not null)
@@ -746,6 +845,10 @@ export const Constants = {
 // Table: audit_log
 //   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
+// Table: avaliacoes
+//   FOREIGN KEY avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   FOREIGN KEY avaliacoes_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
+//   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
@@ -774,6 +877,10 @@ export const Constants = {
 //   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
+// Table: notas_avaliacao
+//   UNIQUE notas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
+//   FOREIGN KEY notas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
+//   PRIMARY KEY notas_avaliacao_pkey: PRIMARY KEY (id)
 // Table: permissoes_usuario
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
@@ -792,6 +899,16 @@ export const Constants = {
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read audit_log" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
+// Table: avaliacoes
+//   Policy "Allow authenticated users to delete avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: colaboradores
 //   Policy "rls_colaboradores_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
@@ -864,6 +981,16 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 //   Policy "rls_hist_setores_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+// Table: notas_avaliacao
+//   Policy "Allow authenticated users to delete notas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert notas_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read notas_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update notas_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
@@ -1050,6 +1177,39 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_auto_eval_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_auto_eval_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//     request_id bigint;
+//     payload jsonb;
+//   BEGIN
+//     payload := json_build_object(
+//       'type', TG_OP,
+//       'table', TG_TABLE_NAME,
+//       'schema', TG_TABLE_SCHEMA,
+//       'record', row_to_json(NEW),
+//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
+//     );
+//
+//     -- Call the edge function.
+//     -- We use the anon key and project URL provided in the environment context.
+//     SELECT net.http_post(
+//       url := 'https://xgefgbvtrdrbvulatetm.supabase.co/functions/v1/auto-create-evaluation',
+//       headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhnZWZnYnZ0cmRyYnZ1bGF0ZXRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzQxMDksImV4cCI6MjA4OTg1MDEwOX0.5MqIIBS00LFN08j-l9YbePNInXNYh-CDOrJLNgpKidc"}'::jsonb,
+//       body := payload
+//     ) INTO request_id;
+//
+//     RETURN NEW;
+//   EXCEPTION
+//     WHEN OTHERS THEN
+//       -- Silently fail to not interrupt the main transaction if network request fails
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION upsert_permissao(uuid, character varying, boolean)
 //   CREATE OR REPLACE FUNCTION public.upsert_permissao(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean)
 //    RETURNS void
@@ -1075,6 +1235,7 @@ export const Constants = {
 
 // --- TRIGGERS ---
 // Table: colaboradores
+//   on_colaborador_change_auto_eval: CREATE TRIGGER on_colaborador_change_auto_eval AFTER INSERT OR UPDATE OF setor_id ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_auto_eval_webhook()
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: criterios_avaliacao_colaborador
 //   trg_audit_criterios_avaliacao_colaborador: CREATE TRIGGER trg_audit_criterios_avaliacao_colaborador AFTER INSERT OR DELETE OR UPDATE ON public.criterios_avaliacao_colaborador FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
@@ -1099,6 +1260,9 @@ export const Constants = {
 //   CREATE INDEX idx_audit_log_entity_type ON public.audit_log USING btree (entity_type)
 //   CREATE INDEX idx_audit_log_timestamp ON public.audit_log USING btree ("timestamp")
 //   CREATE INDEX idx_audit_log_user_id ON public.audit_log USING btree (user_id)
+// Table: avaliacoes
+//   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
+//   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 // Table: criterios_avaliacao
@@ -1116,6 +1280,9 @@ export const Constants = {
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
+// Table: notas_avaliacao
+//   CREATE INDEX idx_notas_avaliacao_avaliacao ON public.notas_avaliacao USING btree (avaliacao_id)
+//   CREATE UNIQUE INDEX notas_avaliacao_avaliacao_id_criterio_id_key ON public.notas_avaliacao USING btree (avaliacao_id, criterio_id)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: setores
