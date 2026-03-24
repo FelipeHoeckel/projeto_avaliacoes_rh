@@ -33,7 +33,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { BellRing, Calculator, CheckCircle2, AlertTriangle } from 'lucide-react'
+import {
+  BellRing,
+  Calculator,
+  CheckCircle2,
+  AlertTriangle,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
 
@@ -52,6 +59,7 @@ export default function Avaliacoes() {
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<any>(null)
   const [notas, setNotas] = useState<Record<string, { nota: number; observacao: string }>>({})
   const [isReadOnly, setIsReadOnly] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
 
   const [activeTab, setActiveTab] = useState('avaliacao')
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
@@ -147,6 +155,7 @@ export default function Avaliacoes() {
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
+    setIsFullscreen(false)
     setNotas({})
     setActiveTab(avaliacao.status === 'Concluído' ? 'resumo' : 'avaliacao')
 
@@ -569,11 +578,26 @@ export default function Avaliacoes() {
         </CardContent>
       </Card>
 
-      <Dialog open={!!selectedAvaliacao} onOpenChange={(o) => !o && setSelectedAvaliacao(null)}>
-        <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0 overflow-hidden">
+      <Dialog
+        open={!!selectedAvaliacao}
+        onOpenChange={(o) => {
+          if (!o) {
+            setSelectedAvaliacao(null)
+            setTimeout(() => setIsFullscreen(false), 300)
+          }
+        }}
+      >
+        <DialogContent
+          className={cn(
+            'flex flex-col p-0 overflow-hidden transition-all duration-300',
+            isFullscreen
+              ? 'max-w-[100vw] w-screen h-[100dvh] m-0 sm:rounded-none border-0'
+              : 'max-w-4xl h-[90vh]',
+          )}
+        >
           <DialogHeader className="p-6 border-b bg-white pb-4">
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex flex-col md:flex-row items-start justify-between gap-4 pr-6 sm:pr-8">
+              <div className="flex-1">
                 <DialogTitle className="text-2xl text-[#ea5543] flex items-center gap-3">
                   <span>Avaliação: {selectedAvaliacao?.colaborador?.nome}</span>
                   {isReadOnly && (
@@ -604,18 +628,40 @@ export default function Avaliacoes() {
                   </div>
                 )}
               </div>
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col items-center min-w-[140px] shadow-sm">
-                <span className="text-xs uppercase font-bold text-slate-500 mb-1 flex items-center gap-1">
-                  <Calculator className="w-3 h-3" /> Média Geral
-                </span>
-                <span
-                  className={cn(
-                    'text-4xl font-black tracking-tight',
-                    getScoreTextColor(getOverallScore()),
-                  )}
+
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  className="text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] flex items-center gap-2 shadow-sm order-2 md:order-1"
                 >
-                  {getOverallScore().toFixed(1)}
-                </span>
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 className="w-4 h-4" />
+                      <span>Minimizar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-4 h-4" />
+                      <span>Expandir</span>
+                    </>
+                  )}
+                </Button>
+
+                <div className="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 flex flex-col items-center min-w-[120px] sm:min-w-[140px] shadow-sm order-1 md:order-2">
+                  <span className="text-xs uppercase font-bold text-slate-500 mb-1 flex items-center gap-1">
+                    <Calculator className="w-3 h-3" /> Média Geral
+                  </span>
+                  <span
+                    className={cn(
+                      'text-3xl sm:text-4xl font-black tracking-tight',
+                      getScoreTextColor(getOverallScore()),
+                    )}
+                  >
+                    {getOverallScore().toFixed(1)}
+                  </span>
+                </div>
               </div>
             </div>
           </DialogHeader>
