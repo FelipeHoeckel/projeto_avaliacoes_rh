@@ -18,9 +18,14 @@ export default function Login() {
     setLoading(true)
     const { error } = await signIn(email, password)
     if (error) {
+      let description = error.message
+      if (error.message === 'Invalid login credentials') {
+        description = 'E-mail ou senha incorretos.'
+      }
+
       toast({
         title: 'Erro ao fazer login',
-        description: error.message,
+        description: description,
         variant: 'destructive',
       })
     }
