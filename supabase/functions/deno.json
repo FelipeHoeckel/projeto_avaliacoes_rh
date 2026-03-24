@@ -1,6 +1,7 @@
 {
   "_versions": {
     "audit-logger": 1,
-    "manage-users": 1
+    "manage-users": 1,
+    "auto-create-evaluation": 1
   }
 }
