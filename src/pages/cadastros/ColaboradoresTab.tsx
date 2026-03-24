@@ -273,6 +273,39 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(false)
   }
 
+  const checkSectorHasActiveGestor = async (sectorId: string, excludeColabId?: string) => {
+    const { data: possibleManagers } = await supabase
+      .from('colaboradores')
+      .select(`
+        id,
+        historico_contratos ( data_desligamento, data_contratacao ),
+        historico_setores ( setor_id, data_ingresso )
+      `)
+      .eq('eh_gestor', true)
+
+    if (!possibleManagers) return false
+
+    return possibleManagers.some((manager: any) => {
+      if (excludeColabId && manager.id === excludeColabId) return false
+
+      const sortedContracts = (manager.historico_contratos || []).sort(
+        (a: any, b: any) =>
+          new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+      )
+      const latestContract = sortedContracts[0]
+      const isActive = latestContract && !latestContract.data_desligamento
+
+      const sortedSectors = (manager.historico_setores || []).sort(
+        (a: any, b: any) =>
+          new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+      )
+      const latestSector = sortedSectors[0]
+      const isCurrentSector = latestSector && latestSector.setor_id === sectorId
+
+      return isActive && isCurrentSector
+    })
+  }
+
   useEffect(() => {
     fetchData()
   }, [])
@@ -340,25 +373,6 @@ export default function ColaboradoresTab() {
       return
     }
 
-    // Validação: Impedir a remoção da permissão de gestor se o colaborador estiver responsável por um setor
-    if (formData.id && !formData.eh_gestor) {
-      const { data: managedSectors } = await supabase
-        .from('setores')
-        .select('nome')
-        .eq('gestor_id', formData.id)
-
-      if (managedSectors && managedSectors.length > 0) {
-        const sectorNames = managedSectors.map((s) => s.nome).join(', ')
-        toast({
-          title: 'Alteração Bloqueada',
-          description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de remover a permissão de gestor.`,
-          className:
-            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-        })
-        return
-      }
-    }
-
     setSaving(true)
 
     let query = supabase.from('colaboradores').select('id').eq('cpf', rawCpf)
@@ -424,36 +438,6 @@ export default function ColaboradoresTab() {
     if (!colaboradorToDelete?.id) return
     setSaving(true)
 
-    // Validação: Checar se o colaborador é gestor de algum setor antes de deletar
-    const { data: managedSectors, error: sectorError } = await supabase
-      .from('setores')
-      .select('nome')
-      .eq('gestor_id', colaboradorToDelete.id)
-
-    if (sectorError) {
-      toast({
-        title: 'Erro',
-        description: 'Falha ao validar vínculo de gestão do colaborador.',
-        variant: 'destructive',
-      })
-      setSaving(false)
-      return
-    }
-
-    if (managedSectors && managedSectors.length > 0) {
-      const sectorNames = managedSectors.map((s) => s.nome).join(', ')
-      toast({
-        title: 'Exclusão Bloqueada',
-        description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de deletar o colaborador.`,
-        className:
-          'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-      })
-      setSaving(false)
-      setIsDeleteDialogOpen(false)
-      setColaboradorToDelete(null)
-      return
-    }
-
     const { error } = await supabase.from('colaboradores').delete().eq('id', colaboradorToDelete.id)
 
     if (error) {
@@ -491,25 +475,6 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
       return
-    }
-
-    // Validação: Se está inativando (inserindo data_desligamento), checar se é gestor responsável
-    if (contractFormData.data_desligamento) {
-      const { data: managedSectors } = await supabase
-        .from('setores')
-        .select('nome')
-        .eq('gestor_id', formData.id!)
-
-      if (managedSectors && managedSectors.length > 0) {
-        const sectorNames = managedSectors.map((s) => s.nome).join(', ')
-        toast({
-          title: 'Inativação Bloqueada',
-          description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de inativar o colaborador.`,
-          className:
-            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-        })
-        return
-      }
     }
 
     setSaving(true)
@@ -622,6 +587,21 @@ export default function ColaboradoresTab() {
       })
       return
     }
+
+    if (formData.eh_gestor) {
+      const hasGestor = await checkSectorHasActiveGestor(setorHistFormData.setor_id, formData.id)
+      if (hasGestor) {
+        toast({
+          title: 'Validação',
+          description:
+            'Este setor já possui um gestor responsável. Um setor pode ter apenas um gestor.',
+          className:
+            'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+        })
+        return
+      }
+    }
+
     setSaving(true)
     const payload = {
       colaborador_id: formData.id!,
@@ -991,17 +971,16 @@ export default function ColaboradoresTab() {
                           }
                         }
 
-                        if (!checked && formData.id) {
-                          const { data: managedSectors } = await supabase
-                            .from('setores')
-                            .select('nome')
-                            .eq('gestor_id', formData.id)
-
-                          if (managedSectors && managedSectors.length > 0) {
-                            const sectorNames = managedSectors.map((s) => s.nome).join(', ')
+                        if (checked && latestFormSetor) {
+                          const hasGestor = await checkSectorHasActiveGestor(
+                            latestFormSetor.setor_id,
+                            formData.id,
+                          )
+                          if (hasGestor) {
                             toast({
-                              title: 'Alteração Bloqueada',
-                              description: `Este colaborador é gestor responsável do setor ${sectorNames}. Remova-o como gestor antes de remover a permissão de gestor.`,
+                              title: 'Validação',
+                              description:
+                                'O setor atual deste colaborador já possui um gestor responsável. Um setor pode ter apenas um gestor.',
                               className:
                                 'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
                             })
