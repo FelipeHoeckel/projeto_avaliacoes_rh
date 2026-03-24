@@ -50,7 +50,7 @@ const ProtectedRoute = ({
 
   if (!user) return <Navigate to="/login" replace />
 
-  if (allowedRoles && profile && !allowedRoles.includes(profile.role)) {
+  if (allowedRoles && (!profile || !allowedRoles.includes(profile.role))) {
     return <UnauthorizedRedirect />
   }
 

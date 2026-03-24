@@ -1,22 +1,32 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { Building2 } from 'lucide-react'
+import { Building2, Loader2 } from 'lucide-react'
 
 export default function Login() {
+  const navigate = useNavigate()
   const [email, setEmail] = useState('felipe.hoeckel@dicorpo.com.br')
   const [password, setPassword] = useState('Fe_12122003@')
-  const [loading, setLoading] = useState(false)
-  const { signIn } = useAuth()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { signIn, user, loading } = useAuth()
   const { toast } = useToast()
+
+  useEffect(() => {
+    if (user && !loading) {
+      navigate('/')
+    }
+  }, [user, loading, navigate])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
+    setIsSubmitting(true)
+
     const { error } = await signIn(email, password)
+
     if (error) {
       let description = error.message
       if (error.message === 'Invalid login credentials') {
@@ -28,8 +38,8 @@ export default function Login() {
         description: description,
         variant: 'destructive',
       })
+      setIsSubmitting(false)
     }
-    setLoading(false)
   }
 
   return (
@@ -57,6 +67,7 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 className="focus-visible:ring-[#ea5543]"
+                disabled={isSubmitting || loading}
               />
             </div>
             <div className="space-y-2">
@@ -68,15 +79,22 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 className="focus-visible:ring-[#ea5543]"
+                disabled={isSubmitting || loading}
               />
             </div>
           </div>
           <Button
             type="submit"
             className="w-full bg-[#ea5543] text-white hover:bg-[#ee725f] transition-transform active:scale-[0.98]"
-            disabled={loading}
+            disabled={isSubmitting || loading}
           >
-            {loading ? 'Entrando...' : 'Entrar'}
+            {isSubmitting || loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Entrando...
+              </>
+            ) : (
+              'Entrar'
+            )}
           </Button>
         </form>
       </div>
