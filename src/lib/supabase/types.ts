@@ -495,6 +495,57 @@ export type Database = {
           },
         ]
       }
+      pdis: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          data_limite: string
+          descricao: string | null
+          gestor_id: string | null
+          id: string
+          objetivo: string
+          progresso: number
+          status: string
+        }
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          data_limite: string
+          descricao?: string | null
+          gestor_id?: string | null
+          id?: string
+          objetivo: string
+          progresso?: number
+          status?: string
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          data_limite?: string
+          descricao?: string | null
+          gestor_id?: string | null
+          id?: string
+          objetivo?: string
+          progresso?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'pdis_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'pdis_gestor_id_fkey'
+            columns: ['gestor_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       permissoes_usuario: {
         Row: {
           created_at: string
@@ -870,6 +921,16 @@ export const Constants = {
 //   tipo: character varying (not null, default: 'sistema'::character varying)
 //   link: character varying (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: pdis
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   gestor_id: uuid (nullable)
+//   objetivo: character varying (not null)
+//   descricao: text (nullable)
+//   status: character varying (not null, default: 'Em andamento'::character varying)
+//   progresso: integer (not null, default: 0)
+//   data_limite: date (not null)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: permissoes_usuario
 //   id: uuid (not null, default: gen_random_uuid())
 //   usuario_id: uuid (not null)
@@ -935,6 +996,10 @@ export const Constants = {
 // Table: notificacoes
 //   FOREIGN KEY notificacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY notificacoes_pkey: PRIMARY KEY (id)
+// Table: pdis
+//   FOREIGN KEY pdis_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   FOREIGN KEY pdis_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
+//   PRIMARY KEY pdis_pkey: PRIMARY KEY (id)
 // Table: permissoes_usuario
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
@@ -1051,6 +1116,16 @@ export const Constants = {
 //     WITH CHECK: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
 //   Policy "Colaboradores veem suas notificacoes" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT users.email            FROM auth.users           WHERE (users.id = auth.uid())))::text)))
+// Table: pdis
+//   Policy "rls_pdis_delete" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "rls_pdis_insert" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "rls_pdis_select" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "rls_pdis_update" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))

@@ -33,7 +33,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { BellRing, Calculator, CheckCircle2 } from 'lucide-react'
+import { BellRing, Calculator, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
 
@@ -517,7 +517,16 @@ export default function Avaliacoes() {
                   return (
                     <TableRow key={av.id}>
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
-                      <TableCell>{av.gestor?.nome || 'Sem Gestor'}</TableCell>
+                      <TableCell>
+                        {av.gestor?.nome ? (
+                          av.gestor.nome
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 max-w-[200px] leading-tight shadow-sm">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            Nenhum gestor responsável encontrado para este setor
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell>{av.ciclo}</TableCell>
                       <TableCell>{new Date(av.data_limite).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell>
@@ -588,6 +597,12 @@ export default function Avaliacoes() {
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
                 </p>
+                {!selectedAvaliacao?.gestor_id && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    Atenção: Nenhum gestor responsável encontrado para este setor.
+                  </div>
+                )}
               </div>
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col items-center min-w-[140px] shadow-sm">
                 <span className="text-xs uppercase font-bold text-slate-500 mb-1 flex items-center gap-1">

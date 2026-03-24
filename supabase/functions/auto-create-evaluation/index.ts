@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 import { corsHeaders } from '../_shared/cors.ts'
 
 Deno.serve(async (req: Request) => {
@@ -87,15 +87,21 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Get Gestor from Setor
+    // Get Gestor from Setor intelligently
     let gestorId = null
     if (record.setor_id) {
-      const { data: setor } = await supabase
-        .from('setores')
-        .select('gestor_id')
-        .eq('id', record.setor_id)
-        .single()
-      gestorId = setor?.gestor_id || null
+      // Look in the sector of the collaborator for someone who is a manager
+      const { data: gestor } = await supabase
+        .from('colaboradores')
+        .select('id')
+        .eq('setor_id', record.setor_id)
+        .eq('eh_gestor', true)
+        .limit(1)
+        .maybeSingle()
+
+      if (gestor) {
+        gestorId = gestor.id
+      }
     }
 
     const dataLimite = new Date()
