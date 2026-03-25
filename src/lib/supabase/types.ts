@@ -757,31 +757,40 @@ export type Database = {
       }
       regras_ciclos: {
         Row: {
+          ciclos_ids: Json | null
           data_atualizacao: string
           data_criacao: string
           descricao: string | null
           dias: number
           id: string
           nome: string
+          ordem_execucao: Json | null
           status: string
+          tipo_estrutura: string | null
         }
         Insert: {
+          ciclos_ids?: Json | null
           data_atualizacao?: string
           data_criacao?: string
           descricao?: string | null
           dias?: number
           id?: string
           nome: string
+          ordem_execucao?: Json | null
           status?: string
+          tipo_estrutura?: string | null
         }
         Update: {
+          ciclos_ids?: Json | null
           data_atualizacao?: string
           data_criacao?: string
           descricao?: string | null
           dias?: number
           id?: string
           nome?: string
+          ordem_execucao?: Json | null
           status?: string
+          tipo_estrutura?: string | null
         }
         Relationships: []
       }
@@ -1218,6 +1227,9 @@ export const Constants = {
 //   data_criacao: timestamp with time zone (not null, default: now())
 //   data_atualizacao: timestamp with time zone (not null, default: now())
 //   dias: integer (not null, default: 30)
+//   tipo_estrutura: character varying (nullable, default: 'Sequencial'::character varying)
+//   ciclos_ids: jsonb (nullable, default: '[]'::jsonb)
+//   ordem_execucao: jsonb (nullable, default: '[]'::jsonb)
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1795,7 +1807,7 @@ export const Constants = {
 //       'type', TG_OP,
 //       'table', TG_TABLE_NAME,
 //       'record', row_to_json(NEW),
-//       'old_record', row_to_json(OLD)
+//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
 //     );
 //
 //     BEGIN
@@ -1939,7 +1951,7 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
-//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF regra_ciclo_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
+//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF regra_ciclo_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW WHEN ((new.regra_ciclo_id IS NOT NULL)) EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
