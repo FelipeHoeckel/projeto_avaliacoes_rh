@@ -1,0 +1,121 @@
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { corsHeaders } from '../_shared/cors.ts'
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+
+    if (!supabaseUrl || !supabaseKey) {
+      throw new Error('Missing Supabase environment variables')
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // Calculate target date: Today + 30 days
+    const today = new Date()
+    const thirtyDaysFromNow = new Date(today)
+    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30)
+    const targetDate = thirtyDaysFromNow.toISOString().split('T')[0]
+
+    // Fetch active recurrent schedulings that are due within 30 days
+    const { data: agendamentos, error: fetchError } = await supabase
+      .from('agendamentos_recorrentes')
+      .select(`
+        id,
+        colaborador_id,
+        regra_ciclo_id,
+        proxima_data_avaliacao,
+        frequencia_dias,
+        colaborador:colaboradores!agendamentos_recorrentes_colaborador_id_fkey (gestor_id),
+        regra:regras_ciclos!agendamentos_recorrentes_regra_ciclo_id_fkey (nome)
+      `)
+      .eq('status', 'Ativo')
+      .lte('proxima_data_avaliacao', targetDate)
+
+    if (fetchError) {
+      throw new Error(`Error fetching agendamentos: ${fetchError.message}`)
+    }
+
+    const results = []
+
+    for (const ag of agendamentos || []) {
+      try {
+        const colabData = Array.isArray(ag.colaborador) ? ag.colaborador[0] : ag.colaborador
+        const regraData = Array.isArray(ag.regra) ? ag.regra[0] : ag.regra
+
+        const gestorId = (colabData as any)?.gestor_id || null
+        const cicloName = (regraData as any)?.nome || 'Avaliação Recorrente'
+
+        // Check if evaluation for this specific date and rule already exists to avoid duplicates
+        const { data: existingEval } = await supabase
+          .from('avaliacoes')
+          .select('id')
+          .eq('colaborador_id', ag.colaborador_id)
+          .eq('regra_id', ag.regra_ciclo_id)
+          .eq('data_limite', ag.proxima_data_avaliacao)
+          .maybeSingle()
+
+        if (!existingEval) {
+          // Create new evaluation
+          const { error: insertError } = await supabase.from('avaliacoes').insert({
+            colaborador_id: ag.colaborador_id,
+            gestor_id: gestorId,
+            ciclo: cicloName,
+            regra_id: ag.regra_ciclo_id,
+            data_limite: ag.proxima_data_avaliacao,
+            status: 'Pendente',
+            ciclo_recorrente: true,
+          })
+
+          if (insertError) throw new Error(`Insert failed: ${insertError.message}`)
+        }
+
+        // Calculate next evaluation date by adding the interval (frequencia_dias)
+        const nextDate = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+        nextDate.setUTCDate(nextDate.getUTCDate() + ag.frequencia_dias)
+        const nextDateStr = nextDate.toISOString().split('T')[0]
+
+        // Update agendamento with the new next evaluation date
+        const { error: updateError } = await supabase
+          .from('agendamentos_recorrentes')
+          .update({
+            proxima_data_avaliacao: nextDateStr,
+            data_atualizacao: new Date().toISOString(),
+          })
+          .eq('id', ag.id)
+
+        if (updateError) throw new Error(`Update failed: ${updateError.message}`)
+
+        results.push({ id: ag.id, success: true, nextDate: nextDateStr })
+      } catch (itemErr: any) {
+        console.error(`Error processing agendamento ${ag.id}:`, itemErr)
+        results.push({ id: ag.id, success: false, error: itemErr.message })
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: 'Processamento de agendamentos recorrentes concluído.',
+        processedCount: results.length,
+        results,
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      },
+    )
+  } catch (err: any) {
+    console.error('Edge Function Error:', err)
+    return new Response(JSON.stringify({ error: err.message }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500,
+    })
+  }
+})
