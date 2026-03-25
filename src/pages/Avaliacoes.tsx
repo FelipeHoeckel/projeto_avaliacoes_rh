@@ -60,6 +60,7 @@ export default function Avaliacoes() {
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
   const [ciclos, setCiclos] = useState<any[]>([])
+  const [setores, setSetores] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
   const [activeManagersMap, setActiveManagersMap] = useState<
@@ -119,6 +120,10 @@ export default function Avaliacoes() {
         .order('dias', { ascending: true })
 
       if (ciclosData) setCiclos(ciclosData)
+
+      const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
+
+      if (setoresData) setSetores(setoresData)
 
       const { data: myColab } = await supabase
         .from('colaboradores')
@@ -266,6 +271,26 @@ export default function Avaliacoes() {
     }
 
     return null
+  }
+
+  const getGestorForCreation = (colabId: string) => {
+    if (!colabId) return null
+
+    const colab = colaboradores.find((c) => c.id === colabId)
+    if (!colab) return null
+
+    const sectorId = colabSectorMap[colabId] || colab.setor_id
+    if (!sectorId) return null
+
+    if (colab.eh_gestor) {
+      const sector = setores.find((s) => s.id === sectorId)
+      if (sector && sector.setor_pai_id) {
+        return activeManagersMap[sector.setor_pai_id] || null
+      }
+      return null
+    } else {
+      return activeManagersMap[sectorId] || null
+    }
   }
 
   const getActiveCargoId = (colabId: string) => {
@@ -497,6 +522,16 @@ export default function Avaliacoes() {
       return
     }
 
+    const gestor = getGestorForCreation(newEvaluation.colaboradorId)
+    if (!gestor) {
+      toast({
+        description:
+          'Não é possível criar avaliação: nenhum gestor responsável disponível para este colaborador.',
+        className: 'bg-[#ea5543] text-white border-none',
+      })
+      return
+    }
+
     try {
       const selectedCiclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
       const days = selectedCiclo?.dias || 0
@@ -506,14 +541,9 @@ export default function Avaliacoes() {
       const createdAt = new Date()
       createdAt.setDate(createdAt.getDate() - 30)
 
-      const selectedColabSector =
-        colabSectorMap[newEvaluation.colaboradorId] ||
-        colaboradores.find((c) => c.id === newEvaluation.colaboradorId)?.setor_id
-      const gestor = selectedColabSector ? activeManagersMap[selectedColabSector] : null
-
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
-        gestor_id: gestor?.id || null,
+        gestor_id: gestor.id,
         ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
         ciclo_id: selectedCiclo?.id || null,
         data_limite: dataLimite.toISOString().split('T')[0],
@@ -951,6 +981,8 @@ export default function Avaliacoes() {
     )
   }
 
+  const gestorForCreation = getGestorForCreation(newEvaluation.colaboradorId)
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -1241,16 +1273,24 @@ export default function Avaliacoes() {
               <Label>Gestor Responsável</Label>
               <Input
                 disabled
-                value={(() => {
-                  if (!newEvaluation.colaboradorId) return 'Selecione um colaborador'
-                  const sectorId =
-                    colabSectorMap[newEvaluation.colaboradorId] ||
-                    colaboradores.find((c) => c.id === newEvaluation.colaboradorId)?.setor_id
-                  const gestor = sectorId ? activeManagersMap[sectorId] : null
-                  return gestor ? gestor.nome : 'Nenhum gestor encontrado'
-                })()}
+                value={
+                  !newEvaluation.colaboradorId
+                    ? 'Selecione um colaborador'
+                    : gestorForCreation
+                      ? gestorForCreation.nome
+                      : 'Nenhum gestor encontrado'
+                }
                 className="bg-slate-50"
               />
+              {newEvaluation.colaboradorId && !gestorForCreation && (
+                <div className="flex items-start gap-2 p-3 bg-[#f9c3ad]/20 border border-[#ea5543]/30 rounded-md text-[#ea5543] text-sm mt-2">
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                  <span className="font-medium leading-tight">
+                    Não é possível criar avaliação: nenhum gestor responsável disponível para este
+                    colaborador.
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -1288,7 +1328,9 @@ export default function Avaliacoes() {
             </Button>
             <Button
               onClick={handleCreateEvaluation}
-              disabled={!newEvaluation.colaboradorId || !newEvaluation.cicloId}
+              disabled={
+                !newEvaluation.colaboradorId || !newEvaluation.cicloId || !gestorForCreation
+              }
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
               Confirmar
