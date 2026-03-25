@@ -55,6 +55,7 @@ export type Database = {
         Row: {
           ciclo: string
           ciclo_id: string | null
+          ciclo_recorrente: boolean
           colaborador_id: string
           created_at: string
           data_limite: string
@@ -66,6 +67,7 @@ export type Database = {
         Insert: {
           ciclo: string
           ciclo_id?: string | null
+          ciclo_recorrente?: boolean
           colaborador_id: string
           created_at?: string
           data_limite: string
@@ -77,6 +79,7 @@ export type Database = {
         Update: {
           ciclo?: string
           ciclo_id?: string | null
+          ciclo_recorrente?: boolean
           colaborador_id?: string
           created_at?: string
           data_limite?: string
@@ -1015,6 +1018,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   ciclo_id: uuid (nullable)
 //   data_ultima_edicao: timestamp with time zone (nullable)
+//   ciclo_recorrente: boolean (not null, default: false)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1591,6 +1595,47 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION handle_recurrent_evaluation()
+//   CREATE OR REPLACE FUNCTION public.handle_recurrent_evaluation()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     v_dias INT;
+//   BEGIN
+//     -- Dispara apenas quando o status transiciona para 'Concluído' em um ciclo recorrente
+//     IF NEW.status = 'Concluído' AND OLD.status != 'Concluído' AND NEW.ciclo_recorrente = true THEN
+//       -- Recupera a duração em dias do ciclo original
+//       SELECT dias INTO v_dias FROM public.ciclos_avaliacao WHERE id = NEW.ciclo_id;
+//
+//       IF v_dias IS NOT NULL THEN
+//         -- Insere uma nova avaliação pendente para perpetuar o ciclo
+//         INSERT INTO public.avaliacoes (
+//           colaborador_id,
+//           gestor_id,
+//           ciclo,
+//           ciclo_id,
+//           data_limite,
+//           status,
+//           ciclo_recorrente,
+//           created_at
+//         ) VALUES (
+//           NEW.colaborador_id,
+//           NEW.gestor_id,
+//           NEW.ciclo,
+//           NEW.ciclo_id,
+//           CURRENT_DATE + v_dias,
+//           'Pendente',
+//           true,
+//           NOW()
+//         );
+//       END IF;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION has_feature_permission(uuid, character varying)
 //   CREATE OR REPLACE FUNCTION public.has_feature_permission(p_uid uuid, p_feature character varying)
 //    RETURNS boolean
@@ -1722,6 +1767,7 @@ export const Constants = {
 // --- TRIGGERS ---
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
+//   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
 // Table: ciclos_avaliacao
 //   trg_ciclos_avaliacao_updated_at: CREATE TRIGGER trg_ciclos_avaliacao_updated_at BEFORE UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION update_ciclos_avaliacao_updated_at()
 // Table: colaboradores
