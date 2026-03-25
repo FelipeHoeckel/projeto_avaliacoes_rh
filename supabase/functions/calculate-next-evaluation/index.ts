@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
+import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 
 Deno.serve(async (req: Request) => {
@@ -18,18 +18,14 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    if (record.status_ciclo !== 'Ativo') {
-      return new Response(JSON.stringify({ message: 'Ignored: status is not active' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      })
-    }
-
-    if (!record.regra_ciclo_id) {
-      return new Response(JSON.stringify({ message: 'Ignored: no rule assigned' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      })
+    if (record.status_ciclo !== 'Ativo' || !record.regra_ciclo_id) {
+      return new Response(
+        JSON.stringify({ message: 'Ignored: status is not active or no rule assigned' }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
+        },
+      )
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
@@ -41,7 +37,7 @@ Deno.serve(async (req: Request) => {
 
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    // Fetch the assigned cycle rule
+    // 1. Fetch the assigned cycle rule
     const { data: rule, error: ruleError } = await supabase
       .from('regras_ciclos')
       .select('*')
@@ -52,38 +48,39 @@ Deno.serve(async (req: Request) => {
       throw new Error(`Rule not found: ${ruleError?.message}`)
     }
 
-    let daysToAdd = rule.dias || 30
-    let daysArray: number[] = []
-
-    if (
-      rule.ordem_execucao &&
-      Array.isArray(rule.ordem_execucao) &&
-      rule.ordem_execucao.length > 0
-    ) {
-      daysArray = rule.ordem_execucao.map((c: any) => Number(c.dias) || 0)
-    }
-
-    // Calculation logic based on rule structure
-    if (daysArray.length > 0) {
-      if (rule.tipo_estrutura === 'Sequencial') {
-        daysToAdd = daysArray.reduce((acc: number, curr: number) => acc + curr, 0)
-      } else if (rule.tipo_estrutura === 'Paralelo') {
-        daysToAdd = Math.min(...daysArray)
-      } else if (rule.tipo_estrutura === 'Híbrido') {
-        // Sequential up to the last cycle, then recurring. For the first calculation, it's the sum.
-        daysToAdd = daysArray.reduce((acc: number, curr: number) => acc + curr, 0)
-      }
-    }
-
+    // 2. Extract Data Ingresso
     const dataIngresso = new Date(record.data_ingresso)
     if (isNaN(dataIngresso.getTime())) {
       throw new Error('Invalid data_ingresso date format')
     }
 
+    // 3. Process Calculation Logic based on Rule Structure
+    let daysToAdd = rule.dias || 30
+
+    const tipoEstrutura = rule.tipo_estrutura || rule.tipo_execucao || 'Sequencial'
+    const ordemExecucao = rule.ordem_execucao || rule.ciclos_selecionados || []
+
+    if (Array.isArray(ordemExecucao) && ordemExecucao.length > 0) {
+      // Find intervals defined in the execution order cycles
+      const daysArray = ordemExecucao
+        .map((c: any) => Number(c.dias || c.intervalo || 0))
+        .filter((d) => d > 0)
+
+      if (daysArray.length > 0) {
+        if (tipoEstrutura === 'Sequencial' || tipoEstrutura === 'Híbrido') {
+          // Sequential/Hybrid: Start with the first cycle duration
+          daysToAdd = daysArray[0]
+        } else if (tipoEstrutura === 'Paralelo') {
+          // Parallel: Target the closest/earliest deadline among all cycles
+          daysToAdd = Math.min(...daysArray)
+        }
+      }
+    }
+
     dataIngresso.setUTCDate(dataIngresso.getUTCDate() + daysToAdd)
     const nextEvalDateStr = dataIngresso.toISOString().split('T')[0]
 
-    // Check if the user already has a pending next evaluation
+    // 4. Store the result in proximas_avaliacoes
     const { data: existing } = await supabase
       .from('proximas_avaliacoes')
       .select('id')
@@ -113,10 +110,21 @@ Deno.serve(async (req: Request) => {
       if (insertError) throw new Error(`Failed to insert: ${insertError.message}`)
     }
 
-    return new Response(JSON.stringify({ success: true, nextEvalDateStr, daysAdded: daysToAdd }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 200,
-    })
+    return new Response(
+      JSON.stringify({
+        success: true,
+        nextEvalDateStr,
+        daysAdded: daysToAdd,
+        metadata: {
+          // Requested brand palette for process logs and potential frontend badge syncing
+          theme_colors: ['#ea5543', '#ee725f', '#f9c3ad'],
+        },
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      },
+    )
   } catch (error: any) {
     return new Response(JSON.stringify({ error: error.message }), {
       status: 400,
