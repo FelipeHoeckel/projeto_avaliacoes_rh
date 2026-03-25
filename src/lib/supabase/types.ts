@@ -510,6 +510,7 @@ export type Database = {
           created_at: string
           data_ingresso: string
           id: string
+          regra_ciclo_id: string | null
           setor_id: string
           status_ciclo: string
         }
@@ -519,6 +520,7 @@ export type Database = {
           created_at?: string
           data_ingresso: string
           id?: string
+          regra_ciclo_id?: string | null
           setor_id: string
           status_ciclo?: string
         }
@@ -528,6 +530,7 @@ export type Database = {
           created_at?: string
           data_ingresso?: string
           id?: string
+          regra_ciclo_id?: string | null
           setor_id?: string
           status_ciclo?: string
         }
@@ -544,6 +547,13 @@ export type Database = {
             columns: ['colaborador_id']
             isOneToOne: false
             referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'historico_setores_regra_ciclo_id_fkey'
+            columns: ['regra_ciclo_id']
+            isOneToOne: false
+            referencedRelation: 'regras_ciclos'
             referencedColumns: ['id']
           },
           {
@@ -1178,6 +1188,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   ciclo_avaliacao_id: uuid (nullable)
 //   status_ciclo: character varying (not null, default: 'Ativo'::character varying)
+//   regra_ciclo_id: uuid (nullable)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1295,6 +1306,7 @@ export const Constants = {
 //   FOREIGN KEY historico_setores_ciclo_avaliacao_id_fkey: FOREIGN KEY (ciclo_avaliacao_id) REFERENCES ciclos_avaliacao(id) ON DELETE SET NULL
 //   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY historico_setores_regra_ciclo_id_fkey: FOREIGN KEY (regra_ciclo_id) REFERENCES regras_ciclos(id) ON DELETE SET NULL
 //   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
 // Table: notas_avaliacao
 //   UNIQUE notas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
@@ -1961,6 +1973,7 @@ export const Constants = {
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
+//   CREATE INDEX idx_historico_setores_regra_ciclo ON public.historico_setores USING btree (regra_ciclo_id)
 //   CREATE INDEX idx_historico_setores_status_ciclo ON public.historico_setores USING btree (status_ciclo)
 // Table: notas_avaliacao
 //   CREATE INDEX idx_notas_avaliacao_avaliacao ON public.notas_avaliacao USING btree (avaliacao_id)

@@ -593,12 +593,13 @@ export default function ColaboradoresTab() {
   const handleSaveSetorHist = async () => {
     if (
       !setorHistFormData.data_ingresso ||
+      !setorHistFormData.ciclo_avaliacao_id ||
       !setorHistFormData.regra_ciclo_id ||
       !setorHistFormData.setor_id
     ) {
       toast({
         title: 'Atenção',
-        description: 'Data de Ingresso, Regra de Ciclo e Setor são obrigatórios.',
+        description: 'Data de Ingresso, Ciclo, Regra e Setor são obrigatórios.',
         variant: 'destructive',
       })
       return
@@ -624,7 +625,7 @@ export default function ColaboradoresTab() {
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
       regra_ciclo_id: setorHistFormData.regra_ciclo_id,
-      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id || null, // Optional
+      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id,
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
@@ -1701,6 +1702,33 @@ export default function ColaboradoresTab() {
                 }
                 className="focus-visible:ring-[#ea5543]"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>
+                Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={setorHistFormData.ciclo_avaliacao_id || ''}
+                onValueChange={(v) =>
+                  setSetorHistFormData({ ...setorHistFormData, ciclo_avaliacao_id: v })
+                }
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um ciclo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ciclos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome}
+                    </SelectItem>
+                  ))}
+                  {ciclos.length === 0 && (
+                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                      Nenhum ciclo ativo encontrado.
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>
