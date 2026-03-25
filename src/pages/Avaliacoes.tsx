@@ -224,13 +224,11 @@ export default function Avaliacoes() {
       computedManager = activeManagersMap[sectorId]
     }
 
-    // Se já foi concluída, respeita o histórico exato do gestor que assinou.
     if (av.status === 'Concluído' && av.gestor_id) {
       const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
       return { id: av.gestor_id, nome }
     }
 
-    // Se está pendente, exibe o gestor ativo atual do setor
     if (computedManager) return computedManager
 
     if (av.gestor_id) {
@@ -413,6 +411,25 @@ export default function Avaliacoes() {
     return filledCount > 0 ? sum / filledCount : 0
   }
 
+  const getTypeScore = (tipo: string) => {
+    const validDims = dimensoes.filter(
+      (d) =>
+        (d.tipo_dimensao || 'Performance').toLowerCase() === tipo.toLowerCase() &&
+        criterios.some((c) => c.dimensao_id === d.id),
+    )
+    if (validDims.length === 0) return 0
+    let totalWeightedScore = 0
+    let totalWeight = 0
+    validDims.forEach((d) => {
+      const dimScore = getDimensionScore(d.id)
+      if (dimScore > 0) {
+        totalWeightedScore += dimScore * (d.peso || 0)
+        totalWeight += d.peso || 0
+      }
+    })
+    return totalWeight > 0 ? totalWeightedScore / totalWeight : 0
+  }
+
   const getOverallScore = () => {
     const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
     if (validDims.length === 0) return 0
@@ -514,6 +531,186 @@ export default function Avaliacoes() {
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
     return true
   })
+
+  const renderDimensionList = (tipo: string, titulo: string) => {
+    const filteredDims = dimensoes.filter(
+      (d) => (d.tipo_dimensao || 'Performance').toLowerCase() === tipo.toLowerCase(),
+    )
+    const dimsWithCriteria = filteredDims.filter((dim) =>
+      criterios.some((c) => c.dimensao_id === dim.id),
+    )
+
+    if (dimsWithCriteria.length === 0) return null
+
+    const typeScore = getTypeScore(tipo)
+
+    return (
+      <div className="mb-12 last:mb-0">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-3 border-b-2 border-[#f9c3ad]/50">
+          <div>
+            <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
+              {titulo}
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Avaliação de {titulo.toLowerCase()} do colaborador.
+            </p>
+          </div>
+          <div className="bg-[#f9c3ad]/10 px-4 py-2 rounded-xl border border-[#f9c3ad]/30 flex flex-col items-end shrink-0 shadow-sm">
+            <span className="text-[10px] uppercase font-bold text-[#ea5543] tracking-wider mb-0.5">
+              Média {titulo}
+            </span>
+            <span className={cn('text-2xl font-black', getScoreTextColor(typeScore))}>
+              {typeScore.toFixed(1)}
+            </span>
+          </div>
+        </div>
+        <div className="space-y-8">
+          {dimsWithCriteria.map((dim) => {
+            const crits = criterios.filter((c) => c.dimensao_id === dim.id)
+            const dimScore = getDimensionScore(dim.id)
+
+            return (
+              <div
+                key={dim.id}
+                className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm"
+              >
+                <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-800 flex items-center gap-3">
+                      {dim.nome}
+                      <Badge
+                        variant="secondary"
+                        className="font-normal bg-slate-100 text-slate-600 border-none shadow-none"
+                      >
+                        Peso: {dim.peso}%
+                      </Badge>
+                    </h3>
+                    {dim.descricao && (
+                      <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                        {dim.descricao}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end shrink-0">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">
+                      Média Dimensão
+                    </span>
+                    <span
+                      className={cn(
+                        'text-2xl font-bold bg-slate-50 px-3 py-1 rounded-lg border',
+                        getScoreTextColor(dimScore),
+                      )}
+                    >
+                      {dimScore.toFixed(1)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {crits.map((crit) => (
+                    <div
+                      key={crit.id}
+                      className="bg-white p-5 rounded-lg border border-slate-100 flex flex-col gap-4 transition-all hover:border-[#f9c3ad]/50 hover:shadow-md"
+                    >
+                      <div className="flex justify-between items-start gap-6">
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-slate-800 text-base">{crit.titulo}</h4>
+                          {crit.descricao && (
+                            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                              {crit.descricao}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col items-center gap-2 shrink-0">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            Nota
+                          </span>
+                          {isReadOnly ? (
+                            <button
+                              onClick={handleUnauthorizedEdit}
+                              className={cn(
+                                'w-14 h-14 rounded-full border-4 font-bold text-xl shadow-sm flex-shrink-0 flex items-center justify-center cursor-not-allowed opacity-80',
+                                getBubbleColor(notas[crit.id]?.nota),
+                              )}
+                            >
+                              {notas[crit.id]?.nota || '-'}
+                            </button>
+                          ) : (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <button
+                                  className={cn(
+                                    'w-14 h-14 rounded-full border-4 font-bold text-xl transition-transform shadow-sm flex-shrink-0 flex items-center justify-center hover:scale-105 focus:outline-none focus:ring-4 focus:ring-[#f9c3ad]/50',
+                                    getBubbleColor(notas[crit.id]?.nota),
+                                  )}
+                                >
+                                  {notas[crit.id]?.nota || '-'}
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                className="w-[320px] p-4 bg-white rounded-xl shadow-2xl border-slate-200"
+                                align="end"
+                              >
+                                <p className="text-sm font-semibold mb-3 text-slate-700 text-center">
+                                  Atribuir Nota (1 a 10)
+                                </p>
+                                <div className="flex flex-wrap gap-2 justify-center">
+                                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                    <button
+                                      key={n}
+                                      onClick={() => updateNota(crit.id, n)}
+                                      className={cn(
+                                        'w-11 h-11 rounded-full font-bold text-sm transition-transform hover:scale-110 shadow-sm border-2',
+                                        getBubbleColor(n),
+                                        notas[crit.id]?.nota === n
+                                          ? 'ring-4 ring-offset-2 ring-slate-300 scale-110 border-white'
+                                          : 'border-transparent',
+                                      )}
+                                    >
+                                      {n}
+                                    </button>
+                                  ))}
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={isReadOnly ? handleUnauthorizedEdit : undefined}
+                        className="pt-2"
+                      >
+                        <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">
+                          Observações / Justificativas
+                        </label>
+                        <Textarea
+                          readOnly={isReadOnly}
+                          placeholder={
+                            isReadOnly
+                              ? 'Nenhuma observação registrada.'
+                              : 'Adicione justificativas detalhadas para a nota atribuída...'
+                          }
+                          value={notas[crit.id]?.observacao || ''}
+                          onChange={(e) => updateObs(crit.id, e.target.value)}
+                          className={cn(
+                            'resize-none min-h-[80px] bg-slate-50/50 focus:bg-white transition-colors border-slate-200',
+                            isReadOnly &&
+                              'cursor-not-allowed opacity-80 focus:ring-0 focus:border-slate-200 bg-slate-100',
+                          )}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -815,152 +1012,9 @@ export default function Avaliacoes() {
               className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col"
             >
               <ScrollArea className="flex-1 bg-slate-50/50">
-                <div className="p-6 space-y-8 pb-8">
-                  {dimensoes.map((dim) => {
-                    const crits = criterios.filter((c) => c.dimensao_id === dim.id)
-                    if (crits.length === 0) return null
-                    const dimScore = getDimensionScore(dim.id)
-
-                    return (
-                      <div
-                        key={dim.id}
-                        className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm"
-                      >
-                        <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                          <div>
-                            <h3 className="text-xl font-bold text-slate-800 flex items-center gap-3">
-                              {dim.nome}
-                              <Badge
-                                variant="secondary"
-                                className="font-normal bg-slate-100 text-slate-600 border-none shadow-none"
-                              >
-                                Peso: {dim.peso}%
-                              </Badge>
-                            </h3>
-                            {dim.descricao && (
-                              <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                                {dim.descricao}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-col items-end shrink-0">
-                            <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">
-                              Média Dimensão
-                            </span>
-                            <span
-                              className={cn(
-                                'text-2xl font-bold bg-slate-50 px-3 py-1 rounded-lg border',
-                                getScoreTextColor(dimScore),
-                              )}
-                            >
-                              {dimScore.toFixed(1)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-4">
-                          {crits.map((crit) => (
-                            <div
-                              key={crit.id}
-                              className="bg-white p-5 rounded-lg border border-slate-100 flex flex-col gap-4 transition-all hover:border-[#f9c3ad]/50 hover:shadow-md"
-                            >
-                              <div className="flex justify-between items-start gap-6">
-                                <div className="flex-1">
-                                  <h4 className="font-semibold text-slate-800 text-base">
-                                    {crit.titulo}
-                                  </h4>
-                                  {crit.descricao && (
-                                    <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                                      {crit.descricao}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div className="flex flex-col items-center gap-2 shrink-0">
-                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                    Nota
-                                  </span>
-                                  {isReadOnly ? (
-                                    <button
-                                      onClick={handleUnauthorizedEdit}
-                                      className={cn(
-                                        'w-14 h-14 rounded-full border-4 font-bold text-xl shadow-sm flex-shrink-0 flex items-center justify-center cursor-not-allowed opacity-80',
-                                        getBubbleColor(notas[crit.id]?.nota),
-                                      )}
-                                    >
-                                      {notas[crit.id]?.nota || '-'}
-                                    </button>
-                                  ) : (
-                                    <Popover>
-                                      <PopoverTrigger asChild>
-                                        <button
-                                          className={cn(
-                                            'w-14 h-14 rounded-full border-4 font-bold text-xl transition-transform shadow-sm flex-shrink-0 flex items-center justify-center hover:scale-105 focus:outline-none focus:ring-4 focus:ring-[#f9c3ad]/50',
-                                            getBubbleColor(notas[crit.id]?.nota),
-                                          )}
-                                        >
-                                          {notas[crit.id]?.nota || '-'}
-                                        </button>
-                                      </PopoverTrigger>
-                                      <PopoverContent
-                                        className="w-[320px] p-4 bg-white rounded-xl shadow-2xl border-slate-200"
-                                        align="end"
-                                      >
-                                        <p className="text-sm font-semibold mb-3 text-slate-700 text-center">
-                                          Atribuir Nota (1 a 10)
-                                        </p>
-                                        <div className="flex flex-wrap gap-2 justify-center">
-                                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                                            <button
-                                              key={n}
-                                              onClick={() => updateNota(crit.id, n)}
-                                              className={cn(
-                                                'w-11 h-11 rounded-full font-bold text-sm transition-transform hover:scale-110 shadow-sm border-2',
-                                                getBubbleColor(n),
-                                                notas[crit.id]?.nota === n
-                                                  ? 'ring-4 ring-offset-2 ring-slate-300 scale-110 border-white'
-                                                  : 'border-transparent',
-                                              )}
-                                            >
-                                              {n}
-                                            </button>
-                                          ))}
-                                        </div>
-                                      </PopoverContent>
-                                    </Popover>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div
-                                onClick={isReadOnly ? handleUnauthorizedEdit : undefined}
-                                className="pt-2"
-                              >
-                                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">
-                                  Observações / Justificativas
-                                </label>
-                                <Textarea
-                                  readOnly={isReadOnly}
-                                  placeholder={
-                                    isReadOnly
-                                      ? 'Nenhuma observação registrada.'
-                                      : 'Adicione justificativas detalhadas para a nota atribuída...'
-                                  }
-                                  value={notas[crit.id]?.observacao || ''}
-                                  onChange={(e) => updateObs(crit.id, e.target.value)}
-                                  className={cn(
-                                    'resize-none min-h-[80px] bg-slate-50/50 focus:bg-white transition-colors border-slate-200',
-                                    isReadOnly &&
-                                      'cursor-not-allowed opacity-80 focus:ring-0 focus:border-slate-200 bg-slate-100',
-                                  )}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
+                <div className="p-6 pb-8">
+                  {renderDimensionList('performance', 'Performance')}
+                  {renderDimensionList('potencial', 'Potencial')}
                 </div>
               </ScrollArea>
             </TabsContent>
