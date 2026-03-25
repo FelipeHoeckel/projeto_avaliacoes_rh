@@ -11,7 +11,6 @@ export type Database = {
     Tables: {
       agendamentos_recorrentes: {
         Row: {
-          ciclo_id: string
           colaborador_id: string
           data_atualizacao: string
           data_criacao: string
@@ -22,7 +21,6 @@ export type Database = {
           status: string
         }
         Insert: {
-          ciclo_id: string
           colaborador_id: string
           data_atualizacao?: string
           data_criacao?: string
@@ -33,7 +31,6 @@ export type Database = {
           status?: string
         }
         Update: {
-          ciclo_id?: string
           colaborador_id?: string
           data_atualizacao?: string
           data_criacao?: string
@@ -44,13 +41,6 @@ export type Database = {
           status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: 'agendamentos_recorrentes_ciclo_id_fkey'
-            columns: ['ciclo_id']
-            isOneToOne: false
-            referencedRelation: 'ciclos_avaliacao'
-            referencedColumns: ['id']
-          },
           {
             foreignKeyName: 'agendamentos_recorrentes_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -112,7 +102,6 @@ export type Database = {
       avaliacoes: {
         Row: {
           ciclo: string
-          ciclo_id: string | null
           ciclo_recorrente: boolean
           colaborador_id: string
           created_at: string
@@ -120,11 +109,11 @@ export type Database = {
           data_ultima_edicao: string | null
           gestor_id: string | null
           id: string
+          regra_id: string | null
           status: string
         }
         Insert: {
           ciclo: string
-          ciclo_id?: string | null
           ciclo_recorrente?: boolean
           colaborador_id: string
           created_at?: string
@@ -132,11 +121,11 @@ export type Database = {
           data_ultima_edicao?: string | null
           gestor_id?: string | null
           id?: string
+          regra_id?: string | null
           status?: string
         }
         Update: {
           ciclo?: string
-          ciclo_id?: string | null
           ciclo_recorrente?: boolean
           colaborador_id?: string
           created_at?: string
@@ -144,16 +133,10 @@ export type Database = {
           data_ultima_edicao?: string | null
           gestor_id?: string | null
           id?: string
+          regra_id?: string | null
           status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: 'avaliacoes_ciclo_id_fkey'
-            columns: ['ciclo_id']
-            isOneToOne: false
-            referencedRelation: 'ciclos_avaliacao'
-            referencedColumns: ['id']
-          },
           {
             foreignKeyName: 'avaliacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -168,40 +151,14 @@ export type Database = {
             referencedRelation: 'colaboradores'
             referencedColumns: ['id']
           },
+          {
+            foreignKeyName: 'avaliacoes_regra_id_fkey'
+            columns: ['regra_id']
+            isOneToOne: false
+            referencedRelation: 'regras_ciclos'
+            referencedColumns: ['id']
+          },
         ]
-      }
-      ciclos_avaliacao: {
-        Row: {
-          data_atualizacao: string
-          data_criacao: string
-          descricao: string | null
-          dias: number
-          id: string
-          nome: string
-          status: string
-          tipo: string
-        }
-        Insert: {
-          data_atualizacao?: string
-          data_criacao?: string
-          descricao?: string | null
-          dias: number
-          id?: string
-          nome: string
-          status?: string
-          tipo: string
-        }
-        Update: {
-          data_atualizacao?: string
-          data_criacao?: string
-          descricao?: string | null
-          dias?: number
-          id?: string
-          nome?: string
-          status?: string
-          tipo?: string
-        }
-        Relationships: []
       }
       colaboradores: {
         Row: {
@@ -505,7 +462,6 @@ export type Database = {
       }
       historico_setores: {
         Row: {
-          ciclo_avaliacao_id: string | null
           colaborador_id: string
           created_at: string
           data_ingresso: string
@@ -515,7 +471,6 @@ export type Database = {
           status_ciclo: string
         }
         Insert: {
-          ciclo_avaliacao_id?: string | null
           colaborador_id: string
           created_at?: string
           data_ingresso: string
@@ -525,7 +480,6 @@ export type Database = {
           status_ciclo?: string
         }
         Update: {
-          ciclo_avaliacao_id?: string | null
           colaborador_id?: string
           created_at?: string
           data_ingresso?: string
@@ -535,13 +489,6 @@ export type Database = {
           status_ciclo?: string
         }
         Relationships: [
-          {
-            foreignKeyName: 'historico_setores_ciclo_avaliacao_id_fkey'
-            columns: ['ciclo_avaliacao_id']
-            isOneToOne: false
-            referencedRelation: 'ciclos_avaliacao'
-            referencedColumns: ['id']
-          },
           {
             foreignKeyName: 'historico_setores_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -765,40 +712,33 @@ export type Database = {
       }
       proximas_avaliacoes: {
         Row: {
-          ciclo_avaliacao_id: string
           colaborador_id: string
           data_atualizacao: string
           data_criacao: string
           id: string
           proxima_data_avaliacao: string
+          regra_id: string | null
           status: string
         }
         Insert: {
-          ciclo_avaliacao_id: string
           colaborador_id: string
           data_atualizacao?: string
           data_criacao?: string
           id?: string
           proxima_data_avaliacao: string
+          regra_id?: string | null
           status?: string
         }
         Update: {
-          ciclo_avaliacao_id?: string
           colaborador_id?: string
           data_atualizacao?: string
           data_criacao?: string
           id?: string
           proxima_data_avaliacao?: string
+          regra_id?: string | null
           status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: 'proximas_avaliacoes_ciclo_id_fkey'
-            columns: ['ciclo_avaliacao_id']
-            isOneToOne: false
-            referencedRelation: 'ciclos_avaliacao'
-            referencedColumns: ['id']
-          },
           {
             foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -806,41 +746,42 @@ export type Database = {
             referencedRelation: 'colaboradores'
             referencedColumns: ['id']
           },
+          {
+            foreignKeyName: 'proximas_avaliacoes_regra_id_fkey'
+            columns: ['regra_id']
+            isOneToOne: false
+            referencedRelation: 'regras_ciclos'
+            referencedColumns: ['id']
+          },
         ]
       }
       regras_ciclos: {
         Row: {
-          ciclos_ids: Json
           data_atualizacao: string
           data_criacao: string
           descricao: string | null
+          dias: number
           id: string
           nome: string
-          ordem_execucao: Json
           status: string
-          tipo_estrutura: string
         }
         Insert: {
-          ciclos_ids?: Json
           data_atualizacao?: string
           data_criacao?: string
           descricao?: string | null
+          dias?: number
           id?: string
           nome: string
-          ordem_execucao?: Json
           status?: string
-          tipo_estrutura: string
         }
         Update: {
-          ciclos_ids?: Json
           data_atualizacao?: string
           data_criacao?: string
           descricao?: string | null
+          dias?: number
           id?: string
           nome?: string
-          ordem_execucao?: Json
           status?: string
-          tipo_estrutura?: string
         }
         Relationships: []
       }
@@ -1126,7 +1067,6 @@ export const Constants = {
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
 //   regra_ciclo_id: uuid (not null)
-//   ciclo_id: uuid (not null)
 //   proxima_data_avaliacao: date (not null)
 //   frequencia_dias: integer (not null)
 //   status: character varying (not null, default: 'Ativo'::character varying)
@@ -1152,18 +1092,9 @@ export const Constants = {
 //   data_limite: date (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   created_at: timestamp with time zone (not null, default: now())
-//   ciclo_id: uuid (nullable)
 //   data_ultima_edicao: timestamp with time zone (nullable)
 //   ciclo_recorrente: boolean (not null, default: false)
-// Table: ciclos_avaliacao
-//   id: uuid (not null, default: gen_random_uuid())
-//   nome: character varying (not null)
-//   tipo: character varying (not null)
-//   dias: integer (not null)
-//   status: character varying (not null, default: 'Ativo'::character varying)
-//   descricao: text (nullable)
-//   data_criacao: timestamp with time zone (not null, default: now())
-//   data_atualizacao: timestamp with time zone (not null, default: now())
+//   regra_id: uuid (nullable)
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1231,7 +1162,6 @@ export const Constants = {
 //   setor_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
-//   ciclo_avaliacao_id: uuid (nullable)
 //   status_ciclo: character varying (not null, default: 'Ativo'::character varying)
 //   regra_ciclo_id: uuid (nullable)
 // Table: notas_avaliacao
@@ -1276,20 +1206,18 @@ export const Constants = {
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
 //   proxima_data_avaliacao: date (not null)
-//   ciclo_avaliacao_id: uuid (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   data_criacao: timestamp with time zone (not null, default: now())
 //   data_atualizacao: timestamp with time zone (not null, default: now())
+//   regra_id: uuid (nullable)
 // Table: regras_ciclos
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
 //   descricao: text (nullable)
-//   tipo_estrutura: character varying (not null)
 //   status: character varying (not null, default: 'Ativo'::character varying)
-//   ciclos_ids: jsonb (not null, default: '[]'::jsonb)
 //   data_criacao: timestamp with time zone (not null, default: now())
 //   data_atualizacao: timestamp with time zone (not null, default: now())
-//   ordem_execucao: jsonb (not null, default: '[]'::jsonb)
+//   dias: integer (not null, default: 30)
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1315,7 +1243,6 @@ export const Constants = {
 
 // --- CONSTRAINTS ---
 // Table: agendamentos_recorrentes
-//   FOREIGN KEY agendamentos_recorrentes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
 //   FOREIGN KEY agendamentos_recorrentes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY agendamentos_recorrentes_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY agendamentos_recorrentes_regra_ciclo_id_fkey: FOREIGN KEY (regra_ciclo_id) REFERENCES regras_ciclos(id) ON DELETE CASCADE
@@ -1324,12 +1251,10 @@ export const Constants = {
 //   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
 // Table: avaliacoes
-//   FOREIGN KEY avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE SET NULL
 //   FOREIGN KEY avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY avaliacoes_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
-// Table: ciclos_avaliacao
-//   PRIMARY KEY ciclos_avaliacao_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY avaliacoes_regra_id_fkey: FOREIGN KEY (regra_id) REFERENCES regras_ciclos(id) ON DELETE SET NULL
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
@@ -1356,7 +1281,6 @@ export const Constants = {
 //   FOREIGN KEY historico_contratos_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_contratos_pkey: PRIMARY KEY (id)
 // Table: historico_setores
-//   FOREIGN KEY historico_setores_ciclo_avaliacao_id_fkey: FOREIGN KEY (ciclo_avaliacao_id) REFERENCES ciclos_avaliacao(id) ON DELETE SET NULL
 //   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY historico_setores_regra_ciclo_id_fkey: FOREIGN KEY (regra_ciclo_id) REFERENCES regras_ciclos(id) ON DELETE SET NULL
@@ -1380,9 +1304,9 @@ export const Constants = {
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 // Table: proximas_avaliacoes
 //   CHECK chk_proximas_avaliacoes_status: CHECK (((status)::text = ANY ((ARRAY['Pendente'::character varying, 'Concluído'::character varying, 'Cancelado'::character varying])::text[])))
-//   FOREIGN KEY proximas_avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_avaliacao_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
 //   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY proximas_avaliacoes_regra_id_fkey: FOREIGN KEY (regra_id) REFERENCES regras_ciclos(id) ON DELETE CASCADE
 // Table: regras_ciclos
 //   PRIMARY KEY regras_ciclos_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
@@ -1423,16 +1347,6 @@ export const Constants = {
 //   Policy "Allow authenticated users to read avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
-// Table: ciclos_avaliacao
-//   Policy "Allow authenticated users to delete ciclos_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert ciclos_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read ciclos_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update ciclos_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: colaboradores
@@ -1851,69 +1765,6 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION trigger_auto_eval_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_auto_eval_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   DECLARE
-//     request_id bigint;
-//     payload jsonb;
-//   BEGIN
-//     payload := json_build_object(
-//       'type', TG_OP,
-//       'table', TG_TABLE_NAME,
-//       'schema', TG_TABLE_SCHEMA,
-//       'record', row_to_json(NEW),
-//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
-//     );
-//
-//     -- Call the edge function.
-//     -- We use the anon key and project URL provided in the environment context.
-//     SELECT net.http_post(
-//       url := 'https://xgefgbvtrdrbvulatetm.supabase.co/functions/v1/auto-create-evaluation',
-//       headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhnZWZnYnZ0cmRyYnZ1bGF0ZXRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzQxMDksImV4cCI6MjA4OTg1MDEwOX0.5MqIIBS00LFN08j-l9YbePNInXNYh-CDOrJLNgpKidc"}'::jsonb,
-//       body := payload
-//     ) INTO request_id;
-//
-//     RETURN NEW;
-//   EXCEPTION
-//     WHEN OTHERS THEN
-//       -- Silently fail to not interrupt the main transaction if network request fails
-//       RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION trigger_calculate_next_evaluation_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_calculate_next_evaluation_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   DECLARE
-//     request_id bigint;
-//     payload jsonb;
-//   BEGIN
-//     payload := json_build_object(
-//       'type', TG_OP,
-//       'table', TG_TABLE_NAME,
-//       'schema', TG_TABLE_SCHEMA,
-//       'record', row_to_json(NEW),
-//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
-//     );
-//
-//     SELECT net.http_post(
-//       url := 'https://xgefgbvtrdrbvulatetm.supabase.co/functions/v1/calculate-next-evaluation',
-//       headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhnZWZnYnZ0cmRyYnZ1bGF0ZXRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzQxMDksImV4cCI6MjA4OTg1MDEwOX0.5MqIIBS00LFN08j-l9YbePNInXNYh-CDOrJLNgpKidc"}'::jsonb,
-//       body := payload
-//     ) INTO request_id;
-//
-//     RETURN NEW;
-//   EXCEPTION
-//     WHEN OTHERS THEN
-//       RETURN NEW;
-//   END;
-//   $function$
-//
 // FUNCTION update_agendamentos_recorrentes_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
 //    RETURNS trigger
@@ -2031,10 +1882,7 @@ export const Constants = {
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
-// Table: ciclos_avaliacao
-//   trg_ciclos_avaliacao_updated_at: CREATE TRIGGER trg_ciclos_avaliacao_updated_at BEFORE UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION update_ciclos_avaliacao_updated_at()
 // Table: colaboradores
-//   on_colaborador_change_auto_eval: CREATE TRIGGER on_colaborador_change_auto_eval AFTER INSERT OR UPDATE OF setor_id ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_auto_eval_webhook()
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: criterios_avaliacao_colaborador
 //   trg_audit_criterios_avaliacao_colaborador: CREATE TRIGGER trg_audit_criterios_avaliacao_colaborador AFTER INSERT OR DELETE OR UPDATE ON public.criterios_avaliacao_colaborador FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
@@ -2047,7 +1895,6 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
-//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF ciclo_avaliacao_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
@@ -2072,12 +1919,9 @@ export const Constants = {
 //   CREATE INDEX idx_audit_log_timestamp ON public.audit_log USING btree ("timestamp")
 //   CREATE INDEX idx_audit_log_user_id ON public.audit_log USING btree (user_id)
 // Table: avaliacoes
-//   CREATE INDEX idx_avaliacoes_ciclo_id ON public.avaliacoes USING btree (ciclo_id)
 //   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 //   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
-// Table: ciclos_avaliacao
-//   CREATE INDEX idx_ciclos_avaliacao_status ON public.ciclos_avaliacao USING btree (status)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 //   CREATE INDEX idx_colaboradores_gestor_id ON public.colaboradores USING btree (gestor_id)
@@ -2112,7 +1956,6 @@ export const Constants = {
 //   CREATE INDEX idx_proximas_avaliacoes_status ON public.proximas_avaliacoes USING btree (status)
 // Table: regras_ciclos
 //   CREATE INDEX idx_regras_ciclos_status ON public.regras_ciclos USING btree (status)
-//   CREATE INDEX idx_regras_ciclos_tipo ON public.regras_ciclos USING btree (tipo_estrutura)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)
