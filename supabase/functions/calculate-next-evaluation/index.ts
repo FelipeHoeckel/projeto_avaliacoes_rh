@@ -1,5 +1,5 @@
-import '@supabase/functions-js/edge-runtime.d.ts'
-import { createClient } from '@supabase/supabase-js'
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 import { corsHeaders } from '../_shared/cors.ts'
 
 Deno.serve(async (req: Request) => {
@@ -66,12 +66,12 @@ Deno.serve(async (req: Request) => {
     // Calculation logic based on rule structure
     if (daysArray.length > 0) {
       if (rule.tipo_estrutura === 'Sequencial') {
-        daysToAdd = daysArray.reduce((acc, curr) => acc + curr, 0)
+        daysToAdd = daysArray.reduce((acc: number, curr: number) => acc + curr, 0)
       } else if (rule.tipo_estrutura === 'Paralelo') {
         daysToAdd = Math.min(...daysArray)
       } else if (rule.tipo_estrutura === 'Híbrido') {
         // Sequential up to the last cycle, then recurring. For the first calculation, it's the sum.
-        daysToAdd = daysArray.reduce((acc, curr) => acc + curr, 0)
+        daysToAdd = daysArray.reduce((acc: number, curr: number) => acc + curr, 0)
       }
     }
 
