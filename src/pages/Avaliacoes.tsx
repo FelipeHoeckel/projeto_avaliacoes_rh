@@ -35,6 +35,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
 import {
   BellRing,
   Calculator,
@@ -704,6 +705,14 @@ export default function Avaliacoes() {
       customCriterios.some((c) => c.dimensao_id === dim.id),
     )
 
+    const requiredCriteria = customCriterios.filter((c) =>
+      dimensoes.some((d) => d.id === c.dimensao_id),
+    )
+    const totalOverallCrits = requiredCriteria.length
+    const filledOverallCrits = requiredCriteria.filter((c) => (notas[c.id]?.nota || 0) > 0).length
+    const overallProgressPercent =
+      totalOverallCrits > 0 ? Math.round((filledOverallCrits / totalOverallCrits) * 100) : 0
+
     if (dimsWithCriteria.length === 0) {
       return (
         <div className="mb-6">
@@ -761,6 +770,29 @@ export default function Avaliacoes() {
             </span>
           </div>
         </div>
+
+        {totalOverallCrits > 0 && selectedAvaliacao?.status !== 'Concluído' && (
+          <div className="mb-8 bg-white p-5 rounded-xl border border-[#f9c3ad]/40 shadow-sm relative overflow-hidden">
+            <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#ea5543]" />
+            <div className="flex justify-between items-end mb-3">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600">
+                Progresso da Avaliação
+              </span>
+              <span className="text-sm sm:text-base font-black text-[#ea5543]">
+                {overallProgressPercent}%
+              </span>
+            </div>
+            <Progress
+              value={overallProgressPercent}
+              className="h-2.5 sm:h-3 bg-[#f9c3ad]/30 [&>div]:bg-[#ea5543]"
+            />
+            <p className="text-xs sm:text-sm text-slate-500 mt-3 font-medium flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#ee725f]" />
+              {filledOverallCrits} de {totalOverallCrits} critérios preenchidos
+            </p>
+          </div>
+        )}
+
         <div className="space-y-8">
           {dimsWithCriteria.map((dim) => {
             const crits = customCriterios.filter((c) => c.dimensao_id === dim.id)
