@@ -149,11 +149,9 @@ type SetorHistory = {
   setor_id: string
   data_ingresso: string
   setores?: { id: string; nome: string }
-  ciclo_avaliacao_id?: string | null
   regra_ciclo_id?: string | null
   status_ciclo?: string
-  ciclos_avaliacao?: { id: string; nome: string } | null
-  regras_ciclos?: { id: string; nome: string; descricao?: string | null } | null
+  regras_ciclos?: { id: string; nome: string; descricao?: string | null; dias?: number } | null
 }
 
 export default function ColaboradoresTab() {
@@ -181,21 +179,18 @@ export default function ColaboradoresTab() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
 
-  // Contracts State
   const [contracts, setContracts] = useState<Contract[]>([])
   const [loadingContracts, setLoadingContracts] = useState(false)
   const [isContractDialogOpen, setIsContractDialogOpen] = useState(false)
   const [contractFormData, setContractFormData] = useState<Partial<Contract>>({})
   const [contractToDelete, setContractToDelete] = useState<string | null>(null)
 
-  // Cargo History State
   const [cargoHistories, setCargoHistories] = useState<CargoHistory[]>([])
   const [loadingCargoHist, setLoadingCargoHist] = useState(false)
   const [isCargoHistDialogOpen, setIsCargoHistDialogOpen] = useState(false)
   const [cargoHistFormData, setCargoHistFormData] = useState<Partial<CargoHistory>>({})
   const [cargoHistToDelete, setCargoHistToDelete] = useState<string | null>(null)
 
-  // Setor History State
   const [setorHistories, setSetorHistories] = useState<SetorHistory[]>([])
   const [loadingSetorHist, setLoadingSetorHist] = useState(false)
   const [isSetorHistDialogOpen, setIsSetorHistDialogOpen] = useState(false)
@@ -210,7 +205,7 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), regras_ciclos(id, nome), setores(id, nome)),
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, regras_ciclos(id, nome), setores(id, nome)),
           proximas_avaliacoes(id, proxima_data_avaliacao, status)
         `)
         .order('nome'),
@@ -222,7 +217,7 @@ export default function ColaboradoresTab() {
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
       supabase
         .from('regras_ciclos')
-        .select('id, nome, descricao')
+        .select('id, nome, descricao, dias')
         .eq('status', 'Ativo')
         .order('nome'),
     ])
@@ -268,7 +263,6 @@ export default function ColaboradoresTab() {
   }
 
   const loadAllHistories = async (colaboradorId: string) => {
-    // Contracts
     setLoadingContracts(true)
     const { data: dContracts } = await supabase
       .from('historico_contratos')
@@ -278,7 +272,6 @@ export default function ColaboradoresTab() {
     if (dContracts) setContracts(dContracts)
     setLoadingContracts(false)
 
-    // Cargos
     setLoadingCargoHist(true)
     const { data: dCargos } = await supabase
       .from('historico_cargos')
@@ -288,13 +281,10 @@ export default function ColaboradoresTab() {
     if (dCargos) setCargoHistories(dCargos)
     setLoadingCargoHist(false)
 
-    // Setores
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select(
-        '*, setores(id, nome), ciclos_avaliacao(id, nome), regras_ciclos(id, nome, descricao)',
-      )
+      .select('*, setores(id, nome), regras_ciclos(id, nome, descricao, dias)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dSetores) setSetorHistories(dSetores as any)
@@ -362,7 +352,7 @@ export default function ColaboradoresTab() {
       result.sort((a, b) => {
         const isCycleActiveA =
           a.latestSetor?.status_ciclo === 'Ativo' || !a.latestSetor?.status_ciclo
-        const hasRuleA = !!a.latestSetor?.regra_ciclo_id || !!a.latestSetor?.ciclo_avaliacao_id
+        const hasRuleA = !!a.latestSetor?.regra_ciclo_id
         const evalDateA =
           isCycleActiveA && hasRuleA && a.nextEvaluation?.proxima_data_avaliacao
             ? a.nextEvaluation.proxima_data_avaliacao
@@ -370,7 +360,7 @@ export default function ColaboradoresTab() {
 
         const isCycleActiveB =
           b.latestSetor?.status_ciclo === 'Ativo' || !b.latestSetor?.status_ciclo
-        const hasRuleB = !!b.latestSetor?.regra_ciclo_id || !!b.latestSetor?.ciclo_avaliacao_id
+        const hasRuleB = !!b.latestSetor?.regra_ciclo_id
         const evalDateB =
           isCycleActiveB && hasRuleB && b.nextEvaluation?.proxima_data_avaliacao
             ? b.nextEvaluation.proxima_data_avaliacao
@@ -511,7 +501,6 @@ export default function ColaboradoresTab() {
     setColaboradorToDelete(null)
   }
 
-  // Contract Methods
   const handleSaveContract = async () => {
     if (!contractFormData.data_contratacao) {
       toast({
@@ -570,7 +559,6 @@ export default function ColaboradoresTab() {
     setContractToDelete(null)
   }
 
-  // Cargo Methods
   const handleSaveCargoHist = async () => {
     if (!cargoHistFormData.data_ingresso || !cargoHistFormData.descritivo_funcao_id) {
       toast({
@@ -617,7 +605,7 @@ export default function ColaboradoresTab() {
     }
     setIsCargoHistDialogOpen(false)
     loadAllHistories(formData.id!)
-    fetchData() // Sync list view
+    fetchData()
     setSaving(false)
   }
 
@@ -628,12 +616,11 @@ export default function ColaboradoresTab() {
     if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
     else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
     loadAllHistories(formData.id!)
-    fetchData() // Sync list view
+    fetchData()
     setSaving(false)
     setCargoHistToDelete(null)
   }
 
-  // Setor Methods
   const handleSaveSetorHist = async () => {
     if (
       !setorHistFormData.data_ingresso ||
@@ -668,12 +655,9 @@ export default function ColaboradoresTab() {
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
       regra_ciclo_id: setorHistFormData.regra_ciclo_id,
-      ciclo_avaliacao_id: null, // explicit null as we migrated to rules
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
-    // Se o ciclo for marcado como Ativo, desativamos automaticamente o ciclo anterior do colaborador
-    // (O trigger no banco 'trg_inativar_ciclo_anterior_setor' já faz isso no INSERT, mas fazemos aqui também para UPDATES ou para garantir)
     if (payload.status_ciclo === 'Ativo') {
       let query = supabase
         .from('historico_setores')
@@ -704,7 +688,7 @@ export default function ColaboradoresTab() {
     }
     setIsSetorHistDialogOpen(false)
     loadAllHistories(formData.id!)
-    fetchData() // Sync list view
+    fetchData()
     setSaving(false)
   }
 
@@ -715,7 +699,7 @@ export default function ColaboradoresTab() {
     if (error) toast({ title: 'Erro', description: 'Falha ao excluir.', variant: 'destructive' })
     else toast({ title: 'Removido', description: 'Histórico removido com sucesso.' })
     loadAllHistories(formData.id!)
-    fetchData() // Sync list view
+    fetchData()
     setSaving(false)
     setSetorHistToDelete(null)
   }
@@ -871,8 +855,7 @@ export default function ColaboradoresTab() {
                         const isCycleActive =
                           emp.latestSetor?.status_ciclo === 'Ativo' ||
                           !emp.latestSetor?.status_ciclo
-                        const hasRule =
-                          !!emp.latestSetor?.regra_ciclo_id || !!emp.latestSetor?.ciclo_avaliacao_id
+                        const hasRule = !!emp.latestSetor?.regra_ciclo_id
                         const evalDateStr = emp.nextEvaluation?.proxima_data_avaliacao
 
                         if (!hasRule || !isCycleActive) {
@@ -1395,7 +1378,6 @@ export default function ColaboradoresTab() {
                             data_ingresso: '',
                             setor_id: '',
                             regra_ciclo_id: '',
-                            ciclo_avaliacao_id: null,
                             status_ciclo: 'Ativo',
                           })
                           setIsSetorHistDialogOpen(true)
@@ -1448,11 +1430,6 @@ export default function ColaboradoresTab() {
                                 <TableCell>
                                   <div className="flex flex-col">
                                     <span>{hist.regras_ciclos?.nome || '-'}</span>
-                                    {hist.ciclos_avaliacao?.nome && (
-                                      <span className="text-[10px] text-muted-foreground">
-                                        Ciclo original: {hist.ciclos_avaliacao.nome}
-                                      </span>
-                                    )}
                                   </div>
                                 </TableCell>
                                 <TableCell>
@@ -1468,7 +1445,7 @@ export default function ColaboradoresTab() {
                                         </Badge>
                                       </TooltipTrigger>
                                       <TooltipContent className="bg-[#ea5543] text-white border-none">
-                                        <p>Regra/Ciclo atualmente vigente</p>
+                                        <p>Regra de avaliação atualmente vigente</p>
                                       </TooltipContent>
                                     </Tooltip>
                                   ) : (

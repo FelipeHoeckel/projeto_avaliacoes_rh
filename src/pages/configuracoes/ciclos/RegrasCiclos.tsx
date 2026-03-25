@@ -1,17 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import {
-  Plus,
-  Pencil,
-  Loader2,
-  Trash2,
-  Filter,
-  ArrowRight,
-  ArrowUp,
-  ArrowDown,
-  X,
-  PlayCircle,
-  Layers,
-} from 'lucide-react'
+import { Plus, Pencil, Loader2, Trash2, Filter, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -58,23 +46,13 @@ interface Rule {
   id: string
   nome: string
   descricao: string | null
-  tipo_estrutura: 'Sequencial' | 'Paralelo' | 'Híbrido'
   status: 'Ativo' | 'Inativo'
-  ciclos_ids: string[]
-  ordem_execucao: string[]
-}
-
-interface Cycle {
-  id: string
-  nome: string
   dias: number
-  status: string
 }
 
 export default function RegrasCiclos() {
   const { toast } = useToast()
   const [rules, setRules] = useState<Rule[]>([])
-  const [cycles, setCycles] = useState<Cycle[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -85,13 +63,6 @@ export default function RegrasCiclos() {
 
   const fetchData = useCallback(async () => {
     setLoading(true)
-
-    const { data: cyclesData } = await supabase
-      .from('ciclos_avaliacao' as any)
-      .select('id, nome, dias, status')
-      .order('dias', { ascending: true })
-
-    if (cyclesData) setCycles(cyclesData)
 
     const { data: rulesData } = await supabase
       .from('regras_ciclos' as any)
@@ -116,10 +87,8 @@ export default function RegrasCiclos() {
       id: '',
       nome: '',
       descricao: '',
-      tipo_estrutura: 'Sequencial',
       status: 'Ativo',
-      ciclos_ids: [],
-      ordem_execucao: [],
+      dias: 30,
     })
   }
 
@@ -132,10 +101,10 @@ export default function RegrasCiclos() {
         variant: 'destructive',
       })
     }
-    if (editing.ciclos_ids.length === 0) {
+    if (editing.dias <= 0) {
       return toast({
-        title: 'Ciclos vazios',
-        description: 'Selecione pelo menos um ciclo para compor a regra.',
+        title: 'Dias inválidos',
+        description: 'A regra deve ter pelo menos 1 dia.',
         variant: 'destructive',
       })
     }
@@ -145,10 +114,8 @@ export default function RegrasCiclos() {
       const payload = {
         nome: editing.nome,
         descricao: editing.descricao,
-        tipo_estrutura: editing.tipo_estrutura,
         status: editing.status,
-        ciclos_ids: editing.ciclos_ids,
-        ordem_execucao: editing.ordem_execucao,
+        dias: editing.dias,
       }
 
       if (editing.id) {
@@ -188,81 +155,13 @@ export default function RegrasCiclos() {
     }
   }
 
-  const addCycle = (id: string) => {
-    if (editing)
-      setEditing({
-        ...editing,
-        ciclos_ids: [...editing.ciclos_ids, id],
-        ordem_execucao: [...editing.ordem_execucao, id],
-      })
-  }
-
-  const removeCycle = (id: string) => {
-    if (editing)
-      setEditing({
-        ...editing,
-        ciclos_ids: editing.ciclos_ids.filter((cid) => cid !== id),
-        ordem_execucao: editing.ordem_execucao.filter((cid) => cid !== id),
-      })
-  }
-
-  const moveUp = (index: number) => {
-    if (!editing || index === 0) return
-    const newArr = [...editing.ordem_execucao]
-    const temp = newArr[index - 1]
-    newArr[index - 1] = newArr[index]
-    newArr[index] = temp
-    setEditing({ ...editing, ordem_execucao: newArr, ciclos_ids: newArr })
-  }
-
-  const moveDown = (index: number) => {
-    if (!editing || index === editing.ordem_execucao.length - 1) return
-    const newArr = [...editing.ordem_execucao]
-    const temp = newArr[index + 1]
-    newArr[index + 1] = newArr[index]
-    newArr[index] = temp
-    setEditing({ ...editing, ordem_execucao: newArr, ciclos_ids: newArr })
-  }
-
-  const renderCyclesDisplay = (rule: Rule) => {
-    const cycleList = rule.ordem_execucao?.length > 0 ? rule.ordem_execucao : rule.ciclos_ids
-    if (!cycleList || cycleList.length === 0)
-      return <span className="text-muted-foreground">-</span>
-
-    return (
-      <div className={`flex flex-wrap gap-2 items-center`}>
-        {cycleList.map((id, idx) => {
-          const c = cycles.find((cy) => cy.id === id)
-          return (
-            <div key={`${id}-${idx}`} className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className={`bg-background font-normal ${!c ? 'border-destructive text-destructive' : 'border-[#ea5543]/30 text-foreground'}`}
-              >
-                {c ? c.nome : 'Ciclo Removido'}
-              </Badge>
-              {idx < cycleList.length - 1 &&
-                (rule.tipo_estrutura === 'Sequencial' ? (
-                  <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                ) : rule.tipo_estrutura === 'Paralelo' ? (
-                  <Plus className="w-3 h-3 text-muted-foreground" />
-                ) : (
-                  <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                ))}
-            </div>
-          )
-        })}
-      </div>
-    )
-  }
-
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
         <div>
-          <CardTitle className="text-xl text-[#ea5543]">Regras de Ciclos Híbridos</CardTitle>
+          <CardTitle className="text-xl text-[#ea5543]">Regras de Avaliação</CardTitle>
           <CardDescription>
-            Crie estratégias complexas combinando ciclos independentes em sequências ou paralelos.
+            Defina os ciclos de avaliação que determinam a frequência de feedback.
           </CardDescription>
         </div>
         <Button
@@ -292,8 +191,7 @@ export default function RegrasCiclos() {
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead>Nome da Regra</TableHead>
-                <TableHead>Estrutura</TableHead>
-                <TableHead className="w-[40%]">Composição de Ciclos</TableHead>
+                <TableHead>Dias</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -301,14 +199,14 @@ export default function RegrasCiclos() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
+                  <TableCell colSpan={4} className="text-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
               ) : filteredRules.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                    Nenhuma regra híbrida encontrada.
+                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                    Nenhuma regra encontrada.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -328,27 +226,11 @@ export default function RegrasCiclos() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant="secondary"
-                        className={
-                          r.tipo_estrutura === 'Sequencial'
-                            ? 'bg-[#ee725f]/10 text-[#ee725f]'
-                            : r.tipo_estrutura === 'Paralelo'
-                              ? 'bg-blue-100 text-blue-700'
-                              : 'bg-purple-100 text-purple-700'
-                        }
-                      >
-                        {r.tipo_estrutura === 'Sequencial' ? (
-                          <ArrowRight className="w-3 h-3 mr-1" />
-                        ) : r.tipo_estrutura === 'Paralelo' ? (
-                          <PlayCircle className="w-3 h-3 mr-1" />
-                        ) : (
-                          <Layers className="w-3 h-3 mr-1" />
-                        )}
-                        {r.tipo_estrutura}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 text-foreground font-medium">
+                        <Clock className="w-4 h-4 text-[#ea5543]" />
+                        {r.dias} dias
+                      </div>
                     </TableCell>
-                    <TableCell>{renderCyclesDisplay(r)}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
@@ -391,190 +273,74 @@ export default function RegrasCiclos() {
       </CardContent>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-w-[700px]">
+        <DialogContent className="max-w-[500px]">
           <DialogHeader>
             <DialogTitle className="text-[#ea5543]">
-              {editing?.id ? 'Editar Regra de Ciclos' : 'Nova Regra de Ciclos'}
+              {editing?.id ? 'Editar Regra de Avaliação' : 'Nova Regra de Avaliação'}
             </DialogTitle>
             <DialogDescription>
-              Configure a ordem e a relação entre ciclos independentes.
+              Configure o tempo e a disponibilidade desta regra.
             </DialogDescription>
           </DialogHeader>
 
           {editing && (
-            <div className="grid gap-5 py-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label>
+                  Nome da Regra <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  value={editing.nome}
+                  onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                  className="focus-visible:ring-[#ea5543]"
+                  placeholder="Ex: Avaliação Trimestral"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>
-                    Nome da Regra <span className="text-destructive">*</span>
+                    Dias de Ciclo <span className="text-destructive">*</span>
                   </Label>
                   <Input
-                    value={editing.nome}
-                    onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                    type="number"
+                    min="1"
+                    value={editing.dias || ''}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        dias: e.target.value ? Number(e.target.value) : 0,
+                      })
+                    }
                     className="focus-visible:ring-[#ea5543]"
-                    placeholder="Ex: Trilha Completa 2026"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>
-                      Estrutura <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={editing.tipo_estrutura}
-                      onValueChange={(v: any) => setEditing({ ...editing, tipo_estrutura: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Sequencial">Sequencial</SelectItem>
-                        <SelectItem value="Paralelo">Paralelo</SelectItem>
-                        <SelectItem value="Híbrido">Híbrido</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>
-                      Status <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={editing.status}
-                      onValueChange={(v: any) => setEditing({ ...editing, status: v })}
-                    >
-                      <SelectTrigger className="focus:ring-[#ea5543]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Ativo">Ativo</SelectItem>
-                        <SelectItem value="Inativo">Inativo</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="space-y-2">
+                  <Label>
+                    Status <span className="text-destructive">*</span>
+                  </Label>
+                  <Select
+                    value={editing.status}
+                    onValueChange={(v: any) => setEditing({ ...editing, status: v })}
+                  >
+                    <SelectTrigger className="focus:ring-[#ea5543]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Ativo">Ativo</SelectItem>
+                      <SelectItem value="Inativo">Inativo</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-4">
-                <div className="space-y-3">
-                  <Label className="text-muted-foreground">Ciclos Disponíveis</Label>
-                  <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-2">
-                    {cycles
-                      .filter((c) => !editing.ciclos_ids.includes(c.id))
-                      .map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between p-2 bg-muted/40 border border-border rounded-md group hover:border-[#f9c3ad] transition-colors"
-                        >
-                          <div className="flex flex-col">
-                            <span className="text-sm font-medium">{c.nome}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {c.dias} dias • {c.status}
-                            </span>
-                          </div>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-muted-foreground group-hover:text-[#ea5543] group-hover:bg-[#ea5543]/10"
-                            onClick={() => addCycle(c.id)}
-                          >
-                            <Plus className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      ))}
-                    {cycles.filter((c) => !editing.ciclos_ids.includes(c.id)).length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-4 border border-dashed rounded-md">
-                        Todos os ciclos selecionados
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[#ea5543]">
-                      Ciclos Selecionados ({editing.ciclos_ids.length})
-                    </Label>
-                    {(editing.tipo_estrutura === 'Sequencial' ||
-                      editing.tipo_estrutura === 'Híbrido') &&
-                      editing.ciclos_ids.length > 1 && (
-                        <span className="text-xs text-muted-foreground">A ordem importa</span>
-                      )}
-                  </div>
-                  <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-2">
-                    {editing.ordem_execucao.map((id, index) => {
-                      const c = cycles.find((cy) => cy.id === id)
-                      return (
-                        <div key={`${id}-${index}`} className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2 w-full">
-                            <div className="flex-1 flex items-center justify-between p-2 bg-[#f9c3ad]/10 border border-[#ea5543]/30 rounded-md">
-                              <span className="text-sm font-medium text-foreground">
-                                {(editing.tipo_estrutura === 'Sequencial' ||
-                                  editing.tipo_estrutura === 'Híbrido') && (
-                                  <span className="text-[#ea5543] mr-1">{index + 1}.</span>
-                                )}
-                                {c?.nome || 'Ciclo Desconhecido'}
-                              </span>
-                              <div className="flex items-center gap-1">
-                                {(editing.tipo_estrutura === 'Sequencial' ||
-                                  editing.tipo_estrutura === 'Híbrido') && (
-                                  <div className="flex flex-col gap-0">
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-4 w-4 hover:bg-transparent hover:text-[#ea5543]"
-                                      disabled={index === 0}
-                                      onClick={() => moveUp(index)}
-                                    >
-                                      <ArrowUp className="h-3 w-3" />
-                                    </Button>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-4 w-4 hover:bg-transparent hover:text-[#ea5543]"
-                                      disabled={index === editing.ordem_execucao.length - 1}
-                                      onClick={() => moveDown(index)}
-                                    >
-                                      <ArrowDown className="h-3 w-3" />
-                                    </Button>
-                                  </div>
-                                )}
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-1"
-                                  onClick={() => removeCycle(id)}
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                          {(editing.tipo_estrutura === 'Sequencial' ||
-                            editing.tipo_estrutura === 'Híbrido') &&
-                            index < editing.ordem_execucao.length - 1 && (
-                              <div className="flex justify-center">
-                                <ArrowDown className="w-4 h-4 text-muted-foreground/50" />
-                              </div>
-                            )}
-                        </div>
-                      )
-                    })}
-                    {editing.ciclos_ids.length === 0 && (
-                      <div className="flex items-center justify-center h-20 border border-dashed border-[#ea5543]/30 bg-[#ea5543]/5 rounded-md text-[#ea5543] text-sm">
-                        Nenhum ciclo selecionado
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t">
+              <div className="space-y-2">
                 <Label>Descrição / Notas (Opcional)</Label>
                 <Textarea
                   value={editing.descricao || ''}
                   onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
                   className="focus-visible:ring-[#ea5543] resize-none"
-                  rows={2}
+                  rows={3}
                 />
               </div>
             </div>
@@ -601,8 +367,8 @@ export default function RegrasCiclos() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Regra?</AlertDialogTitle>
             <AlertDialogDescription>
-              Deseja remover esta regra de ciclos híbridos? Essa ação não apaga os ciclos
-              individuais, apenas a regra que os une.
+              Deseja remover esta regra? Isso pode afetar os colaboradores que a estão utilizando em
+              seus históricos.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
