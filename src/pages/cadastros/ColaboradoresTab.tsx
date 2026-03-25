@@ -9,6 +9,8 @@ import {
   Briefcase,
   ShieldCheck,
   User,
+  AlertTriangle,
+  ArrowUpDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -167,6 +169,11 @@ export default function ColaboradoresTab() {
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCargo, setFilterCargo] = useState('Todos')
   const [filterSetor, setFilterSetor] = useState('Todos')
+
+  const [sortConfig, setSortConfig] = useState<{
+    key: 'proxima_avaliacao'
+    direction: 'asc' | 'desc'
+  } | null>(null)
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
@@ -345,6 +352,34 @@ export default function ColaboradoresTab() {
       return matchSearch && matchCargo && matchSetor
     })
   }, [colaboradores, searchTerm, filterCargo, filterSetor])
+
+  const sortedAndFiltered = useMemo(() => {
+    let result = [...filtered]
+    if (sortConfig?.key === 'proxima_avaliacao') {
+      result.sort((a, b) => {
+        const isCycleActiveA =
+          a.latestSetor?.status_ciclo === 'Ativo' || !a.latestSetor?.status_ciclo
+        const hasRuleA = !!a.latestSetor?.regra_ciclo_id || !!a.latestSetor?.ciclo_avaliacao_id
+        const evalDateA =
+          isCycleActiveA && hasRuleA && a.nextEvaluation?.proxima_data_avaliacao
+            ? a.nextEvaluation.proxima_data_avaliacao
+            : '9999-12-31'
+
+        const isCycleActiveB =
+          b.latestSetor?.status_ciclo === 'Ativo' || !b.latestSetor?.status_ciclo
+        const hasRuleB = !!b.latestSetor?.regra_ciclo_id || !!b.latestSetor?.ciclo_avaliacao_id
+        const evalDateB =
+          isCycleActiveB && hasRuleB && b.nextEvaluation?.proxima_data_avaliacao
+            ? b.nextEvaluation.proxima_data_avaliacao
+            : '9999-12-31'
+
+        if (evalDateA < evalDateB) return sortConfig.direction === 'asc' ? -1 : 1
+        if (evalDateA > evalDateB) return sortConfig.direction === 'asc' ? 1 : -1
+        return 0
+      })
+    }
+    return result
+  }, [filtered, sortConfig])
 
   const openDialog = (colab?: any) => {
     setActiveTab('details')
@@ -746,7 +781,20 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
                 <TableHead className="text-[#6b7280]">Setor / Regra</TableHead>
-                <TableHead className="text-[#6b7280]">Próxima Avaliação</TableHead>
+                <TableHead className="text-[#6b7280]">
+                  <div
+                    className="flex items-center gap-1 cursor-pointer hover:text-[#ea5543] select-none transition-colors"
+                    onClick={() => {
+                      setSortConfig((current) => ({
+                        key: 'proxima_avaliacao',
+                        direction: current?.direction === 'asc' ? 'desc' : 'asc',
+                      }))
+                    }}
+                  >
+                    Próxima Avaliação
+                    <ArrowUpDown className="h-3.5 w-3.5" />
+                  </div>
+                </TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -761,14 +809,14 @@ export default function ColaboradoresTab() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ) : filtered.length === 0 ? (
+              ) : sortedAndFiltered.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((emp) => (
+                sortedAndFiltered.map((emp) => (
                   <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -821,15 +869,20 @@ export default function ColaboradoresTab() {
                         const isCycleActive =
                           emp.latestSetor?.status_ciclo === 'Ativo' ||
                           !emp.latestSetor?.status_ciclo
-                        const hasCycleId = !!emp.latestSetor?.ciclo_avaliacao_id
+                        const hasRule =
+                          !!emp.latestSetor?.regra_ciclo_id || !!emp.latestSetor?.ciclo_avaliacao_id
                         const evalDateStr = emp.nextEvaluation?.proxima_data_avaliacao
 
-                        if (!hasCycleId || !isCycleActive || !evalDateStr) {
+                        if (!hasRule || !isCycleActive) {
                           return (
-                            <span className="text-[#6b7280] text-xs font-medium px-2 py-1 bg-muted/50 rounded-md">
+                            <span className="text-muted-foreground text-xs font-medium px-2 py-1 bg-muted/50 rounded-md">
                               Sem ciclo configurado
                             </span>
                           )
+                        }
+
+                        if (!evalDateStr) {
+                          return <span className="text-muted-foreground text-sm">-</span>
                         }
 
                         const todayStr = new Date().toISOString().split('T')[0]
@@ -843,13 +896,7 @@ export default function ColaboradoresTab() {
                               {formatDate(evalDateStr)}
                             </span>
                             {isOverdueOrToday && (
-                              <span
-                                className="flex h-2 w-2 relative"
-                                title="Avaliação pendente/vencida"
-                              >
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ea5543] opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ea5543]"></span>
-                              </span>
+                              <AlertTriangle className="h-4 w-4 text-[#ea5543]" />
                             )}
                           </div>
                         )
