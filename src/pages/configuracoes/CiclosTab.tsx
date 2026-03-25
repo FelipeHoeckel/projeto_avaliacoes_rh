@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Pencil, Clock } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Plus, Pencil, Clock, Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -26,71 +26,163 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
 interface Cycle {
   id: string
-  name: string
-  type: 'Normal' | 'Início da Experiência' | 'Fim da Experiência'
-  durationDays: number
+  nome: string
+  tipo: string
+  dias: number
   status: 'Ativo' | 'Inativo'
+  descricao?: string | null
 }
-
-const mockData: Cycle[] = [
-  {
-    id: '1',
-    name: 'Avaliação Semestral',
-    type: 'Normal',
-    durationDays: 180,
-    status: 'Ativo',
-  },
-  {
-    id: '2',
-    name: 'Feedback de Experiência (1º Mês)',
-    type: 'Início da Experiência',
-    durationDays: 30,
-    status: 'Ativo',
-  },
-  {
-    id: '3',
-    name: 'Avaliação Efetivação (3º Mês)',
-    type: 'Fim da Experiência',
-    durationDays: 90,
-    status: 'Ativo',
-  },
-  {
-    id: '4',
-    name: 'Avaliação Anual',
-    type: 'Normal',
-    durationDays: 365,
-    status: 'Inativo',
-  },
-]
 
 export default function CiclosTab() {
   const { toast } = useToast()
-  const [cycles, setCycles] = useState<Cycle[]>(mockData)
+  const [cycles, setCycles] = useState<Cycle[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<Cycle | null>(null)
 
-  const handleSave = () => {
-    if (!editing) return
-    setCycles(cycles.map((c) => (c.id === editing.id ? editing : c)))
-    setEditing(null)
-    toast({
-      title: 'Ciclo atualizado',
-      description: 'As configurações do ciclo foram salvas com sucesso.',
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const fetchCycles = useCallback(async () => {
+    setLoading(true)
+    const { data, error } = await supabase
+      .from('ciclos_avaliacao' as any)
+      .select('*')
+      .order('dias', { ascending: true })
+    if (data && !error) {
+      setCycles(data as Cycle[])
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchCycles()
+    const subscription = supabase
+      .channel('ciclos_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ciclos_avaliacao' },
+        fetchCycles,
+      )
+      .subscribe()
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [fetchCycles])
+
+  const handleNew = () => {
+    setEditing({
+      id: '',
+      nome: '',
+      tipo: 'Normal',
+      dias: 30,
+      status: 'Ativo',
+      descricao: '',
     })
+  }
+
+  const handleSave = async () => {
+    if (!editing) return
+    if (!editing.nome.trim()) {
+      return toast({
+        title: 'Nome obrigatório',
+        description: 'Por favor, informe o nome do ciclo.',
+        variant: 'destructive',
+      })
+    }
+    if (editing.dias <= 0) {
+      return toast({
+        title: 'Duração inválida',
+        description: 'A duração em dias deve ser maior que zero.',
+        variant: 'destructive',
+      })
+    }
+
+    setSaving(true)
+    try {
+      if (editing.id) {
+        const { error } = await supabase
+          .from('ciclos_avaliacao' as any)
+          .update({
+            nome: editing.nome,
+            tipo: editing.tipo,
+            dias: editing.dias,
+            status: editing.status,
+            descricao: editing.descricao,
+          })
+          .eq('id', editing.id)
+        if (error) throw error
+        toast({ title: 'Ciclo atualizado', description: 'O ciclo foi salvo com sucesso.' })
+      } else {
+        const { error } = await supabase.from('ciclos_avaliacao' as any).insert([
+          {
+            nome: editing.nome,
+            tipo: editing.tipo,
+            dias: editing.dias,
+            status: editing.status,
+            descricao: editing.descricao,
+          },
+        ])
+        if (error) throw error
+        toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado com sucesso.' })
+      }
+      setEditing(null)
+      fetchCycles()
+    } catch (e: any) {
+      toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deletingId) return
+    try {
+      const { error } = await supabase
+        .from('ciclos_avaliacao' as any)
+        .delete()
+        .eq('id', deletingId)
+      if (error) throw error
+      toast({ title: 'Ciclo removido', description: 'O ciclo foi excluído com sucesso.' })
+      setDeleteOpen(false)
+      fetchCycles()
+    } catch (e: any) {
+      toast({ title: 'Erro ao remover', description: e.message, variant: 'destructive' })
+    }
   }
 
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-xl text-[#ea5543]">Ciclos de Avaliação</CardTitle>
-        <CardDescription>
-          Gerencie as durações em dias e a disponibilidade dos ciclos no sistema.
-        </CardDescription>
+      <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
+        <div>
+          <CardTitle className="text-xl text-[#ea5543]">Ciclos de Avaliação</CardTitle>
+          <CardDescription>
+            Gerencie as durações em dias e a disponibilidade dos ciclos no sistema.
+          </CardDescription>
+        </div>
+        <Button
+          onClick={handleNew}
+          className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4 mr-2" /> Novo Ciclo
+        </Button>
       </CardHeader>
       <CardContent className="px-0 md:px-6">
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
@@ -105,40 +197,65 @@ export default function CiclosTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cycles.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{c.type}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5 text-foreground font-medium">
-                      <Clock className="w-4 h-4 text-[#ea5543]" />
-                      {c.durationDays} dias
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={
-                        c.status === 'Ativo'
-                          ? 'text-[#ea5543] border-[#ea5543] bg-[#f9c3ad]/20'
-                          : 'text-muted-foreground bg-muted/50'
-                      }
-                    >
-                      {c.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditing(c)}
-                      className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
-                    >
-                      <Pencil className="h-4 w-4 mr-2" /> Editar
-                    </Button>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : cycles.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Nenhum ciclo encontrado.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                cycles.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium">{c.nome}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.tipo}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-foreground font-medium">
+                        <Clock className="w-4 h-4 text-[#ea5543]" />
+                        {c.dias} dias
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={
+                          c.status === 'Ativo'
+                            ? 'text-[#ea5543] border-[#ea5543] bg-[#f9c3ad]/20'
+                            : 'text-muted-foreground bg-muted/50'
+                        }
+                      >
+                        {c.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setEditing(c)}
+                        className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setDeletingId(c.id)
+                          setDeleteOpen(true)
+                        }}
+                        className="text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
@@ -147,7 +264,9 @@ export default function CiclosTab() {
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-[450px]">
           <DialogHeader>
-            <DialogTitle className="text-[#ea5543]">Editar Ciclo de Avaliação</DialogTitle>
+            <DialogTitle className="text-[#ea5543]">
+              {editing?.id ? 'Editar Ciclo de Avaliação' : 'Novo Ciclo de Avaliação'}
+            </DialogTitle>
             <DialogDescription>
               Ajuste a duração e a disponibilidade deste ciclo no sistema.
             </DialogDescription>
@@ -157,12 +276,39 @@ export default function CiclosTab() {
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
                 <Label>Nome do Ciclo</Label>
-                <Input value={editing.name} disabled className="bg-muted cursor-not-allowed" />
+                <Input
+                  value={editing.nome}
+                  onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                  className="focus-visible:ring-[#ea5543]"
+                  placeholder="Ex: Avaliação Semestral"
+                />
               </div>
 
               <div className="space-y-2">
                 <Label>Tipo</Label>
-                <Input value={editing.type} disabled className="bg-muted cursor-not-allowed" />
+                <Select
+                  value={editing.tipo}
+                  onValueChange={(v) => setEditing({ ...editing, tipo: v })}
+                >
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                    <SelectItem value="Início de Experiência">Início de Experiência</SelectItem>
+                    <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Descrição (Opcional)</Label>
+                <Input
+                  value={editing.descricao || ''}
+                  onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
+                  className="focus-visible:ring-[#ea5543]"
+                  placeholder="Detalhes sobre este ciclo..."
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -172,11 +318,11 @@ export default function CiclosTab() {
                     <Input
                       type="number"
                       min="1"
-                      value={editing.durationDays}
+                      value={editing.dias || ''}
                       onChange={(e) =>
                         setEditing({
                           ...editing,
-                          durationDays: e.target.value ? Number(e.target.value) : 0,
+                          dias: e.target.value ? Number(e.target.value) : 0,
                         })
                       }
                       className="focus-visible:ring-[#ea5543] border-[#f9c3ad] pr-12"
@@ -212,12 +358,38 @@ export default function CiclosTab() {
             <Button variant="outline" onClick={() => setEditing(null)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white">
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
+            >
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Salvar Alterações
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tem certeza?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja remover este ciclo de avaliação? Essa ação não pode ser desfeita e pode afetar
+              avaliações futuras.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground"
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   )
 }
