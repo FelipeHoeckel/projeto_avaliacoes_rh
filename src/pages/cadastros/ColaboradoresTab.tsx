@@ -153,7 +153,7 @@ type SetorHistory = {
   regra_ciclo_id?: string | null
   status_ciclo?: string
   ciclos_avaliacao?: { id: string; nome: string } | null
-  regras_ciclos?: { id: string; nome: string } | null
+  regras_ciclos?: { id: string; nome: string; descricao?: string | null } | null
 }
 
 export default function ColaboradoresTab() {
@@ -161,7 +161,6 @@ export default function ColaboradoresTab() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
-  const [ciclos, setCiclos] = useState<any[]>([])
   const [regras, setRegras] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -205,7 +204,7 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores, resCiclos, resRegras] = await Promise.all([
+    const [resColab, resCargos, resSetores, resRegras] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
@@ -221,8 +220,11 @@ export default function ColaboradoresTab() {
         .eq('ativo', true)
         .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
-      supabase.from('ciclos_avaliacao').select('id, nome').eq('status', 'Ativo').order('nome'),
-      supabase.from('regras_ciclos').select('id, nome').eq('status', 'Ativo').order('nome'),
+      supabase
+        .from('regras_ciclos')
+        .select('id, nome, descricao')
+        .eq('status', 'Ativo')
+        .order('nome'),
     ])
 
     if (resColab.error) {
@@ -260,7 +262,6 @@ export default function ColaboradoresTab() {
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
-    if (resCiclos.data) setCiclos(resCiclos.data)
     if (resRegras.data) setRegras(resRegras.data)
 
     setLoading(false)
@@ -291,7 +292,9 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select('*, setores(id, nome), ciclos_avaliacao(id, nome), regras_ciclos(id, nome)')
+      .select(
+        '*, setores(id, nome), ciclos_avaliacao(id, nome), regras_ciclos(id, nome, descricao)',
+      )
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dSetores) setSetorHistories(dSetores as any)
@@ -634,13 +637,12 @@ export default function ColaboradoresTab() {
   const handleSaveSetorHist = async () => {
     if (
       !setorHistFormData.data_ingresso ||
-      !setorHistFormData.ciclo_avaliacao_id ||
       !setorHistFormData.regra_ciclo_id ||
       !setorHistFormData.setor_id
     ) {
       toast({
         title: 'Atenção',
-        description: 'Data de Ingresso, Ciclo, Regra e Setor são obrigatórios.',
+        description: 'Data de Ingresso, Regra e Setor são obrigatórios.',
         variant: 'destructive',
       })
       return
@@ -666,7 +668,7 @@ export default function ColaboradoresTab() {
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
       regra_ciclo_id: setorHistFormData.regra_ciclo_id,
-      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id,
+      ciclo_avaliacao_id: null, // explicit null as we migrated to rules
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
@@ -1393,7 +1395,7 @@ export default function ColaboradoresTab() {
                             data_ingresso: '',
                             setor_id: '',
                             regra_ciclo_id: '',
-                            ciclo_avaliacao_id: '',
+                            ciclo_avaliacao_id: null,
                             status_ciclo: 'Ativo',
                           })
                           setIsSetorHistDialogOpen(true)
@@ -1798,33 +1800,6 @@ export default function ColaboradoresTab() {
             </div>
             <div className="space-y-2">
               <Label>
-                Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
-              </Label>
-              <Select
-                value={setorHistFormData.ciclo_avaliacao_id || ''}
-                onValueChange={(v) =>
-                  setSetorHistFormData({ ...setorHistFormData, ciclo_avaliacao_id: v })
-                }
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um ciclo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ciclos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
-                    </SelectItem>
-                  ))}
-                  {ciclos.length === 0 && (
-                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                      Nenhum ciclo ativo encontrado.
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>
                 Regra de Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
@@ -1836,13 +1811,29 @@ export default function ColaboradoresTab() {
                   })
                 }
               >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione uma regra" />
+                <SelectTrigger className="focus:ring-[#ea5543] h-auto min-h-10 py-2 text-left">
+                  <SelectValue placeholder="Selecione uma regra">
+                    {setorHistFormData.regra_ciclo_id &&
+                    regras.find((r) => r.id === setorHistFormData.regra_ciclo_id) ? (
+                      <span className="font-medium text-foreground">
+                        {regras.find((r) => r.id === setorHistFormData.regra_ciclo_id)?.nome}
+                      </span>
+                    ) : (
+                      'Selecione uma regra'
+                    )}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {regras.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.nome}
+                    <SelectItem key={r.id} value={r.id} className="py-2">
+                      <div className="flex flex-col items-start gap-0.5 text-left">
+                        <span className="font-medium leading-none">{r.nome}</span>
+                        {r.descricao && (
+                          <span className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                            {r.descricao}
+                          </span>
+                        )}
+                      </div>
                     </SelectItem>
                   ))}
                   {regras.length === 0 && (
