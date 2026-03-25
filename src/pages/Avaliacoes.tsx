@@ -115,9 +115,11 @@ export default function Avaliacoes() {
           eh_gestor, 
           gestor_id, 
           setor_id, 
+          cargo_id,
           status,
           historico_contratos ( data_desligamento, data_contratacao ),
-          historico_setores ( setor_id, data_ingresso )
+          historico_setores ( setor_id, data_ingresso ),
+          historico_cargos ( descritivo_funcao_id, data_ingresso )
         `)
         .order('nome')
 
@@ -239,6 +241,25 @@ export default function Avaliacoes() {
     return null
   }
 
+  const getActiveCargoId = (colabId: string) => {
+    const colab = colaboradores.find((c) => c.id === colabId)
+    if (!colab) return null
+    const sortedCargos = (colab.historico_cargos || []).sort(
+      (a: any, b: any) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+    )
+    return sortedCargos[0]?.descritivo_funcao_id || colab.cargo_id
+  }
+
+  const getCurrentCriterios = (colabId?: string) => {
+    if (!colabId) return []
+    const cargoId = getActiveCargoId(colabId)
+    return criterios.filter((c) => c.descritivo_funcao_id === cargoId)
+  }
+
+  const currentCriterios = selectedAvaliacao
+    ? getCurrentCriterios(selectedAvaliacao.colaborador_id)
+    : []
+
   const markNotificationAsRead = async (id: string) => {
     try {
       await supabase.from('notificacoes').update({ lida: true }).eq('id', id)
@@ -289,7 +310,10 @@ export default function Avaliacoes() {
   const handleSaveEvaluation = async () => {
     if (!selectedAvaliacao || isReadOnly) return
 
-    const requiredCriteria = criterios.filter((c) => dimensoes.some((d) => d.id === c.dimensao_id))
+    const customCriterios = getCurrentCriterios(selectedAvaliacao.colaborador_id)
+    const requiredCriteria = customCriterios.filter((c) =>
+      dimensoes.some((d) => d.id === c.dimensao_id),
+    )
 
     const missingCriteria = requiredCriteria.filter((c) => {
       const nota = notas[c.id]?.nota
@@ -399,8 +423,8 @@ export default function Avaliacoes() {
     return 'text-[#2ecc71]'
   }
 
-  const getDimensionScore = (dimId: string) => {
-    const crits = criterios.filter((c) => c.dimensao_id === dimId)
+  const getDimensionScore = (dimId: string, customCriterios: any[]) => {
+    const crits = customCriterios.filter((c) => c.dimensao_id === dimId)
     if (crits.length === 0) return 0
     let filledCount = 0
     const sum = crits.reduce((acc, c) => {
@@ -411,17 +435,17 @@ export default function Avaliacoes() {
     return filledCount > 0 ? sum / filledCount : 0
   }
 
-  const getTypeScore = (tipo: string) => {
+  const getTypeScore = (tipo: string, customCriterios: any[]) => {
     const validDims = dimensoes.filter(
       (d) =>
         (d.tipo_dimensao || 'Performance').toLowerCase() === tipo.toLowerCase() &&
-        criterios.some((c) => c.dimensao_id === d.id),
+        customCriterios.some((c) => c.dimensao_id === d.id),
     )
     if (validDims.length === 0) return 0
     let totalWeightedScore = 0
     let totalWeight = 0
     validDims.forEach((d) => {
-      const dimScore = getDimensionScore(d.id)
+      const dimScore = getDimensionScore(d.id, customCriterios)
       if (dimScore > 0) {
         totalWeightedScore += dimScore * (d.peso || 0)
         totalWeight += d.peso || 0
@@ -430,13 +454,13 @@ export default function Avaliacoes() {
     return totalWeight > 0 ? totalWeightedScore / totalWeight : 0
   }
 
-  const getOverallScore = () => {
-    const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
+  const getOverallScore = (customCriterios: any[]) => {
+    const validDims = dimensoes.filter((d) => customCriterios.some((c) => c.dimensao_id === d.id))
     if (validDims.length === 0) return 0
     let totalWeightedScore = 0
     let totalWeight = 0
     validDims.forEach((d) => {
-      const dimScore = getDimensionScore(d.id)
+      const dimScore = getDimensionScore(d.id, customCriterios)
       if (dimScore > 0) {
         totalWeightedScore += dimScore * (d.peso || 0)
         totalWeight += d.peso || 0
@@ -445,12 +469,12 @@ export default function Avaliacoes() {
     return totalWeight > 0 ? totalWeightedScore / totalWeight : 0
   }
 
-  const getDimensionScoresData = () => {
-    const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
+  const getDimensionScoresData = (customCriterios: any[]) => {
+    const validDims = dimensoes.filter((d) => customCriterios.some((c) => c.dimensao_id === d.id))
     return validDims.map((d) => ({
       name: d.nome,
       id: d.id,
-      score: Number(getDimensionScore(d.id).toFixed(1)),
+      score: Number(getDimensionScore(d.id, customCriterios).toFixed(1)),
     }))
   }
 
@@ -458,10 +482,16 @@ export default function Avaliacoes() {
     return historicoAvaliacoes.map((av) => {
       let totalWeightedScore = 0
       let totalWeight = 0
-      const validDims = dimensoes.filter((d) => criterios.some((c) => c.dimensao_id === d.id))
+      const evaluatedCritIds = av.notas?.map((n: any) => n.criterio_id) || []
+
+      const validDims = dimensoes.filter((d) =>
+        criterios.some((c) => c.dimensao_id === d.id && evaluatedCritIds.includes(c.id)),
+      )
 
       validDims.forEach((d) => {
-        const crits = criterios.filter((c) => c.dimensao_id === d.id)
+        const crits = criterios.filter(
+          (c) => c.dimensao_id === d.id && evaluatedCritIds.includes(c.id),
+        )
         let filledCount = 0
         const sum = crits.reduce((acc, c) => {
           const notaObj = av.notas?.find((n: any) => n.criterio_id === c.id)
@@ -485,9 +515,9 @@ export default function Avaliacoes() {
     })
   }
 
-  const handleGeneratePDI = async () => {
+  const handleGeneratePDI = async (customCriterios: any[]) => {
     if (!selectedAvaliacao) return
-    const scores = getDimensionScoresData()
+    const scores = getDimensionScoresData(customCriterios)
     if (scores.length === 0) return
 
     const sorted = [...scores].sort((a, b) => a.score - b.score)
@@ -532,17 +562,50 @@ export default function Avaliacoes() {
     return true
   })
 
-  const renderDimensionList = (tipo: string, titulo: string) => {
+  const renderDimensionList = (tipo: string, titulo: string, customCriterios: any[]) => {
     const filteredDims = dimensoes.filter(
       (d) => (d.tipo_dimensao || 'Performance').toLowerCase() === tipo.toLowerCase(),
     )
     const dimsWithCriteria = filteredDims.filter((dim) =>
-      criterios.some((c) => c.dimensao_id === dim.id),
+      customCriterios.some((c) => c.dimensao_id === dim.id),
     )
 
-    if (dimsWithCriteria.length === 0) return null
+    if (dimsWithCriteria.length === 0) {
+      return (
+        <div className="mb-12 last:mb-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-3 border-b-2 border-[#f9c3ad]/50">
+            <div>
+              <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
+                {titulo}
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                Avaliação de {titulo.toLowerCase()} do colaborador.
+              </p>
+            </div>
+            <div className="bg-[#f9c3ad]/10 px-4 py-2 rounded-xl border border-[#f9c3ad]/30 flex flex-col items-end shrink-0 shadow-sm opacity-50">
+              <span className="text-[10px] uppercase font-bold text-[#ea5543] tracking-wider mb-0.5">
+                Média {titulo}
+              </span>
+              <span className="text-2xl font-black text-slate-400">-</span>
+            </div>
+          </div>
+          <div className="bg-white border border-[#f9c3ad]/30 rounded-xl p-8 shadow-sm flex flex-col items-center justify-center text-center">
+            <div className="w-12 h-12 rounded-full bg-[#f9c3ad]/20 flex items-center justify-center mb-4">
+              <AlertTriangle className="w-6 h-6 text-[#ea5543]" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-800 mb-1">
+              Nenhum critério cadastrado para este cargo
+            </h3>
+            <p className="text-slate-500 max-w-md">
+              Não foram encontrados critérios de {titulo.toLowerCase()} específicos para o cargo
+              deste colaborador.
+            </p>
+          </div>
+        </div>
+      )
+    }
 
-    const typeScore = getTypeScore(tipo)
+    const typeScore = getTypeScore(tipo, customCriterios)
 
     return (
       <div className="mb-12 last:mb-0">
@@ -566,8 +629,8 @@ export default function Avaliacoes() {
         </div>
         <div className="space-y-8">
           {dimsWithCriteria.map((dim) => {
-            const crits = criterios.filter((c) => c.dimensao_id === dim.id)
-            const dimScore = getDimensionScore(dim.id)
+            const crits = customCriterios.filter((c) => c.dimensao_id === dim.id)
+            const dimScore = getDimensionScore(dim.id, customCriterios)
 
             return (
               <div
@@ -973,10 +1036,10 @@ export default function Avaliacoes() {
                   <span
                     className={cn(
                       'text-3xl sm:text-4xl font-black tracking-tight',
-                      getScoreTextColor(getOverallScore()),
+                      getScoreTextColor(getOverallScore(currentCriterios)),
                     )}
                   >
-                    {getOverallScore().toFixed(1)}
+                    {getOverallScore(currentCriterios).toFixed(1)}
                   </span>
                 </div>
               </div>
@@ -1013,8 +1076,8 @@ export default function Avaliacoes() {
             >
               <ScrollArea className="flex-1 bg-slate-50/50">
                 <div className="p-6 pb-8">
-                  {renderDimensionList('performance', 'Performance')}
-                  {renderDimensionList('potencial', 'Potencial')}
+                  {renderDimensionList('performance', 'Performance', currentCriterios)}
+                  {renderDimensionList('potencial', 'Potencial', currentCriterios)}
                 </div>
               </ScrollArea>
             </TabsContent>
@@ -1026,9 +1089,9 @@ export default function Avaliacoes() {
               <ScrollArea className="flex-1 bg-slate-50/50">
                 <div className="p-6">
                   <AvaliacoesResumo
-                    scoresData={getDimensionScoresData()}
+                    scoresData={getDimensionScoresData(currentCriterios)}
                     historicalData={getHistoricalData()}
-                    onGeneratePDI={handleGeneratePDI}
+                    onGeneratePDI={() => handleGeneratePDI(currentCriterios)}
                     showPDIButton={profile?.role !== 'Colaborador'}
                   />
                 </div>
