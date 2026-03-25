@@ -9,6 +9,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      agendamentos_recorrentes: {
+        Row: {
+          ciclo_id: string
+          colaborador_id: string
+          data_atualizacao: string
+          data_criacao: string
+          frequencia_dias: number
+          id: string
+          proxima_data_avaliacao: string
+          regra_ciclo_id: string
+          status: string
+        }
+        Insert: {
+          ciclo_id: string
+          colaborador_id: string
+          data_atualizacao?: string
+          data_criacao?: string
+          frequencia_dias: number
+          id?: string
+          proxima_data_avaliacao: string
+          regra_ciclo_id: string
+          status?: string
+        }
+        Update: {
+          ciclo_id?: string
+          colaborador_id?: string
+          data_atualizacao?: string
+          data_criacao?: string
+          frequencia_dias?: number
+          id?: string
+          proxima_data_avaliacao?: string
+          regra_ciclo_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'agendamentos_recorrentes_ciclo_id_fkey'
+            columns: ['ciclo_id']
+            isOneToOne: false
+            referencedRelation: 'ciclos_avaliacao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'agendamentos_recorrentes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'agendamentos_recorrentes_regra_ciclo_id_fkey'
+            columns: ['regra_ciclo_id']
+            isOneToOne: false
+            referencedRelation: 'regras_ciclos'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -996,6 +1054,16 @@ export const Constants = {
 // --- COLUMN TYPES (actual PostgreSQL types) ---
 // Use this to know the real database type when writing migrations.
 // "string" in TypeScript types above may be uuid, text, varchar, timestamptz, etc.
+// Table: agendamentos_recorrentes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   regra_ciclo_id: uuid (not null)
+//   ciclo_id: uuid (not null)
+//   proxima_data_avaliacao: date (not null)
+//   frequencia_dias: integer (not null)
+//   status: character varying (not null, default: 'Ativo'::character varying)
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: audit_log
 //   id: uuid (not null, default: gen_random_uuid())
 //   user_id: uuid (nullable)
@@ -1167,6 +1235,12 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 
 // --- CONSTRAINTS ---
+// Table: agendamentos_recorrentes
+//   FOREIGN KEY agendamentos_recorrentes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
+//   FOREIGN KEY agendamentos_recorrentes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY agendamentos_recorrentes_pkey: PRIMARY KEY (id)
+//   FOREIGN KEY agendamentos_recorrentes_regra_ciclo_id_fkey: FOREIGN KEY (regra_ciclo_id) REFERENCES regras_ciclos(id) ON DELETE CASCADE
+//   CHECK agendamentos_recorrentes_status_check: CHECK (((status)::text = ANY ((ARRAY['Ativo'::character varying, 'Pausado'::character varying, 'Finalizado'::character varying])::text[])))
 // Table: audit_log
 //   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
@@ -1240,6 +1314,16 @@ export const Constants = {
 //   PRIMARY KEY usuarios_pkey: PRIMARY KEY (id)
 
 // --- ROW LEVEL SECURITY POLICIES ---
+// Table: agendamentos_recorrentes
+//   Policy "Allow authenticated users to delete agendamentos_recorrentes" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert agendamentos_recorrentes" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read agendamentos_recorrentes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update agendamentos_recorrentes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: audit_log
 //   Policy "Allow authenticated users to insert audit_log" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
@@ -1686,6 +1770,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_agendamentos_recorrentes_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       NEW.data_atualizacao = NOW();
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_avaliacoes_data_ultima_edicao()
 //   CREATE OR REPLACE FUNCTION public.update_avaliacoes_data_ultima_edicao()
 //    RETURNS trigger
@@ -1765,6 +1860,8 @@ export const Constants = {
 //
 
 // --- TRIGGERS ---
+// Table: agendamentos_recorrentes
+//   trg_agendamentos_recorrentes_atualizacao: CREATE TRIGGER trg_agendamentos_recorrentes_atualizacao BEFORE UPDATE ON public.agendamentos_recorrentes FOR EACH ROW EXECUTE FUNCTION update_agendamentos_recorrentes_atualizacao()
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
@@ -1795,6 +1892,10 @@ export const Constants = {
 //   trg_audit_setores: CREATE TRIGGER trg_audit_setores AFTER INSERT OR DELETE OR UPDATE ON public.setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 
 // --- INDEXES ---
+// Table: agendamentos_recorrentes
+//   CREATE INDEX idx_agendamentos_recorrentes_colaborador ON public.agendamentos_recorrentes USING btree (colaborador_id)
+//   CREATE INDEX idx_agendamentos_recorrentes_proxima_data ON public.agendamentos_recorrentes USING btree (proxima_data_avaliacao)
+//   CREATE INDEX idx_agendamentos_recorrentes_status ON public.agendamentos_recorrentes USING btree (status)
 // Table: audit_log
 //   CREATE INDEX idx_audit_log_entity_id ON public.audit_log USING btree (entity_id)
 //   CREATE INDEX idx_audit_log_entity_type ON public.audit_log USING btree (entity_type)
