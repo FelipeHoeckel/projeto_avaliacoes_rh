@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
         throw new Error(`Failed to insert proximas_avaliacoes: ${insertError.message}`)
     }
 
-    // 5. Create agendamentos_recorrentes
+    // 5. Create agendamentos_recorrentes based on the rule structure
     await supabase
       .from('agendamentos_recorrentes')
       .delete()
@@ -113,31 +113,33 @@ Deno.serve(async (req: Request) => {
     for (let i = 0; i < ordemExecucao.length; i++) {
       const item = ordemExecucao[i]
       const dias = Number(item.dias || 30)
+      const cicloNome = item.nome || `Ciclo ${dias} dias`
       if (dias <= 0) continue
 
       let proximaData = new Date(dataIngresso)
-      let frequenciaDias = dias
+      let frequenciaDias = 0
 
       if (tipoEstrutura === 'Sequencial') {
         acumulado += dias
         proximaData.setUTCDate(proximaData.getUTCDate() + acumulado)
-        frequenciaDias = dias
+        frequenciaDias = 0 // Executa sequencialmente apenas uma vez (cada ciclo)
       } else if (tipoEstrutura === 'Paralelo') {
         proximaData.setUTCDate(proximaData.getUTCDate() + dias)
-        frequenciaDias = dias
+        frequenciaDias = 0 // Cada ciclo ocorre no intervalo determinado a partir da data de ingresso
       } else if (tipoEstrutura === 'Híbrido') {
         acumulado += dias
         proximaData.setUTCDate(proximaData.getUTCDate() + acumulado)
         if (i === ordemExecucao.length - 1) {
-          frequenciaDias = dias
+          frequenciaDias = dias // O último ciclo se torna recorrente
         } else {
-          frequenciaDias = 0 // Represents a one-time execution
+          frequenciaDias = 0
         }
       }
 
       agendamentos.push({
         colaborador_id: record.colaborador_id,
         regra_ciclo_id: record.regra_ciclo_id,
+        ciclo_nome: cicloNome,
         proxima_data_avaliacao: proximaData.toISOString().split('T')[0],
         frequencia_dias: frequenciaDias,
         status: 'Ativo',

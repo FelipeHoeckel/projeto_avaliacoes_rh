@@ -1841,6 +1841,7 @@ export const Constants = {
 //     webhook_url text;
 //     body_json jsonb;
 //     headers_json jsonb;
+//     request_id bigint;
 //   BEGIN
 //     webhook_url := coalesce(
 //       current_setting('supabase.url', true),
@@ -1865,52 +1866,7 @@ export const Constants = {
 //     );
 //
 //     BEGIN
-//       EXECUTE 'SELECT net.http_post(url := $1, body := $2, headers := $3)'
-//       USING webhook_url, body_json, headers_json;
-//     EXCEPTION WHEN OTHERS THEN
-//       RAISE NOTICE 'Failed to call webhook: %', SQLERRM;
-//     END;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION trigger_create_recurrent_schedulings_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_create_recurrent_schedulings_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//   BEGIN
-//     webhook_url := coalesce(
-//       current_setting('supabase.url', true),
-//       current_setting('app.settings.supabase_url', true),
-//       'http://localhost:54321'
-//     ) || '/functions/v1/create-recurrent-schedulings';
-//
-//     headers_json := jsonb_build_object(
-//       'Content-Type', 'application/json',
-//       'Authorization', 'Bearer ' || coalesce(
-//         current_setting('supabase.service_role_key', true),
-//         current_setting('app.settings.service_role_key', true),
-//         'anon'
-//       )
-//     );
-//
-//     body_json := jsonb_build_object(
-//       'type', TG_OP,
-//       'table', TG_TABLE_NAME,
-//       'record', row_to_json(NEW),
-//       'old_record', row_to_json(OLD)
-//     );
-//
-//     BEGIN
-//       EXECUTE 'SELECT net.http_post(url := $1, body := $2, headers := $3)'
-//       USING webhook_url, body_json, headers_json;
+//       SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
 //     EXCEPTION WHEN OTHERS THEN
 //       RAISE NOTICE 'Failed to call webhook: %', SQLERRM;
 //     END;
@@ -2068,7 +2024,6 @@ export const Constants = {
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: proximas_avaliacoes
-//   on_proximas_avaliacoes_insert: CREATE TRIGGER on_proximas_avaliacoes_insert AFTER INSERT ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_schedulings_webhook()
 //   trg_proximas_avaliacoes_data_atualizacao: CREATE TRIGGER trg_proximas_avaliacoes_data_atualizacao BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_data_atualizacao()
 // Table: regras_ciclos
 //   trg_regras_ciclos_data_atualizacao: CREATE TRIGGER trg_regras_ciclos_data_atualizacao BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_data_atualizacao()

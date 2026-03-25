@@ -30,10 +30,10 @@ Deno.serve(async (req: Request) => {
         id,
         colaborador_id,
         regra_ciclo_id,
+        ciclo_nome,
         proxima_data_avaliacao,
         frequencia_dias,
-        colaborador:colaboradores!agendamentos_recorrentes_colaborador_id_fkey (gestor_id),
-        regra:regras_ciclos!agendamentos_recorrentes_regra_ciclo_id_fkey (nome)
+        colaborador:colaboradores!agendamentos_recorrentes_colaborador_id_fkey (gestor_id)
       `)
       .eq('status', 'Ativo')
       .lte('proxima_data_avaliacao', targetDateStr)
@@ -47,18 +47,21 @@ Deno.serve(async (req: Request) => {
     for (const ag of agendamentos || []) {
       try {
         const colabData = Array.isArray(ag.colaborador) ? ag.colaborador[0] : ag.colaborador
-        const regraData = Array.isArray(ag.regra) ? ag.regra[0] : ag.regra
-
         const gestorId = (colabData as any)?.gestor_id || null
-        const cicloName = (regraData as any)?.nome || 'Avaliação Recorrente'
+        const cicloName = ag.ciclo_nome || 'Avaliação de Desempenho'
 
-        // Check if evaluation for this specific date and rule already exists to avoid duplicates
+        // Data limite é a proxima_data_avaliacao agendada + 7 dias
+        const dataLimite = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+        dataLimite.setUTCDate(dataLimite.getUTCDate() + 7)
+        const dataLimiteStr = dataLimite.toISOString().split('T')[0]
+
+        // Check if evaluation for this specific rule and date already exists to avoid duplicates
         const { data: existingEval } = await supabase
           .from('avaliacoes')
           .select('id')
           .eq('colaborador_id', ag.colaborador_id)
           .eq('regra_id', ag.regra_ciclo_id)
-          .eq('data_limite', ag.proxima_data_avaliacao)
+          .eq('data_limite', dataLimiteStr)
           .maybeSingle()
 
         if (!existingEval) {
@@ -68,12 +71,12 @@ Deno.serve(async (req: Request) => {
             gestor_id: gestorId,
             ciclo: cicloName,
             regra_id: ag.regra_ciclo_id,
-            data_limite: ag.proxima_data_avaliacao,
+            data_limite: dataLimiteStr,
             status: 'Pendente',
-            ciclo_recorrente: true,
+            ciclo_recorrente: ag.frequencia_dias > 0,
           })
 
-          if (insertError) throw new Error(`Insert failed: ${insertError.message}`)
+          if (insertError) throw new Error(`Insert evaluation failed: ${insertError.message}`)
         }
 
         let nextDateStr = ag.proxima_data_avaliacao
@@ -92,9 +95,9 @@ Deno.serve(async (req: Request) => {
             })
             .eq('id', ag.id)
 
-          if (updateError) throw new Error(`Update failed: ${updateError.message}`)
+          if (updateError) throw new Error(`Update agendamento failed: ${updateError.message}`)
         } else {
-          // Se a frequência for 0, finaliza o agendamento
+          // Se a frequência for 0, o agendamento foi de ciclo único, então finaliza
           const { error: finishError } = await supabase
             .from('agendamentos_recorrentes')
             .update({
@@ -103,13 +106,33 @@ Deno.serve(async (req: Request) => {
             })
             .eq('id', ag.id)
 
-          if (finishError) throw new Error(`Finish failed: ${finishError.message}`)
+          if (finishError) throw new Error(`Finish agendamento failed: ${finishError.message}`)
         }
 
         results.push({ id: ag.id, success: true, nextDate: nextDateStr })
       } catch (itemErr: any) {
         console.error(`Error processing agendamento ${ag.id}:`, itemErr)
         results.push({ id: ag.id, success: false, error: itemErr.message })
+      }
+    }
+
+    // Sync proximas_avaliacoes view to show the next immediate evaluation date
+    const updatedUsers = [...new Set((agendamentos || []).map((a: any) => a.colaborador_id))]
+    for (const uid of updatedUsers) {
+      const { data: nextAg } = await supabase
+        .from('agendamentos_recorrentes')
+        .select('proxima_data_avaliacao')
+        .eq('colaborador_id', uid)
+        .eq('status', 'Ativo')
+        .order('proxima_data_avaliacao', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+
+      if (nextAg) {
+        await supabase
+          .from('proximas_avaliacoes')
+          .update({ proxima_data_avaliacao: nextAg.proxima_data_avaliacao })
+          .eq('colaborador_id', uid)
       }
     }
 

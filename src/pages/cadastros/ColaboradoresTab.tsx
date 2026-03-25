@@ -880,7 +880,7 @@ export default function ColaboradoresTab() {
                         if (!hasRule || !isCycleActive) {
                           return (
                             <span className="text-muted-foreground text-xs font-medium px-2 py-1 bg-muted/50 rounded-md">
-                              Sem ciclo configurado
+                              Sem ciclo
                             </span>
                           )
                         }

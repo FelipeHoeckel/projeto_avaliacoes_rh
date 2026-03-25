@@ -4,7 +4,7 @@
     "manage-users": 1,
     "notify-deadlines": 4,
     "process-notifications": 2,
-    "calculate-next-evaluation": 5,
-    "process-recurrent-evaluations": 4
+    "calculate-next-evaluation": 6,
+    "process-recurrent-evaluations": 5
   }
 }
