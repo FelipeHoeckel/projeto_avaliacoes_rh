@@ -763,6 +763,51 @@ export type Database = {
           },
         ]
       }
+      proximas_avaliacoes: {
+        Row: {
+          ciclo_id: string
+          colaborador_id: string
+          created_at: string
+          id: string
+          proxima_data: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          ciclo_id: string
+          colaborador_id: string
+          created_at?: string
+          id?: string
+          proxima_data: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          ciclo_id?: string
+          colaborador_id?: string
+          created_at?: string
+          id?: string
+          proxima_data?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'proximas_avaliacoes_ciclo_id_fkey'
+            columns: ['ciclo_id']
+            isOneToOne: false
+            referencedRelation: 'ciclos_avaliacao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       regras_ciclos: {
         Row: {
           ciclos_ids: Json
@@ -1227,6 +1272,14 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: proximas_avaliacoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   proxima_data: date (not null)
+//   ciclo_id: uuid (not null)
+//   status: character varying (not null, default: 'Pendente'::character varying)
+//   created_at: timestamp with time zone (not null, default: now())
+//   updated_at: timestamp with time zone (not null, default: now())
 // Table: regras_ciclos
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1325,6 +1378,10 @@ export const Constants = {
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+// Table: proximas_avaliacoes
+//   FOREIGN KEY proximas_avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
+//   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: regras_ciclos
 //   PRIMARY KEY regras_ciclos_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
@@ -1485,6 +1542,16 @@ export const Constants = {
 //     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
+// Table: proximas_avaliacoes
+//   Policy "Allow authenticated users to delete proximas_avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert proximas_avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read proximas_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update proximas_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: regras_ciclos
 //   Policy "Allow authenticated users to delete regras_ciclos" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1816,6 +1883,36 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_calculate_next_evaluation_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_calculate_next_evaluation_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//     request_id bigint;
+//     payload jsonb;
+//   BEGIN
+//     payload := json_build_object(
+//       'type', TG_OP,
+//       'table', TG_TABLE_NAME,
+//       'schema', TG_TABLE_SCHEMA,
+//       'record', row_to_json(NEW),
+//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
+//     );
+//
+//     SELECT net.http_post(
+//       url := 'https://xgefgbvtrdrbvulatetm.supabase.co/functions/v1/calculate-next-evaluation',
+//       headers := '{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhnZWZnYnZ0cmRyYnZ1bGF0ZXRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzQxMDksImV4cCI6MjA4OTg1MDEwOX0.5MqIIBS00LFN08j-l9YbePNInXNYh-CDOrJLNgpKidc"}'::jsonb,
+//       body := payload
+//     ) INTO request_id;
+//
+//     RETURN NEW;
+//   EXCEPTION
+//     WHEN OTHERS THEN
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_agendamentos_recorrentes_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
 //    RETURNS trigger
@@ -1845,6 +1942,17 @@ export const Constants = {
 //   AS $function$
 //   BEGIN
 //      NEW.data_atualizacao = NOW();
+//      RETURN NEW;
+//   END;
+//   $function$
+//
+// FUNCTION update_proximas_avaliacoes_updated_at()
+//   CREATE OR REPLACE FUNCTION public.update_proximas_avaliacoes_updated_at()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//      NEW.updated_at = NOW();
 //      RETURN NEW;
 //   END;
 //   $function$
@@ -1927,10 +2035,13 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
+//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF ciclo_avaliacao_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: proximas_avaliacoes
+//   trg_proximas_avaliacoes_updated_at: CREATE TRIGGER trg_proximas_avaliacoes_updated_at BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_updated_at()
 // Table: regras_ciclos
 //   trg_regras_ciclos_data_atualizacao: CREATE TRIGGER trg_regras_ciclos_data_atualizacao BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_data_atualizacao()
 // Table: respostas_avaliacao
@@ -1984,6 +2095,9 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
+// Table: proximas_avaliacoes
+//   CREATE INDEX idx_proximas_avaliacoes_colaborador ON public.proximas_avaliacoes USING btree (colaborador_id)
+//   CREATE INDEX idx_proximas_avaliacoes_status ON public.proximas_avaliacoes USING btree (status)
 // Table: regras_ciclos
 //   CREATE INDEX idx_regras_ciclos_status ON public.regras_ciclos USING btree (status)
 //   CREATE INDEX idx_regras_ciclos_tipo ON public.regras_ciclos USING btree (tipo_estrutura)

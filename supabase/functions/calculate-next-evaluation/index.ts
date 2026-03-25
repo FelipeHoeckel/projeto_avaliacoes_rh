@@ -55,13 +55,13 @@ Deno.serve(async (req: Request) => {
       .eq('colaborador_id', colaborador_id)
       .eq('status', 'Pendente')
 
-    // Insere a nova
+    // Insere a nova avaliação usando os nomes atualizados do schema
     const { data: newEval, error: insertError } = await supabase
       .from('proximas_avaliacoes')
       .insert({
         colaborador_id,
-        proxima_data: proximaData,
-        ciclo_id: ciclo_avaliacao_id,
+        proxima_data_avaliacao: proximaData,
+        ciclo_avaliacao_id: ciclo_avaliacao_id,
         status: 'Pendente',
       })
       .select()

@@ -8,6 +8,6 @@
     "backfill-ciclos-avaliacao": 1,
     "create-hybrid-evaluation": 3,
     "process-recurrent-evaluations": 2,
-    "calculate-next-evaluation": 1
+    "calculate-next-evaluation": 2
   }
 }
