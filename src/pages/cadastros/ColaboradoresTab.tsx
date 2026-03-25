@@ -586,10 +586,14 @@ export default function ColaboradoresTab() {
 
   // Setor Methods
   const handleSaveSetorHist = async () => {
-    if (!setorHistFormData.data_ingresso || !setorHistFormData.setor_id) {
+    if (
+      !setorHistFormData.data_ingresso ||
+      !setorHistFormData.ciclo_avaliacao_id ||
+      !setorHistFormData.setor_id
+    ) {
       toast({
         title: 'Atenção',
-        description: 'Data de Ingresso e Setor são obrigatórios.',
+        description: 'Data de Ingresso, Ciclo de Avaliação e Setor são obrigatórios.',
         variant: 'destructive',
       })
       return
@@ -614,12 +618,13 @@ export default function ColaboradoresTab() {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
-      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id || null,
+      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id,
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
     // Se o ciclo for marcado como Ativo, desativamos automaticamente o ciclo anterior do colaborador
-    if (payload.ciclo_avaliacao_id && payload.status_ciclo === 'Ativo') {
+    // (O trigger no banco 'trg_inativar_ciclo_anterior_setor' já faz isso no INSERT, mas fazemos aqui também para UPDATES ou para garantir)
+    if (payload.status_ciclo === 'Ativo') {
       let query = supabase
         .from('historico_setores')
         .update({ status_ciclo: 'Inativo' })
@@ -1683,6 +1688,31 @@ export default function ColaboradoresTab() {
             </div>
             <div className="space-y-2">
               <Label>
+                Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={setorHistFormData.ciclo_avaliacao_id || ''}
+                onValueChange={(v) =>
+                  setSetorHistFormData({
+                    ...setorHistFormData,
+                    ciclo_avaliacao_id: v,
+                  })
+                }
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um ciclo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ciclos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>
                 Setor <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
@@ -1696,33 +1726,6 @@ export default function ColaboradoresTab() {
                   {setores.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>
-                Ciclo de Avaliação{' '}
-                <span className="text-muted-foreground font-normal">(opcional)</span>
-              </Label>
-              <Select
-                value={setorHistFormData.ciclo_avaliacao_id || 'none'}
-                onValueChange={(v) =>
-                  setSetorHistFormData({
-                    ...setorHistFormData,
-                    ciclo_avaliacao_id: v === 'none' ? null : v,
-                  })
-                }
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um ciclo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum</SelectItem>
-                  {ciclos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
                     </SelectItem>
                   ))}
                 </SelectContent>
