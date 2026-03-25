@@ -32,7 +32,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   BellRing,
   Calculator,
@@ -66,7 +65,6 @@ export default function Avaliacoes() {
   const [isReadOnly, setIsReadOnly] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
-  const [activeTab, setActiveTab] = useState('avaliacao')
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   useEffect(() => {
@@ -280,7 +278,6 @@ export default function Avaliacoes() {
     setSelectedAvaliacao(avaliacao)
     setIsFullscreen(false)
     setNotas({})
-    setActiveTab(avaliacao.status === 'Concluído' ? 'resumo' : 'avaliacao')
 
     const { data: existingNotas } = await supabase
       .from('notas_avaliacao')
@@ -368,7 +365,6 @@ export default function Avaliacoes() {
       const updatedAv = { ...selectedAvaliacao, status: 'Concluído', gestor_id: actualGestorId }
       setSelectedAvaliacao(updatedAv)
       setIsReadOnly(true)
-      setActiveTab('resumo')
 
       const { data: hist } = await supabase
         .from('avaliacoes')
@@ -995,7 +991,9 @@ export default function Avaliacoes() {
                     : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva.`}
                 </DialogDescription>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Ciclo: <strong>{selectedAvaliacao?.ciclo}</strong> | Data Limite:{' '}
+                  Gestor Responsável:{' '}
+                  <strong>{getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}</strong>{' '}
+                  | Ciclo: <strong>{selectedAvaliacao?.ciclo}</strong> | Data Limite:{' '}
                   <strong>
                     {selectedAvaliacao?.data_limite &&
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
@@ -1046,48 +1044,10 @@ export default function Avaliacoes() {
             </div>
           </DialogHeader>
 
-          <Tabs
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="flex-1 flex flex-col overflow-hidden"
-          >
-            <div className="px-6 pt-2 bg-white border-b">
-              <TabsList className="bg-slate-100/50">
-                <TabsTrigger
-                  value="avaliacao"
-                  className="data-[state=active]:bg-[#f9c3ad]/20 data-[state=active]:text-[#ea5543]"
-                >
-                  Detalhes da Avaliação
-                </TabsTrigger>
-                {selectedAvaliacao?.status === 'Concluído' && (
-                  <TabsTrigger
-                    value="resumo"
-                    className="data-[state=active]:bg-[#f9c3ad]/20 data-[state=active]:text-[#ea5543]"
-                  >
-                    Resumo de Resultados
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </div>
-
-            <TabsContent
-              value="avaliacao"
-              className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col"
-            >
-              <ScrollArea className="flex-1 bg-slate-50/50">
-                <div className="p-6 pb-8">
-                  {renderDimensionList('performance', 'Performance', currentCriterios)}
-                  {renderDimensionList('potencial', 'Potencial', currentCriterios)}
-                </div>
-              </ScrollArea>
-            </TabsContent>
-
-            <TabsContent
-              value="resumo"
-              className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col"
-            >
-              <ScrollArea className="flex-1 bg-slate-50/50">
-                <div className="p-6">
+          <ScrollArea className="flex-1 bg-slate-50/50">
+            <div className="p-6 space-y-8 pb-8">
+              {selectedAvaliacao?.status === 'Concluído' && (
+                <div className="mb-8">
                   <AvaliacoesResumo
                     scoresData={getDimensionScoresData(currentCriterios)}
                     historicalData={getHistoricalData()}
@@ -1095,9 +1055,11 @@ export default function Avaliacoes() {
                     showPDIButton={profile?.role !== 'Colaborador'}
                   />
                 </div>
-              </ScrollArea>
-            </TabsContent>
-          </Tabs>
+              )}
+              {renderDimensionList('performance', 'Performance', currentCriterios)}
+              {renderDimensionList('potencial', 'Potencial', currentCriterios)}
+            </div>
+          </ScrollArea>
 
           <DialogFooter className="p-4 border-t bg-white mt-auto flex sm:justify-end">
             <Button
@@ -1107,7 +1069,7 @@ export default function Avaliacoes() {
             >
               {isReadOnly ? 'Fechar' : 'Cancelar'}
             </Button>
-            {!isReadOnly && activeTab === 'avaliacao' && (
+            {!isReadOnly && (
               <Button
                 onClick={handleSaveEvaluation}
                 className="bg-[#ea5543] hover:bg-[#ee725f] text-white px-8 font-semibold shadow-sm transition-transform active:scale-[0.98]"
