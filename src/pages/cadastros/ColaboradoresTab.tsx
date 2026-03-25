@@ -148,8 +148,10 @@ type SetorHistory = {
   data_ingresso: string
   setores?: { id: string; nome: string }
   ciclo_avaliacao_id?: string | null
+  regra_ciclo_id?: string | null
   status_ciclo?: string
   ciclos_avaliacao?: { id: string; nome: string } | null
+  regras_ciclos?: { id: string; nome: string } | null
 }
 
 export default function ColaboradoresTab() {
@@ -158,6 +160,7 @@ export default function ColaboradoresTab() {
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
   const [ciclos, setCiclos] = useState<any[]>([])
+  const [regras, setRegras] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -195,13 +198,13 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores, resCiclos] = await Promise.all([
+    const [resColab, resCargos, resSetores, resCiclos, resRegras] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), setores(id, nome))
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), regras_ciclos(id, nome), setores(id, nome))
         `)
         .order('nome'),
       supabase
@@ -211,6 +214,7 @@ export default function ColaboradoresTab() {
         .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
       supabase.from('ciclos_avaliacao').select('id, nome').eq('status', 'Ativo').order('nome'),
+      supabase.from('regras_ciclos').select('id, nome').eq('status', 'Ativo').order('nome'),
     ])
 
     if (resColab.error) {
@@ -244,6 +248,7 @@ export default function ColaboradoresTab() {
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
     if (resCiclos.data) setCiclos(resCiclos.data)
+    if (resRegras.data) setRegras(resRegras.data)
 
     setLoading(false)
   }
@@ -273,7 +278,7 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select('*, setores(id, nome), ciclos_avaliacao(id, nome)')
+      .select('*, setores(id, nome), ciclos_avaliacao(id, nome), regras_ciclos(id, nome)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dSetores) setSetorHistories(dSetores as any)
@@ -588,12 +593,12 @@ export default function ColaboradoresTab() {
   const handleSaveSetorHist = async () => {
     if (
       !setorHistFormData.data_ingresso ||
-      !setorHistFormData.ciclo_avaliacao_id ||
+      !setorHistFormData.regra_ciclo_id ||
       !setorHistFormData.setor_id
     ) {
       toast({
         title: 'Atenção',
-        description: 'Data de Ingresso, Ciclo de Avaliação e Setor são obrigatórios.',
+        description: 'Data de Ingresso, Regra de Ciclo e Setor são obrigatórios.',
         variant: 'destructive',
       })
       return
@@ -618,7 +623,8 @@ export default function ColaboradoresTab() {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
-      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id,
+      regra_ciclo_id: setorHistFormData.regra_ciclo_id,
+      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id || null, // Optional
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
@@ -732,7 +738,7 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">E-mail</TableHead>
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
-                <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
+                <TableHead className="text-[#6b7280]">Setor / Regra</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -792,12 +798,12 @@ export default function ColaboradoresTab() {
                         <span className="text-sm font-medium text-foreground">
                           {emp.latestSetor?.setores?.nome || '-'}
                         </span>
-                        {emp.latestSetor?.ciclos_avaliacao?.nome && (
+                        {emp.latestSetor?.regras_ciclos?.nome && (
                           <span className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${emp.latestSetor?.status_ciclo === 'Ativo' ? 'bg-[#ea5543]' : 'bg-muted-foreground'}`}
                             ></span>
-                            {emp.latestSetor.ciclos_avaliacao.nome}
+                            {emp.latestSetor.regras_ciclos.nome}
                           </span>
                         )}
                       </div>
@@ -1292,6 +1298,7 @@ export default function ColaboradoresTab() {
                           setSetorHistFormData({
                             data_ingresso: '',
                             setor_id: '',
+                            regra_ciclo_id: '',
                             ciclo_avaliacao_id: '',
                             status_ciclo: 'Ativo',
                           })
@@ -1309,7 +1316,7 @@ export default function ColaboradoresTab() {
                           <TableRow>
                             <TableHead className="font-medium">Data de Ingresso</TableHead>
                             <TableHead className="font-medium">Setor</TableHead>
-                            <TableHead className="font-medium">Ciclo</TableHead>
+                            <TableHead className="font-medium">Regra de Ciclo</TableHead>
                             <TableHead className="font-medium">Status</TableHead>
                             <TableHead className="font-medium text-right w-[100px]">
                               Ações
@@ -1342,7 +1349,16 @@ export default function ColaboradoresTab() {
                                   {formatDate(hist.data_ingresso)}
                                 </TableCell>
                                 <TableCell>{hist.setores?.nome || '-'}</TableCell>
-                                <TableCell>{hist.ciclos_avaliacao?.nome || '-'}</TableCell>
+                                <TableCell>
+                                  <div className="flex flex-col">
+                                    <span>{hist.regras_ciclos?.nome || '-'}</span>
+                                    {hist.ciclos_avaliacao?.nome && (
+                                      <span className="text-[10px] text-muted-foreground">
+                                        Ciclo original: {hist.ciclos_avaliacao.nome}
+                                      </span>
+                                    )}
+                                  </div>
+                                </TableCell>
                                 <TableCell>
                                   {hist.status_ciclo === 'Ativo' || !hist.status_ciclo ? (
                                     <Tooltip>
@@ -1356,7 +1372,7 @@ export default function ColaboradoresTab() {
                                         </Badge>
                                       </TooltipTrigger>
                                       <TooltipContent className="bg-[#ea5543] text-white border-none">
-                                        <p>Ciclo atualmente vigente</p>
+                                        <p>Regra/Ciclo atualmente vigente</p>
                                       </TooltipContent>
                                     </Tooltip>
                                   ) : (
@@ -1688,26 +1704,31 @@ export default function ColaboradoresTab() {
             </div>
             <div className="space-y-2">
               <Label>
-                Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
+                Regra de Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
-                value={setorHistFormData.ciclo_avaliacao_id || ''}
+                value={setorHistFormData.regra_ciclo_id || ''}
                 onValueChange={(v) =>
                   setSetorHistFormData({
                     ...setorHistFormData,
-                    ciclo_avaliacao_id: v,
+                    regra_ciclo_id: v,
                   })
                 }
               >
                 <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione um ciclo" />
+                  <SelectValue placeholder="Selecione uma regra" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ciclos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
+                  {regras.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.nome}
                     </SelectItem>
                   ))}
+                  {regras.length === 0 && (
+                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                      Nenhuma regra ativa encontrada.
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
