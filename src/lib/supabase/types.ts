@@ -160,6 +160,39 @@ export type Database = {
           },
         ]
       }
+      ciclos_avaliacao: {
+        Row: {
+          data_atualizacao: string
+          data_criacao: string
+          descricao: string | null
+          dias: number
+          id: string
+          nome: string
+          status: string
+          tipo: string
+        }
+        Insert: {
+          data_atualizacao?: string
+          data_criacao?: string
+          descricao?: string | null
+          dias: number
+          id?: string
+          nome: string
+          status?: string
+          tipo: string
+        }
+        Update: {
+          data_atualizacao?: string
+          data_criacao?: string
+          descricao?: string | null
+          dias?: number
+          id?: string
+          nome?: string
+          status?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       colaboradores: {
         Row: {
           cargo_id: string | null
@@ -1104,6 +1137,15 @@ export const Constants = {
 //   data_ultima_edicao: timestamp with time zone (nullable)
 //   ciclo_recorrente: boolean (not null, default: false)
 //   regra_id: uuid (nullable)
+// Table: ciclos_avaliacao
+//   id: uuid (not null, default: gen_random_uuid())
+//   nome: character varying (not null)
+//   tipo: character varying (not null)
+//   dias: integer (not null)
+//   descricao: text (nullable)
+//   status: character varying (not null, default: 'Ativo'::character varying)
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1267,6 +1309,8 @@ export const Constants = {
 //   FOREIGN KEY avaliacoes_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY avaliacoes_regra_id_fkey: FOREIGN KEY (regra_id) REFERENCES regras_ciclos(id) ON DELETE SET NULL
+// Table: ciclos_avaliacao
+//   PRIMARY KEY ciclos_avaliacao_pkey: PRIMARY KEY (id)
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
@@ -1359,6 +1403,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to read avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: ciclos_avaliacao
+//   Policy "Allow authenticated users to delete ciclos_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert ciclos_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read ciclos_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update ciclos_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: colaboradores
@@ -1887,6 +1941,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_ciclos_avaliacao_data_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_ciclos_avaliacao_data_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       NEW.data_atualizacao = NOW();
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_ciclos_avaliacao_updated_at()
 //   CREATE OR REPLACE FUNCTION public.update_ciclos_avaliacao_updated_at()
 //    RETURNS trigger
@@ -1982,6 +2047,8 @@ export const Constants = {
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
+// Table: ciclos_avaliacao
+//   trg_ciclos_avaliacao_data_atualizacao: CREATE TRIGGER trg_ciclos_avaliacao_data_atualizacao BEFORE UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION update_ciclos_avaliacao_data_atualizacao()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: criterios_avaliacao_colaborador
@@ -2024,6 +2091,9 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 //   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
+// Table: ciclos_avaliacao
+//   CREATE INDEX idx_ciclos_avaliacao_status ON public.ciclos_avaliacao USING btree (status)
+//   CREATE INDEX idx_ciclos_avaliacao_tipo ON public.ciclos_avaliacao USING btree (tipo)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 //   CREATE INDEX idx_colaboradores_gestor_id ON public.colaboradores USING btree (gestor_id)

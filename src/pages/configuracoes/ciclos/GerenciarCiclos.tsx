@@ -64,17 +64,40 @@ export default function GerenciarCiclos() {
 
   const fetchData = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('ciclos_avaliacao' as any)
       .select('*')
       .order('data_criacao', { ascending: false })
 
-    if (data) setCiclos(data)
+    if (error) {
+      console.error('Error fetching ciclos:', error)
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível carregar os ciclos.',
+        variant: 'destructive',
+      })
+    } else if (data) {
+      setCiclos(data)
+    }
     setLoading(false)
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchData()
+
+    // Realtime subscription to keep the list updated automatically
+    const subscription = supabase
+      .channel('ciclos_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ciclos_avaliacao' },
+        fetchData,
+      )
+      .subscribe()
+
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [fetchData])
 
   const filteredCiclos = useMemo(() => {
@@ -115,7 +138,7 @@ export default function GerenciarCiclos() {
       } else {
         const { error } = await supabase.from('ciclos_avaliacao' as any).insert([payload])
         if (error) throw error
-        toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado.' })
+        toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado no banco de dados.' })
       }
       setEditing(null)
       fetchData()
@@ -134,7 +157,7 @@ export default function GerenciarCiclos() {
         .delete()
         .eq('id', deletingId)
       if (error) throw error
-      toast({ title: 'Ciclo removido', description: 'O ciclo foi excluído.' })
+      toast({ title: 'Ciclo removido', description: 'O ciclo foi excluído definitivamente.' })
       setDeleteOpen(false)
       fetchData()
     } catch (e: any) {
@@ -199,10 +222,10 @@ export default function GerenciarCiclos() {
                 </TableRow>
               ) : (
                 filteredCiclos.map((c) => (
-                  <TableRow key={c.id} className="hover:bg-muted/30">
+                  <TableRow key={c.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell>
                       <div className="flex flex-col">
-                        <span className="font-medium">{c.nome}</span>
+                        <span className="font-medium text-foreground">{c.nome}</span>
                         {c.descricao && (
                           <span
                             className="text-xs text-muted-foreground line-clamp-1 max-w-[250px]"

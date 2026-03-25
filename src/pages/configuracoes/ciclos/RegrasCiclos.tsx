@@ -64,18 +64,37 @@ export default function RegrasCiclos() {
   const fetchData = useCallback(async () => {
     setLoading(true)
 
-    const { data: rulesData } = await supabase
+    const { data: rulesData, error } = await supabase
       .from('regras_ciclos' as any)
       .select('*')
       .order('data_criacao', { ascending: false })
 
-    if (rulesData) setRules(rulesData)
+    if (error) {
+      console.error('Error fetching regras:', error)
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível carregar as regras.',
+        variant: 'destructive',
+      })
+    } else if (rulesData) {
+      setRules(rulesData)
+    }
 
     setLoading(false)
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchData()
+
+    // Realtime subscription
+    const subscription = supabase
+      .channel('regras_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'regras_ciclos' }, fetchData)
+      .subscribe()
+
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [fetchData])
 
   const filteredRules = useMemo(() => {
@@ -124,11 +143,14 @@ export default function RegrasCiclos() {
           .update(payload)
           .eq('id', editing.id)
         if (error) throw error
-        toast({ title: 'Regra atualizada', description: 'A regra foi salva com sucesso.' })
+        toast({
+          title: 'Regra atualizada',
+          description: 'A regra foi salva com sucesso no banco de dados.',
+        })
       } else {
         const { error } = await supabase.from('regras_ciclos' as any).insert([payload])
         if (error) throw error
-        toast({ title: 'Regra criada', description: 'A nova regra foi criada.' })
+        toast({ title: 'Regra criada', description: 'A nova regra foi inserida no sistema.' })
       }
       setEditing(null)
       fetchData()
@@ -147,7 +169,7 @@ export default function RegrasCiclos() {
         .delete()
         .eq('id', deletingId)
       if (error) throw error
-      toast({ title: 'Regra removida', description: 'A regra foi excluída.' })
+      toast({ title: 'Regra removida', description: 'A regra foi excluída permanentemente.' })
       setDeleteOpen(false)
       fetchData()
     } catch (e: any) {
@@ -211,10 +233,10 @@ export default function RegrasCiclos() {
                 </TableRow>
               ) : (
                 filteredRules.map((r) => (
-                  <TableRow key={r.id} className="hover:bg-muted/30">
+                  <TableRow key={r.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell className="font-medium">
                       <div className="flex flex-col">
-                        <span>{r.nome}</span>
+                        <span className="text-foreground">{r.nome}</span>
                         {r.descricao && (
                           <span
                             className="text-xs text-muted-foreground line-clamp-1"
