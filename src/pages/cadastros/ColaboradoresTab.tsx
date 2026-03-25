@@ -146,6 +146,9 @@ type SetorHistory = {
   setor_id: string
   data_ingresso: string
   setores?: { id: string; nome: string }
+  ciclo_avaliacao_id?: string | null
+  status_ciclo?: string
+  ciclos_avaliacao?: { id: string; nome: string } | null
 }
 
 export default function ColaboradoresTab() {
@@ -153,6 +156,7 @@ export default function ColaboradoresTab() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
+  const [ciclos, setCiclos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -190,7 +194,7 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores] = await Promise.all([
+    const [resColab, resCargos, resSetores, resCiclos] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
@@ -205,6 +209,7 @@ export default function ColaboradoresTab() {
         .eq('ativo', true)
         .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
+      supabase.from('ciclos_avaliacao').select('id, nome').eq('status', 'Ativo').order('nome'),
     ])
 
     if (resColab.error) {
@@ -237,6 +242,7 @@ export default function ColaboradoresTab() {
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
+    if (resCiclos.data) setCiclos(resCiclos.data)
 
     setLoading(false)
   }
@@ -266,10 +272,10 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select('*, setores(id, nome)')
+      .select('*, setores(id, nome), ciclos_avaliacao(id, nome)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
-    if (dSetores) setSetorHistories(dSetores)
+    if (dSetores) setSetorHistories(dSetores as any)
     setLoadingSetorHist(false)
   }
 
@@ -603,11 +609,14 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-    const payload = {
+    const payload: any = {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
+      ciclo_avaliacao_id: setorHistFormData.ciclo_avaliacao_id || null,
+      status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
+
     if (setorHistFormData.id) {
       const { error } = await supabase
         .from('historico_setores')
@@ -1249,7 +1258,12 @@ export default function ColaboradoresTab() {
                       <Button
                         size="sm"
                         onClick={() => {
-                          setSetorHistFormData({ data_ingresso: '', setor_id: '' })
+                          setSetorHistFormData({
+                            data_ingresso: '',
+                            setor_id: '',
+                            ciclo_avaliacao_id: '',
+                            status_ciclo: 'Ativo',
+                          })
                           setIsSetorHistDialogOpen(true)
                         }}
                         className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
@@ -1264,6 +1278,8 @@ export default function ColaboradoresTab() {
                           <TableRow>
                             <TableHead className="font-medium">Data de Ingresso</TableHead>
                             <TableHead className="font-medium">Setor</TableHead>
+                            <TableHead className="font-medium">Ciclo</TableHead>
+                            <TableHead className="font-medium">Status</TableHead>
                             <TableHead className="font-medium text-right w-[100px]">
                               Ações
                             </TableHead>
@@ -1272,14 +1288,14 @@ export default function ColaboradoresTab() {
                         <TableBody>
                           {loadingSetorHist ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="h-24 text-center">
+                              <TableCell colSpan={5} className="h-24 text-center">
                                 <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
                               </TableCell>
                             </TableRow>
                           ) : setorHistories.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={3}
+                                colSpan={5}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 Nenhum histórico de setor registrado.
@@ -1295,6 +1311,21 @@ export default function ColaboradoresTab() {
                                   {formatDate(hist.data_ingresso)}
                                 </TableCell>
                                 <TableCell>{hist.setores?.nome || '-'}</TableCell>
+                                <TableCell>{hist.ciclos_avaliacao?.nome || '-'}</TableCell>
+                                <TableCell>
+                                  {hist.status_ciclo === 'Ativo' || !hist.status_ciclo ? (
+                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                      Ativo
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-muted-foreground border-none shadow-none font-medium"
+                                    >
+                                      Inativo
+                                    </Badge>
+                                  )}
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                                     <Button
@@ -1633,6 +1664,52 @@ export default function ColaboradoresTab() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label>
+                Ciclo de Avaliação{' '}
+                <span className="text-muted-foreground font-normal">(opcional)</span>
+              </Label>
+              <Select
+                value={setorHistFormData.ciclo_avaliacao_id || 'none'}
+                onValueChange={(v) =>
+                  setSetorHistFormData({
+                    ...setorHistFormData,
+                    ciclo_avaliacao_id: v === 'none' ? null : v,
+                  })
+                }
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione um ciclo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhum</SelectItem>
+                  {ciclos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {setorHistFormData.id && (
+              <div className="space-y-2">
+                <Label>Status do Ciclo</Label>
+                <Select
+                  value={setorHistFormData.status_ciclo || 'Ativo'}
+                  onValueChange={(v) =>
+                    setSetorHistFormData({ ...setorHistFormData, status_ciclo: v })
+                  }
+                >
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Ativo">Ativo</SelectItem>
+                    <SelectItem value="Inativo">Inativo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button
