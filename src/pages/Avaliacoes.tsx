@@ -32,6 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   BellRing,
   Calculator,
@@ -292,16 +293,14 @@ export default function Avaliacoes() {
       setNotas(notasMap)
     }
 
-    if (avaliacao.status === 'Concluído') {
-      const { data: hist } = await supabase
-        .from('avaliacoes')
-        .select('*, notas:notas_avaliacao(*)')
-        .eq('colaborador_id', avaliacao.colaborador_id)
-        .eq('status', 'Concluído')
-        .order('data_limite', { ascending: true })
+    const { data: hist } = await supabase
+      .from('avaliacoes')
+      .select('*, notas:notas_avaliacao(*)')
+      .eq('colaborador_id', avaliacao.colaborador_id)
+      .eq('status', 'Concluído')
+      .order('data_limite', { ascending: true })
 
-      if (hist) setHistoricoAvaliacoes(hist)
-    }
+    if (hist) setHistoricoAvaliacoes(hist)
   }
 
   const handleSaveEvaluation = async () => {
@@ -568,7 +567,7 @@ export default function Avaliacoes() {
 
     if (dimsWithCriteria.length === 0) {
       return (
-        <div className="mb-12 last:mb-0">
+        <div className="mb-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-3 border-b-2 border-[#f9c3ad]/50">
             <div>
               <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
@@ -604,7 +603,7 @@ export default function Avaliacoes() {
     const typeScore = getTypeScore(tipo, customCriterios)
 
     return (
-      <div className="mb-12 last:mb-0">
+      <div className="mb-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-3 border-b-2 border-[#f9c3ad]/50">
           <div>
             <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
@@ -968,10 +967,10 @@ export default function Avaliacoes() {
             'flex flex-col p-0 overflow-hidden transition-all duration-300',
             isFullscreen
               ? 'max-w-[100vw] w-screen h-[100dvh] m-0 sm:rounded-none border-0'
-              : 'max-w-4xl h-[90vh]',
+              : 'max-w-5xl h-[90vh]',
           )}
         >
-          <DialogHeader className="p-6 border-b bg-white pb-4">
+          <DialogHeader className="p-6 border-b bg-white pb-4 shrink-0">
             <div className="flex flex-col md:flex-row items-start justify-between gap-4 pr-6 sm:pr-8">
               <div className="flex-1">
                 <DialogTitle className="text-2xl text-[#ea5543] flex items-center gap-3">
@@ -1044,24 +1043,77 @@ export default function Avaliacoes() {
             </div>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 bg-slate-50/50">
-            <div className="p-6 space-y-8 pb-8">
-              {selectedAvaliacao?.status === 'Concluído' && (
-                <div className="mb-8">
+          <Tabs defaultValue="performance" className="flex-1 flex flex-col min-h-0">
+            <div className="px-4 sm:px-6 py-3 border-b bg-white shrink-0 shadow-sm z-10">
+              <TabsList className="w-full grid grid-cols-3 bg-slate-100 p-1.5 rounded-xl h-auto">
+                <TabsTrigger
+                  value="performance"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#ea5543] data-[state=active]:shadow-md rounded-lg py-2 sm:py-2.5 font-bold text-xs sm:text-sm transition-all"
+                >
+                  Performance
+                </TabsTrigger>
+                <TabsTrigger
+                  value="potencial"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#ea5543] data-[state=active]:shadow-md rounded-lg py-2 sm:py-2.5 font-bold text-xs sm:text-sm transition-all"
+                >
+                  Potencial
+                </TabsTrigger>
+                <TabsTrigger
+                  value="resultados"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#ea5543] data-[state=active]:shadow-md rounded-lg py-2 sm:py-2.5 font-bold text-xs sm:text-sm transition-all"
+                >
+                  Resultados
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <ScrollArea className="flex-1 bg-slate-50/50">
+              <div className="p-4 sm:p-6 pb-8">
+                <TabsContent value="performance" className="mt-0 focus-visible:outline-none">
+                  {renderDimensionList('performance', 'Performance', currentCriterios)}
+                </TabsContent>
+                <TabsContent value="potencial" className="mt-0 focus-visible:outline-none">
+                  {renderDimensionList('potencial', 'Potencial', currentCriterios)}
+                </TabsContent>
+                <TabsContent
+                  value="resultados"
+                  className="mt-0 focus-visible:outline-none space-y-6"
+                >
+                  <div className="bg-white border border-[#f9c3ad]/30 rounded-xl p-6 shadow-sm mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
+                        Resultados da Avaliação
+                      </h2>
+                      <p className="text-sm text-slate-500 mt-1">
+                        Análise gráfica e histórico de avaliações do colaborador.
+                      </p>
+                    </div>
+                    <div className="bg-[#f9c3ad]/10 px-4 py-2 rounded-xl border border-[#f9c3ad]/30 flex flex-col items-end shrink-0 shadow-sm">
+                      <span className="text-[10px] uppercase font-bold text-[#ea5543] tracking-wider mb-0.5">
+                        Média Geral
+                      </span>
+                      <span
+                        className={cn(
+                          'text-2xl font-black',
+                          getScoreTextColor(getOverallScore(currentCriterios)),
+                        )}
+                      >
+                        {getOverallScore(currentCriterios).toFixed(1)}
+                      </span>
+                    </div>
+                  </div>
                   <AvaliacoesResumo
                     scoresData={getDimensionScoresData(currentCriterios)}
                     historicalData={getHistoricalData()}
                     onGeneratePDI={() => handleGeneratePDI(currentCriterios)}
                     showPDIButton={profile?.role !== 'Colaborador'}
                   />
-                </div>
-              )}
-              {renderDimensionList('performance', 'Performance', currentCriterios)}
-              {renderDimensionList('potencial', 'Potencial', currentCriterios)}
-            </div>
-          </ScrollArea>
+                </TabsContent>
+              </div>
+            </ScrollArea>
+          </Tabs>
 
-          <DialogFooter className="p-4 border-t bg-white mt-auto flex sm:justify-end">
+          <DialogFooter className="p-4 border-t bg-white mt-auto shrink-0 flex sm:justify-end">
             <Button
               variant="outline"
               onClick={() => setSelectedAvaliacao(null)}
