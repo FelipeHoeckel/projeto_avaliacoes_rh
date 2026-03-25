@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Plus, Pencil, Clock, Loader2, Trash2 } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Plus, Pencil, Clock, Loader2, Trash2, Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Table,
   TableBody,
@@ -57,6 +58,8 @@ export default function CiclosTab() {
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<Cycle | null>(null)
 
+  const [filterStatus, setFilterStatus] = useState<string>('Todos')
+
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -86,6 +89,10 @@ export default function CiclosTab() {
       subscription.unsubscribe()
     }
   }, [fetchCycles])
+
+  const filteredCycles = useMemo(() => {
+    return cycles.filter((c) => filterStatus === 'Todos' || c.status === filterStatus)
+  }, [cycles, filterStatus])
 
   const handleNew = () => {
     setEditing({
@@ -184,34 +191,49 @@ export default function CiclosTab() {
           <Plus className="h-4 w-4 mr-2" /> Novo Ciclo
         </Button>
       </CardHeader>
-      <CardContent className="px-0 md:px-6">
+      <CardContent className="px-0 md:px-6 space-y-4">
+        <div className="flex items-center gap-2 w-full sm:w-[200px] px-4 md:px-0">
+          <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="focus:ring-[#ea5543]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Todos">Todos os Status</SelectItem>
+              <SelectItem value="Ativo">Ativos</SelectItem>
+              <SelectItem value="Inativo">Inativos</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
-          <Table className="min-w-[600px]">
-            <TableHeader>
+          <Table className="min-w-[700px]">
+            <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Tempo (Dias)</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Descrição</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
+                  <TableCell colSpan={6} className="text-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
-              ) : cycles.length === 0 ? (
+              ) : filteredCycles.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     Nenhum ciclo encontrado.
                   </TableCell>
                 </TableRow>
               ) : (
-                cycles.map((c) => (
-                  <TableRow key={c.id}>
+                filteredCycles.map((c) => (
+                  <TableRow key={c.id} className="hover:bg-muted/30">
                     <TableCell className="font-medium">{c.nome}</TableCell>
                     <TableCell className="text-muted-foreground">{c.tipo}</TableCell>
                     <TableCell>
@@ -225,12 +247,18 @@ export default function CiclosTab() {
                         variant="outline"
                         className={
                           c.status === 'Ativo'
-                            ? 'text-[#ea5543] border-[#ea5543] bg-[#f9c3ad]/20'
-                            : 'text-muted-foreground bg-muted/50'
+                            ? 'text-[#ea5543] border-[#ea5543]/20 bg-[#f9c3ad]/20'
+                            : 'text-muted-foreground bg-muted/50 border-transparent'
                         }
                       >
                         {c.status}
                       </Badge>
+                    </TableCell>
+                    <TableCell
+                      className="text-muted-foreground text-sm max-w-[200px] truncate"
+                      title={c.descricao || ''}
+                    >
+                      {c.descricao || '-'}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -275,7 +303,9 @@ export default function CiclosTab() {
           {editing && (
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
-                <Label>Nome do Ciclo</Label>
+                <Label>
+                  Nome do Ciclo <span className="text-destructive">*</span>
+                </Label>
                 <Input
                   value={editing.nome}
                   onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
@@ -285,7 +315,9 @@ export default function CiclosTab() {
               </div>
 
               <div className="space-y-2">
-                <Label>Tipo</Label>
+                <Label>
+                  Tipo <span className="text-destructive">*</span>
+                </Label>
                 <Select
                   value={editing.tipo}
                   onValueChange={(v) => setEditing({ ...editing, tipo: v })}
@@ -301,19 +333,11 @@ export default function CiclosTab() {
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label>Descrição (Opcional)</Label>
-                <Input
-                  value={editing.descricao || ''}
-                  onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  placeholder="Detalhes sobre este ciclo..."
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[#ea5543] font-semibold">Tempo (Dias)</Label>
+                  <Label className="text-[#ea5543] font-semibold">
+                    Tempo (Dias) <span className="text-destructive">*</span>
+                  </Label>
                   <div className="relative">
                     <Input
                       type="number"
@@ -334,7 +358,9 @@ export default function CiclosTab() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Status do Ciclo</Label>
+                  <Label>
+                    Status do Ciclo <span className="text-destructive">*</span>
+                  </Label>
                   <Select
                     value={editing.status}
                     onValueChange={(v: 'Ativo' | 'Inativo') =>
@@ -350,6 +376,17 @@ export default function CiclosTab() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Descrição (Opcional)</Label>
+                <Textarea
+                  value={editing.descricao || ''}
+                  onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
+                  className="focus-visible:ring-[#ea5543] resize-none"
+                  placeholder="Detalhes adicionais sobre este ciclo..."
+                  rows={3}
+                />
               </div>
             </div>
           )}
