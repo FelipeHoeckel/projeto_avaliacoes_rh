@@ -329,6 +329,64 @@ export default function Avaliacoes() {
     if (hist) setHistoricoAvaliacoes(hist)
   }
 
+  const handleSaveDraft = async () => {
+    if (!selectedAvaliacao || isReadOnly) return
+
+    const customCriterios = getCurrentCriterios(selectedAvaliacao.colaborador_id)
+    const requiredCriteria = customCriterios.filter((c) =>
+      dimensoes.some((d) => d.id === c.dimensao_id),
+    )
+
+    try {
+      const upsertPromises = requiredCriteria.map(async (c) => {
+        const entry = notas[c.id]
+        if (!entry) return Promise.resolve()
+        return supabase.from('notas_avaliacao').upsert(
+          {
+            avaliacao_id: selectedAvaliacao.id,
+            criterio_id: c.id,
+            nota: entry.nota || null,
+            observacao: entry.observacao,
+          },
+          { onConflict: 'avaliacao_id, criterio_id' },
+        )
+      })
+
+      await Promise.all(upsertPromises)
+
+      const actualGestor = getEvaluatedManager(selectedAvaliacao)
+      const actualGestorId = actualGestor?.id || null
+
+      const newStatus =
+        selectedAvaliacao.status === 'Pendente' ? 'Em Andamento' : selectedAvaliacao.status
+
+      await supabase
+        .from('avaliacoes')
+        .update({
+          status: newStatus,
+          gestor_id: actualGestorId,
+          data_ultima_edicao: new Date().toISOString(),
+        })
+        .eq('id', selectedAvaliacao.id)
+
+      toast({
+        title: 'Rascunho salvo',
+        description: 'Suas alterações foram salvas. A avaliação está em andamento.',
+        className: 'bg-[#ee725f] text-white border-none',
+      })
+
+      fetchData()
+
+      setSelectedAvaliacao({
+        ...selectedAvaliacao,
+        status: newStatus,
+        data_ultima_edicao: new Date().toISOString(),
+      })
+    } catch (error) {
+      toast({ title: 'Erro ao salvar rascunho', variant: 'destructive' })
+    }
+  }
+
   const handleSaveEvaluation = async () => {
     if (!selectedAvaliacao || isReadOnly) return
 
@@ -346,7 +404,7 @@ export default function Avaliacoes() {
       toast({
         title: 'Avaliação Incompleta',
         description:
-          'Por favor, preencha todas as notas com valores entre 1 e 10 antes de salvar a avaliação.',
+          'Por favor, preencha todas as notas com valores entre 1 e 10 antes de concluir a avaliação.',
         className: 'bg-[#ea5543] text-white border-none',
       })
       return
@@ -376,18 +434,24 @@ export default function Avaliacoes() {
         .update({
           status: 'Concluído',
           gestor_id: actualGestorId,
+          data_ultima_edicao: new Date().toISOString(),
         })
         .eq('id', selectedAvaliacao.id)
 
       toast({
-        title: 'Avaliação salva com sucesso!',
-        description: 'Avaliação calculada e marcada como Concluída.',
+        title: 'Avaliação concluída com sucesso!',
+        description: 'Avaliação calculada e finalizada.',
         className: 'bg-[#2ecc71] text-white border-none',
       })
 
       fetchData()
 
-      const updatedAv = { ...selectedAvaliacao, status: 'Concluído', gestor_id: actualGestorId }
+      const updatedAv = {
+        ...selectedAvaliacao,
+        status: 'Concluído',
+        gestor_id: actualGestorId,
+        data_ultima_edicao: new Date().toISOString(),
+      }
       setSelectedAvaliacao(updatedAv)
       setIsReadOnly(true)
       setActiveTab('resultados')
@@ -401,7 +465,7 @@ export default function Avaliacoes() {
 
       if (hist) setHistoricoAvaliacoes(hist)
     } catch (error) {
-      toast({ title: 'Erro ao salvar', variant: 'destructive' })
+      toast({ title: 'Erro ao concluir', variant: 'destructive' })
     }
   }
 
@@ -1031,12 +1095,16 @@ export default function Avaliacoes() {
                       <TableCell>
                         <Badge
                           className={cn(
-                            'px-2 py-1 shadow-none border-none font-medium',
+                            'px-2 py-1 shadow-none border-none font-medium whitespace-nowrap',
                             av.status === 'Concluído'
                               ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
-                              : av.status === 'Atrasado' || new Date(av.data_limite) < new Date()
-                                ? 'bg-rose-100 text-rose-700 hover:bg-rose-100'
-                                : 'bg-orange-100 text-orange-700 hover:bg-orange-100',
+                              : av.status === 'Em Andamento'
+                                ? 'bg-[#f9c3ad]/50 text-[#ea5543] hover:bg-[#f9c3ad]/50'
+                                : av.status === 'Atrasado' ||
+                                    (av.status === 'Pendente' &&
+                                      new Date(av.data_limite) < new Date())
+                                  ? 'bg-rose-100 text-rose-700 hover:bg-rose-100'
+                                  : 'bg-orange-100 text-orange-700 hover:bg-orange-100',
                           )}
                         >
                           {av.status === 'Pendente' && new Date(av.data_limite) < new Date()
@@ -1255,6 +1323,18 @@ export default function Avaliacoes() {
                     {selectedAvaliacao?.data_limite &&
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
+                  {selectedAvaliacao?.data_ultima_edicao && (
+                    <>
+                      {' '}
+                      | Última Edição:{' '}
+                      <strong>
+                        {new Date(selectedAvaliacao.data_ultima_edicao).toLocaleString('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </strong>
+                    </>
+                  )}
                 </p>
                 {selectedAvaliacao && !getEvaluatedManager(selectedAvaliacao) && (
                   <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
@@ -1384,21 +1464,30 @@ export default function Avaliacoes() {
             </ScrollArea>
           </Tabs>
 
-          <DialogFooter className="p-4 border-t bg-white mt-auto shrink-0 flex sm:justify-end">
+          <DialogFooter className="p-4 border-t bg-white mt-auto shrink-0 flex flex-col sm:flex-row sm:justify-end gap-3">
             <Button
               variant="outline"
               onClick={() => setSelectedAvaliacao(null)}
-              className="font-medium"
+              className="font-medium order-3 sm:order-1"
             >
               {isReadOnly ? 'Fechar' : 'Cancelar'}
             </Button>
             {!isReadOnly && (
-              <Button
-                onClick={handleSaveEvaluation}
-                className="bg-[#ea5543] hover:bg-[#ee725f] text-white px-8 font-semibold shadow-sm transition-transform active:scale-[0.98]"
-              >
-                Concluir Avaliação
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleSaveDraft}
+                  className="border-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad]/20 font-medium order-2 sm:order-2"
+                >
+                  Salvar Rascunho
+                </Button>
+                <Button
+                  onClick={handleSaveEvaluation}
+                  className="bg-[#ea5543] hover:bg-[#ee725f] text-white px-8 font-semibold shadow-sm transition-transform active:scale-[0.98] order-1 sm:order-3"
+                >
+                  Concluir Avaliação
+                </Button>
+              </>
             )}
           </DialogFooter>
         </DialogContent>
