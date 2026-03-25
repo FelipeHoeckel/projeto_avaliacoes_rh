@@ -59,26 +59,54 @@ Deno.serve(async (req: Request) => {
     const diffTime = now.getTime() - baseDate.getTime()
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
 
-    let ciclo = '365 dias'
-    if (diffDays < 30) ciclo = '30 dias'
-    else if (diffDays <= 90) ciclo = '90 dias'
+    // 2) Busca ciclos ativos no banco de dados para determinar o ciclo dinamicamente
+    const { data: ciclosAtivos } = await supabase
+      .from('ciclos_avaliacao')
+      .select('*')
+      .eq('status', 'Ativo')
+      .order('dias', { ascending: true })
 
-    // Verifica duplicação para ciclo de 365 dias
-    if (ciclo === '365 dias') {
-      const oneYearAgo = new Date()
-      oneYearAgo.setFullYear(now.getFullYear() - 1)
+    if (!ciclosAtivos || ciclosAtivos.length === 0) {
+      return new Response(
+        JSON.stringify({ message: 'Nenhum ciclo de avaliação ativo encontrado no sistema.' }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
+    // Encontra o ciclo apropriado baseado nos dias de empresa/setor
+    let cicloSelecionado = null
+    for (const c of ciclosAtivos) {
+      if (diffDays <= c.dias) {
+        cicloSelecionado = c
+        break
+      }
+    }
+
+    // Se o colaborador já passou de todos os ciclos, aplica o último (maior) ciclo disponível
+    if (!cicloSelecionado) {
+      cicloSelecionado = ciclosAtivos[ciclosAtivos.length - 1]
+    }
+
+    const cicloNome = cicloSelecionado.nome
+
+    // 3) Verifica duplicação para ciclos longos (>= 180 dias) para evitar spam de avaliações anuais
+    if (cicloSelecionado.dias >= 180) {
+      const pastDate = new Date()
+      pastDate.setDate(now.getDate() - cicloSelecionado.dias)
 
       const { data: concluidas } = await supabase
         .from('avaliacoes')
         .select('id')
         .eq('colaborador_id', colabId)
         .eq('status', 'Concluído')
-        .gte('data_limite', oneYearAgo.toISOString().split('T')[0])
+        .gte('data_limite', pastDate.toISOString().split('T')[0])
         .limit(1)
 
       if (concluidas && concluidas.length > 0) {
         return new Response(
-          JSON.stringify({ message: 'Evaluation already exists for the last 365 days.' }),
+          JSON.stringify({ message: 'Evaluation already exists for this long cycle recently.' }),
           {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
           },
@@ -86,18 +114,20 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Verifica se já existe avaliação pendente para o mesmo ciclo
+    // 4) Verifica se já existe avaliação pendente para o MESMO ciclo selecionado
     const { data: pendentes } = await supabase
       .from('avaliacoes')
       .select('id')
       .eq('colaborador_id', colabId)
-      .eq('ciclo', ciclo)
+      .eq('ciclo', cicloNome)
       .neq('status', 'Concluído')
       .limit(1)
 
     if (pendentes && pendentes.length > 0) {
       return new Response(
-        JSON.stringify({ message: 'Pending evaluation already exists for this cycle.' }),
+        JSON.stringify({
+          message: `Pending evaluation already exists for the cycle: ${cicloNome}.`,
+        }),
         {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         },
@@ -108,8 +138,7 @@ Deno.serve(async (req: Request) => {
     let avisoGestor = null
 
     if (historico?.setor_id) {
-      // 2) Busque em colaboradores todos os que possuem setor_id igual e eh_gestor = true E status = 'Ativo'
-      // Aplicando a mesma validação avançada de Cadastros > Setores (baseada em histórico)
+      // 5) Busque em colaboradores todos os que possuem setor_id igual e eh_gestor = true E status = 'Ativo'
       const { data: gestores } = await supabase
         .from('colaboradores')
         .select(`
@@ -142,7 +171,7 @@ Deno.serve(async (req: Request) => {
             // Verifica se o setor atual do gestor é o mesmo do colaborador
             if (latestSectorId === historico.setor_id) {
               validGestorId = m.id
-              break // 3) Atribua o primeiro colaborador encontrado como gestor_id
+              break
             }
           }
         }
@@ -151,7 +180,6 @@ Deno.serve(async (req: Request) => {
       if (validGestorId) {
         gestorId = validGestorId
       } else {
-        // Se nenhum gestor for encontrado, deixe o campo vazio e registre um log de aviso
         avisoGestor = 'Nenhum gestor responsável encontrado para este colaborador.'
         console.warn(
           `[AVISO] Criação de avaliação: ${avisoGestor} | Colaborador ID: ${colabId} | Setor ID: ${historico.setor_id}`,
@@ -164,17 +192,24 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // A avaliação deve ser criada 30 dias ANTES da data_limite
-    // Logo: data_limite = now + 30 dias
-    const dataLimite = new Date()
-    dataLimite.setDate(now.getDate() + 30)
+    // 6) Calcular data_limite com base na baseDate + dias do ciclo selecionado
+    let dataLimite = new Date(baseDate.getTime())
+    dataLimite.setDate(dataLimite.getDate() + cicloSelecionado.dias)
+
+    // Ajuste de segurança: se a data limite calculada já passou ou está muito próxima (< 7 dias),
+    // empurramos a data limite para dar um tempo razoável de preenchimento (+7 dias de hoje)
+    const timeToDeadline = dataLimite.getTime() - now.getTime()
+    if (timeToDeadline < 7 * 24 * 60 * 60 * 1000) {
+      dataLimite = new Date(now.getTime())
+      dataLimite.setDate(dataLimite.getDate() + 7)
+    }
 
     const { data: novaAvaliacao, error: insertError } = await supabase
       .from('avaliacoes')
       .insert({
         colaborador_id: colabId,
         gestor_id: gestorId,
-        ciclo: ciclo,
+        ciclo: cicloNome,
         data_limite: dataLimite.toISOString().split('T')[0],
         status: 'Pendente',
       })
