@@ -56,6 +56,7 @@ export default function Avaliacoes() {
   const [dimensoes, setDimensoes] = useState<any[]>([])
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
+  const [ciclos, setCiclos] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
   const [activeManagersMap, setActiveManagersMap] = useState<
@@ -73,7 +74,7 @@ export default function Avaliacoes() {
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', ciclo: '' })
+  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', cicloId: '' })
 
   useEffect(() => {
     if (profile) {
@@ -100,6 +101,14 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
+      const { data: ciclosData } = await supabase
+        .from('ciclos_avaliacao' as any)
+        .select('*')
+        .eq('status', 'Ativo')
+        .order('dias', { ascending: true })
+
+      if (ciclosData) setCiclos(ciclosData)
+
       const { data: myColab } = await supabase
         .from('colaboradores')
         .select('id')
@@ -388,13 +397,14 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.ciclo) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.cicloId) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
 
     try {
-      const days = parseInt(newEvaluation.ciclo) || 0
+      const selectedCiclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
+      const days = selectedCiclo?.dias || 0
       const dataLimite = new Date()
       dataLimite.setDate(dataLimite.getDate() + days)
 
@@ -409,7 +419,7 @@ export default function Avaliacoes() {
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
         gestor_id: gestor?.id || null,
-        ciclo: newEvaluation.ciclo,
+        ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
         data_limite: dataLimite.toISOString().split('T')[0],
         status: 'Pendente',
         created_at: createdAt.toISOString(),
@@ -422,7 +432,7 @@ export default function Avaliacoes() {
         className: 'bg-[#2ecc71] text-white border-none',
       })
       setIsCreateModalOpen(false)
-      setNewEvaluation({ colaboradorId: '', ciclo: '' })
+      setNewEvaluation({ colaboradorId: '', cicloId: '' })
       fetchData()
     } catch (error) {
       toast({ title: 'Erro ao criar avaliação', variant: 'destructive' })
@@ -914,9 +924,14 @@ export default function Avaliacoes() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os Ciclos</SelectItem>
-              <SelectItem value="30 dias">30 dias</SelectItem>
-              <SelectItem value="90 dias">90 dias</SelectItem>
-              <SelectItem value="365 dias">365 dias</SelectItem>
+              {Array.from(new Set(avaliacoes.map((av) => av.ciclo)))
+                .filter(Boolean)
+                .sort()
+                .map((cicloName) => (
+                  <SelectItem key={cicloName} value={cicloName}>
+                    {cicloName}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </CardContent>
@@ -1050,16 +1065,23 @@ export default function Avaliacoes() {
                 Tipo de Avaliação <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
-                value={newEvaluation.ciclo}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, ciclo: v })}
+                value={newEvaluation.cicloId}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, cicloId: v })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione o ciclo" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="30 dias">30 dias</SelectItem>
-                  <SelectItem value="90 dias">90 dias</SelectItem>
-                  <SelectItem value="365 dias">365 dias</SelectItem>
+                  {ciclos.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome} ({c.dias} dias)
+                    </SelectItem>
+                  ))}
+                  {ciclos.length === 0 && (
+                    <div className="p-2 text-sm text-muted-foreground text-center">
+                      Nenhum ciclo ativo encontrado.
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1085,8 +1107,9 @@ export default function Avaliacoes() {
               <Input
                 disabled
                 value={(() => {
-                  if (!newEvaluation.ciclo) return 'Selecione o tipo de avaliação'
-                  const days = parseInt(newEvaluation.ciclo) || 0
+                  if (!newEvaluation.cicloId) return 'Selecione o tipo de avaliação'
+                  const selected = ciclos.find((c) => c.id === newEvaluation.cicloId)
+                  const days = selected?.dias || 0
                   const dt = new Date()
                   dt.setDate(dt.getDate() + days)
                   return dt.toLocaleDateString('pt-BR')
@@ -1114,7 +1137,7 @@ export default function Avaliacoes() {
             </Button>
             <Button
               onClick={handleCreateEvaluation}
-              disabled={!newEvaluation.colaboradorId || !newEvaluation.ciclo}
+              disabled={!newEvaluation.colaboradorId || !newEvaluation.cicloId}
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
               Confirmar
