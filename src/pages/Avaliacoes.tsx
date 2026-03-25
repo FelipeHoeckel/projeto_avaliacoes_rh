@@ -1429,99 +1429,87 @@ export default function Avaliacoes() {
               selectedAvaliacao.status !== 'Concluído' &&
               !isReadOnly &&
               requiredCriteria.length > 0 && (
-                <div className="px-4 sm:px-6 pt-5 pb-4 bg-white border-b border-slate-200 shrink-0 z-10">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Performance Progress */}
-                    {performanceCriterios.length > 0 &&
-                      (() => {
-                        const pData = getProgressData(performanceCriterios)
-                        return (
-                          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-end mb-3">
-                              <span className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                Progresso: Performance
+                <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 shrink-0 z-10 shadow-sm">
+                  <div className="flex flex-col gap-3">
+                    {/* Progresso Geral */}
+                    {(() => {
+                      const allData = getProgressData(requiredCriteria)
+                      const colorClass =
+                        allData.pct <= 33
+                          ? 'text-[#ea5543]'
+                          : allData.pct <= 66
+                            ? 'text-[#ffc107]'
+                            : 'text-[#2ecc71]'
+                      return (
+                        <div>
+                          <div className="flex justify-between items-end mb-1.5">
+                            <span className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                              Progresso Geral
+                            </span>
+                            <span className="text-sm font-semibold text-slate-600 flex items-center gap-1.5">
+                              <span className={cn('text-lg font-black', colorClass)}>
+                                {allData.pct}%
                               </span>
-                              <span
-                                className={cn(
-                                  'text-xl font-black',
-                                  pData.pct <= 33
-                                    ? 'text-[#ea5543]'
-                                    : pData.pct <= 66
-                                      ? 'text-[#ffc107]'
-                                      : 'text-[#2ecc71]',
-                                )}
-                              >
-                                {pData.pct}%
-                              </span>
-                            </div>
-                            <Progress
-                              value={pData.pct}
-                              className="h-3 bg-slate-200"
-                              indicatorClassName={getProgressColor(pData.pct)}
-                            />
-                            <p className="text-base text-slate-700 mt-3 font-semibold flex items-center gap-2">
-                              <CheckCircle2
-                                className={cn(
-                                  'w-4 h-4 shrink-0',
-                                  pData.pct === 100 ? 'text-[#2ecc71]' : 'text-slate-400',
-                                )}
-                              />
                               <span>
-                                <span className="text-[#ea5543] font-bold text-lg">
-                                  {pData.filled}
-                                </span>{' '}
-                                de {pData.total} critérios preenchidos
+                                - {allData.filled} de {allData.total} critérios preenchidos
                               </span>
-                            </p>
+                            </span>
                           </div>
-                        )
-                      })()}
+                          <Progress
+                            value={allData.pct}
+                            className="h-2.5 bg-slate-100 border border-slate-200/60"
+                            indicatorClassName={getProgressColor(allData.pct)}
+                          />
+                        </div>
+                      )
+                    })()}
 
-                    {/* Potencial Progress */}
-                    {potencialCriterios.length > 0 &&
-                      (() => {
-                        const pData = getProgressData(potencialCriterios)
-                        return (
-                          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-end mb-3">
-                              <span className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                Progresso: Potencial
-                              </span>
-                              <span
-                                className={cn(
-                                  'text-xl font-black',
-                                  pData.pct <= 33
-                                    ? 'text-[#ea5543]'
-                                    : pData.pct <= 66
-                                      ? 'text-[#ffc107]'
-                                      : 'text-[#2ecc71]',
-                                )}
-                              >
-                                {pData.pct}%
-                              </span>
-                            </div>
-                            <Progress
-                              value={pData.pct}
-                              className="h-3 bg-slate-200"
-                              indicatorClassName={getProgressColor(pData.pct)}
-                            />
-                            <p className="text-base text-slate-700 mt-3 font-semibold flex items-center gap-2">
-                              <CheckCircle2
-                                className={cn(
-                                  'w-4 h-4 shrink-0',
-                                  pData.pct === 100 ? 'text-[#2ecc71]' : 'text-slate-400',
-                                )}
-                              />
-                              <span>
-                                <span className="text-[#ea5543] font-bold text-lg">
-                                  {pData.filled}
-                                </span>{' '}
-                                de {pData.total} critérios preenchidos
-                              </span>
-                            </p>
-                          </div>
-                        )
-                      })()}
+                    {/* Sub-indicadores */}
+                    {(performanceCriterios.length > 0 || potencialCriterios.length > 0) && (
+                      <div className="grid grid-cols-2 gap-6">
+                        {/* Performance Progress */}
+                        {performanceCriterios.length > 0 &&
+                          (() => {
+                            const pData = getProgressData(performanceCriterios)
+                            return (
+                              <div>
+                                <div className="text-[11px] sm:text-xs mb-1 text-slate-600 font-medium">
+                                  <span className="font-bold text-slate-700 uppercase tracking-wide mr-1">
+                                    Performance:
+                                  </span>
+                                  {pData.pct}% ({pData.filled} de {pData.total})
+                                </div>
+                                <Progress
+                                  value={pData.pct}
+                                  className="h-1.5 bg-slate-100"
+                                  indicatorClassName="bg-[#ee725f]"
+                                />
+                              </div>
+                            )
+                          })()}
+
+                        {/* Potencial Progress */}
+                        {potencialCriterios.length > 0 &&
+                          (() => {
+                            const potData = getProgressData(potencialCriterios)
+                            return (
+                              <div>
+                                <div className="text-[11px] sm:text-xs mb-1 text-slate-600 font-medium">
+                                  <span className="font-bold text-slate-700 uppercase tracking-wide mr-1">
+                                    Potencial:
+                                  </span>
+                                  {potData.pct}% ({potData.filled} de {potData.total})
+                                </div>
+                                <Progress
+                                  value={potData.pct}
+                                  className="h-1.5 bg-slate-100"
+                                  indicatorClassName="bg-[#ee725f]"
+                                />
+                              </div>
+                            )
+                          })()}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
