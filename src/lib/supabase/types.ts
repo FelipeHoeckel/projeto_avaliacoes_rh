@@ -2022,7 +2022,7 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
-//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF regra_ciclo_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW WHEN ((new.regra_ciclo_id IS NOT NULL)) EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
+//   on_historico_setores_change_eval: CREATE TRIGGER on_historico_setores_change_eval AFTER INSERT OR UPDATE OF regra_ciclo_id, data_ingresso, status_ciclo ON public.historico_setores FOR EACH ROW WHEN ((((new.status_ciclo)::text = 'Ativo'::text) AND (new.regra_ciclo_id IS NOT NULL))) EXECUTE FUNCTION trigger_calculate_next_evaluation_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
