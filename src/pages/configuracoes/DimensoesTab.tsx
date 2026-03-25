@@ -48,6 +48,7 @@ interface Dimension {
   nome: string
   descricao: string
   tipo: string
+  tipo_dimensao: string
   peso: number
   ativo: boolean
 }
@@ -56,6 +57,7 @@ export default function DimensoesTab() {
   const { toast } = useToast()
   const [dimensions, setDimensions] = useState<Dimension[]>([])
   const [filterType, setFilterType] = useState<string>('Todos')
+  const [filterTipoDimensao, setFilterTipoDimensao] = useState<string>('Todos')
   const [filterStatus, setFilterStatus] = useState<string>('Todos')
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -67,6 +69,7 @@ export default function DimensoesTab() {
     nome: '',
     descricao: '',
     tipo: 'Funcionário',
+    tipo_dimensao: 'Performance',
     peso: 0,
     ativo: true,
   })
@@ -94,17 +97,20 @@ export default function DimensoesTab() {
   const filteredDimensions = useMemo(() => {
     return dimensions.filter((d) => {
       const matchType = filterType === 'Todos' || d.tipo === filterType
+      const matchTipoDimensao =
+        filterTipoDimensao === 'Todos' || d.tipo_dimensao === filterTipoDimensao
       const matchStatus =
         filterStatus === 'Todos' || (filterStatus === 'Ativo' ? d.ativo : !d.ativo)
-      return matchType && matchStatus
+      return matchType && matchTipoDimensao && matchStatus
     })
-  }, [dimensions, filterType, filterStatus])
+  }, [dimensions, filterType, filterTipoDimensao, filterStatus])
 
   const handleEdit = (d: Dimension) => {
     setFormData({
       nome: d.nome,
       descricao: d.descricao || '',
       tipo: d.tipo,
+      tipo_dimensao: d.tipo_dimensao || 'Performance',
       peso: d.peso,
       ativo: d.ativo,
     })
@@ -113,7 +119,14 @@ export default function DimensoesTab() {
   }
 
   const handleNew = () => {
-    setFormData({ nome: '', descricao: '', tipo: 'Funcionário', peso: 0, ativo: true })
+    setFormData({
+      nome: '',
+      descricao: '',
+      tipo: 'Funcionário',
+      tipo_dimensao: 'Performance',
+      peso: 0,
+      ativo: true,
+    })
     setEditingId(null)
     setDialogOpen(true)
   }
@@ -173,23 +186,35 @@ export default function DimensoesTab() {
         </Button>
       </CardHeader>
       <CardContent className="space-y-4 px-0 md:px-6">
-        <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
-          <div className="flex items-center gap-2 w-full sm:w-[200px]">
+        <div className="flex flex-col sm:flex-row flex-wrap items-center gap-3 px-4 md:px-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="focus:ring-[#ea5543]">
-                <SelectValue placeholder="Tipo" />
+              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[160px]">
+                <SelectValue placeholder="Público" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Todos">Todos os tipos</SelectItem>
+                <SelectItem value="Todos">Qualquer público</SelectItem>
                 <SelectItem value="Funcionário">Funcionário</SelectItem>
                 <SelectItem value="Gestor">Gestor</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <div className="w-full sm:w-[200px]">
+          <div className="w-full sm:w-auto">
+            <Select value={filterTipoDimensao} onValueChange={setFilterTipoDimensao}>
+              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[180px]">
+                <SelectValue placeholder="Tipo de Dimensão" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todas dimensões</SelectItem>
+                <SelectItem value="Performance">Performance</SelectItem>
+                <SelectItem value="Potencial">Potencial</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-full sm:w-auto">
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="focus:ring-[#ea5543]">
+              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[160px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -202,11 +227,12 @@ export default function DimensoesTab() {
         </div>
 
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
-          <Table className="min-w-[700px]">
+          <Table className="min-w-[800px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
-                <TableHead className="w-[35%]">Descrição</TableHead>
+                <TableHead className="w-[30%]">Descrição</TableHead>
+                <TableHead>Público</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Peso %</TableHead>
                 <TableHead>Status</TableHead>
@@ -216,7 +242,7 @@ export default function DimensoesTab() {
             <TableBody>
               {filteredDimensions.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     Nenhuma dimensão encontrada.
                   </TableCell>
                 </TableRow>
@@ -242,6 +268,18 @@ export default function DimensoesTab() {
                           <UserIcon className="w-3 h-3 mr-1" /> Funcionário
                         </Badge>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={
+                          d.tipo_dimensao === 'Performance'
+                            ? 'border-[#ea5543]/50 text-[#ea5543] bg-[#ea5543]/5'
+                            : 'border-[#ee725f]/50 text-[#ee725f] bg-[#ee725f]/5'
+                        }
+                      >
+                        {d.tipo_dimensao || 'Performance'}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -303,7 +341,9 @@ export default function DimensoesTab() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
-              <Label>Nome da Dimensão</Label>
+              <Label>
+                Nome da Dimensão <span className="text-destructive">*</span>
+              </Label>
               <Input
                 value={formData.nome}
                 onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
@@ -312,7 +352,9 @@ export default function DimensoesTab() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Descrição</Label>
+              <Label>
+                Descrição <span className="text-destructive">*</span>
+              </Label>
               <Textarea
                 value={formData.descricao}
                 onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
@@ -320,9 +362,11 @@ export default function DimensoesTab() {
                 className="focus-visible:ring-[#ea5543] min-h-[80px]"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Tipo de Avaliado</Label>
+                <Label>
+                  Público Avaliado <span className="text-destructive">*</span>
+                </Label>
                 <Select
                   value={formData.tipo}
                   onValueChange={(v) => setFormData({ ...formData, tipo: v })}
@@ -337,23 +381,40 @@ export default function DimensoesTab() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Peso (%)</Label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={formData.peso === 0 && !editingId ? '' : formData.peso}
-                    onChange={(e) =>
-                      setFormData({ ...formData, peso: Number(e.target.value) || 0 })
-                    }
-                    className="focus-visible:ring-[#ea5543] pr-8"
-                  />
-                  <span className="absolute right-3 top-2.5 text-muted-foreground text-sm">%</span>
-                </div>
+                <Label>
+                  Tipo de Dimensão <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={formData.tipo_dimensao}
+                  onValueChange={(v) => setFormData({ ...formData, tipo_dimensao: v })}
+                >
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Performance">Performance</SelectItem>
+                    <SelectItem value="Potencial">Potencial</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+            <div className="space-y-2">
+              <Label>
+                Peso (%) <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative">
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={formData.peso === 0 && !editingId ? '' : formData.peso}
+                  onChange={(e) => setFormData({ ...formData, peso: Number(e.target.value) || 0 })}
+                  className="focus-visible:ring-[#ea5543] pr-8"
+                />
+                <span className="absolute right-3 top-2.5 text-muted-foreground text-sm">%</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20 mt-2">
               <div className="space-y-0.5">
                 <Label>Status da Dimensão</Label>
                 <p className="text-sm text-muted-foreground">
