@@ -45,6 +45,7 @@ import {
   Minimize2,
   Plus,
   Clock,
+  Circle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
@@ -286,6 +287,38 @@ export default function Avaliacoes() {
     ? getCurrentCriterios(selectedAvaliacao.colaborador_id)
     : []
 
+  const requiredCriteria = currentCriterios.filter((c) =>
+    dimensoes.some((d) => d.id === c.dimensao_id),
+  )
+
+  const performanceCriterios = requiredCriteria.filter((c) =>
+    dimensoes.some(
+      (d) =>
+        d.id === c.dimensao_id &&
+        (d.tipo_dimensao || 'Performance').toLowerCase() === 'performance',
+    ),
+  )
+
+  const potencialCriterios = requiredCriteria.filter((c) =>
+    dimensoes.some(
+      (d) =>
+        d.id === c.dimensao_id && (d.tipo_dimensao || 'Performance').toLowerCase() === 'potencial',
+    ),
+  )
+
+  const getProgressData = (crits: any[]) => {
+    const total = crits.length
+    const filled = crits.filter((c) => (notas[c.id]?.nota || 0) > 0).length
+    const pct = total > 0 ? Math.round((filled / total) * 100) : 0
+    return { total, filled, pct }
+  }
+
+  const getProgressColor = (pct: number) => {
+    if (pct <= 33) return 'bg-[#ea5543]'
+    if (pct <= 66) return 'bg-[#ffc107]'
+    return 'bg-[#2ecc71]'
+  }
+
   const markNotificationAsRead = async (id: string) => {
     try {
       await supabase.from('notificacoes').update({ lida: true }).eq('id', id)
@@ -308,7 +341,6 @@ export default function Avaliacoes() {
     setNotas({})
     setActiveTab(avaliacao.status === 'Concluído' ? 'resultados' : 'performance')
 
-    // Carrega automaticamente os dados parciais já preenchidos
     const { data: existingNotas } = await supabase
       .from('respostas_avaliacao')
       .select('*')
@@ -334,11 +366,6 @@ export default function Avaliacoes() {
 
   const handleSaveDraft = async () => {
     if (!selectedAvaliacao || isReadOnly) return
-
-    const customCriterios = getCurrentCriterios(selectedAvaliacao.colaborador_id)
-    const requiredCriteria = customCriterios.filter((c) =>
-      dimensoes.some((d) => d.id === c.dimensao_id),
-    )
 
     try {
       const upsertPromises = requiredCriteria.map(async (c) => {
@@ -391,11 +418,6 @@ export default function Avaliacoes() {
 
   const handleSaveEvaluation = async () => {
     if (!selectedAvaliacao || isReadOnly) return
-
-    const customCriterios = getCurrentCriterios(selectedAvaliacao.colaborador_id)
-    const requiredCriteria = customCriterios.filter((c) =>
-      dimensoes.some((d) => d.id === c.dimensao_id),
-    )
 
     const missingCriteria = requiredCriteria.filter((c) => {
       const nota = notas[c.id]?.nota
@@ -705,14 +727,6 @@ export default function Avaliacoes() {
       customCriterios.some((c) => c.dimensao_id === dim.id),
     )
 
-    const requiredCriteria = customCriterios.filter((c) =>
-      dimensoes.some((d) => d.id === c.dimensao_id),
-    )
-    const totalOverallCrits = requiredCriteria.length
-    const filledOverallCrits = requiredCriteria.filter((c) => (notas[c.id]?.nota || 0) > 0).length
-    const overallProgressPercent =
-      totalOverallCrits > 0 ? Math.round((filledOverallCrits / totalOverallCrits) * 100) : 0
-
     if (dimsWithCriteria.length === 0) {
       return (
         <div className="mb-6">
@@ -771,28 +785,6 @@ export default function Avaliacoes() {
           </div>
         </div>
 
-        {totalOverallCrits > 0 && selectedAvaliacao?.status !== 'Concluído' && (
-          <div className="mb-8 bg-white p-5 rounded-xl border border-[#f9c3ad]/40 shadow-sm relative overflow-hidden">
-            <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#ea5543]" />
-            <div className="flex justify-between items-end mb-3">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600">
-                Progresso da Avaliação
-              </span>
-              <span className="text-sm sm:text-base font-black text-[#ea5543]">
-                {overallProgressPercent}%
-              </span>
-            </div>
-            <Progress
-              value={overallProgressPercent}
-              className="h-2.5 sm:h-3 bg-[#f9c3ad]/30 [&>div]:bg-[#ea5543]"
-            />
-            <p className="text-xs sm:text-sm text-slate-500 mt-3 font-medium flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#ee725f]" />
-              {filledOverallCrits} de {totalOverallCrits} critérios preenchidos
-            </p>
-          </div>
-        )}
-
         <div className="space-y-8">
           {dimsWithCriteria.map((dim) => {
             const crits = customCriterios.filter((c) => c.dimensao_id === dim.id)
@@ -843,9 +835,16 @@ export default function Avaliacoes() {
                     >
                       <div className="flex justify-between items-start gap-6">
                         <div className="flex-1">
-                          <h4 className="font-semibold text-slate-800 text-base">{crit.titulo}</h4>
+                          <h4 className="font-semibold text-slate-800 text-base flex items-start sm:items-center gap-2">
+                            {(notas[crit.id]?.nota || 0) > 0 ? (
+                              <CheckCircle2 className="w-5 h-5 text-[#2ecc71] shrink-0 mt-0.5 sm:mt-0" />
+                            ) : (
+                              <Circle className="w-5 h-5 text-slate-300 shrink-0 mt-0.5 sm:mt-0" />
+                            )}
+                            <span>{crit.titulo}</span>
+                          </h4>
                           {crit.descricao && (
-                            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed pl-7">
                               {crit.descricao}
                             </p>
                           )}
@@ -909,7 +908,7 @@ export default function Avaliacoes() {
 
                       <div
                         onClick={isReadOnly ? handleUnauthorizedEdit : undefined}
-                        className="pt-2"
+                        className="pt-2 pl-7"
                       >
                         <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">
                           Observações / Justificativas
@@ -1426,6 +1425,107 @@ export default function Avaliacoes() {
             onValueChange={setActiveTab}
             className="flex-1 flex flex-col min-h-0"
           >
+            {selectedAvaliacao &&
+              selectedAvaliacao.status !== 'Concluído' &&
+              !isReadOnly &&
+              requiredCriteria.length > 0 && (
+                <div className="px-4 sm:px-6 pt-5 pb-4 bg-white border-b border-slate-200 shrink-0 z-10">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Performance Progress */}
+                    {performanceCriterios.length > 0 &&
+                      (() => {
+                        const pData = getProgressData(performanceCriterios)
+                        return (
+                          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                            <div className="flex justify-between items-end mb-3">
+                              <span className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                                Progresso: Performance
+                              </span>
+                              <span
+                                className={cn(
+                                  'text-xl font-black',
+                                  pData.pct <= 33
+                                    ? 'text-[#ea5543]'
+                                    : pData.pct <= 66
+                                      ? 'text-[#ffc107]'
+                                      : 'text-[#2ecc71]',
+                                )}
+                              >
+                                {pData.pct}%
+                              </span>
+                            </div>
+                            <Progress
+                              value={pData.pct}
+                              className="h-3 bg-slate-200"
+                              indicatorClassName={getProgressColor(pData.pct)}
+                            />
+                            <p className="text-base text-slate-700 mt-3 font-semibold flex items-center gap-2">
+                              <CheckCircle2
+                                className={cn(
+                                  'w-4 h-4 shrink-0',
+                                  pData.pct === 100 ? 'text-[#2ecc71]' : 'text-slate-400',
+                                )}
+                              />
+                              <span>
+                                <span className="text-[#ea5543] font-bold text-lg">
+                                  {pData.filled}
+                                </span>{' '}
+                                de {pData.total} critérios preenchidos
+                              </span>
+                            </p>
+                          </div>
+                        )
+                      })()}
+
+                    {/* Potencial Progress */}
+                    {potencialCriterios.length > 0 &&
+                      (() => {
+                        const pData = getProgressData(potencialCriterios)
+                        return (
+                          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                            <div className="flex justify-between items-end mb-3">
+                              <span className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                                Progresso: Potencial
+                              </span>
+                              <span
+                                className={cn(
+                                  'text-xl font-black',
+                                  pData.pct <= 33
+                                    ? 'text-[#ea5543]'
+                                    : pData.pct <= 66
+                                      ? 'text-[#ffc107]'
+                                      : 'text-[#2ecc71]',
+                                )}
+                              >
+                                {pData.pct}%
+                              </span>
+                            </div>
+                            <Progress
+                              value={pData.pct}
+                              className="h-3 bg-slate-200"
+                              indicatorClassName={getProgressColor(pData.pct)}
+                            />
+                            <p className="text-base text-slate-700 mt-3 font-semibold flex items-center gap-2">
+                              <CheckCircle2
+                                className={cn(
+                                  'w-4 h-4 shrink-0',
+                                  pData.pct === 100 ? 'text-[#2ecc71]' : 'text-slate-400',
+                                )}
+                              />
+                              <span>
+                                <span className="text-[#ea5543] font-bold text-lg">
+                                  {pData.filled}
+                                </span>{' '}
+                                de {pData.total} critérios preenchidos
+                              </span>
+                            </p>
+                          </div>
+                        )
+                      })()}
+                  </div>
+                </div>
+              )}
+
             <div className="px-4 sm:px-6 py-3 border-b bg-white shrink-0 shadow-sm z-10">
               <TabsList
                 className={cn(
