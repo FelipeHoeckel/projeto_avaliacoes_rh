@@ -11,6 +11,7 @@ export type Database = {
     Tables: {
       agendamentos_recorrentes: {
         Row: {
+          ciclo_nome: string | null
           colaborador_id: string
           data_atualizacao: string
           data_criacao: string
@@ -21,6 +22,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          ciclo_nome?: string | null
           colaborador_id: string
           data_atualizacao?: string
           data_criacao?: string
@@ -31,6 +33,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          ciclo_nome?: string | null
           colaborador_id?: string
           data_atualizacao?: string
           data_criacao?: string
@@ -1114,6 +1117,7 @@ export const Constants = {
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   data_criacao: timestamp with time zone (not null, default: now())
 //   data_atualizacao: timestamp with time zone (not null, default: now())
+//   ciclo_nome: character varying (nullable)
 // Table: audit_log
 //   id: uuid (not null, default: gen_random_uuid())
 //   user_id: uuid (nullable)

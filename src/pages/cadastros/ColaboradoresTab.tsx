@@ -205,7 +205,7 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, regra_ciclo_id, regras_ciclos(id, nome), setores(id, nome)),
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, regra_ciclo_id, regras_ciclos(id, nome)),
           proximas_avaliacoes(id, proxima_data_avaliacao, status, regra_id)
         `)
         .order('nome'),
@@ -245,20 +245,13 @@ export default function ColaboradoresTab() {
 
         const latestSetor = sortedSetores[0] || null
 
+        // Fetch the active evaluation date from proximas_avaliacoes synced by Edge Function
         let pendingEvaluation = null
-        if (
-          latestSetor &&
-          (latestSetor.status_ciclo === 'Ativo' || !latestSetor.status_ciclo) &&
-          latestSetor.regra_ciclo_id
-        ) {
-          pendingEvaluation = (c.proximas_avaliacoes || []).find(
-            (p: any) => p.status === 'Pendente' && p.regra_id === latestSetor.regra_ciclo_id,
-          )
-          if (!pendingEvaluation) {
-            pendingEvaluation = (c.proximas_avaliacoes || []).find(
-              (p: any) => p.status === 'Pendente',
-            )
-          }
+        if (latestSetor && latestSetor.status_ciclo === 'Ativo' && latestSetor.regra_ciclo_id) {
+          pendingEvaluation =
+            (c.proximas_avaliacoes || []).find(
+              (p: any) => p.regra_id === latestSetor.regra_ciclo_id,
+            ) || (c.proximas_avaliacoes || [])[0]
         }
 
         return {
@@ -365,16 +358,14 @@ export default function ColaboradoresTab() {
     let result = [...filtered]
     if (sortConfig?.key === 'proxima_avaliacao') {
       result.sort((a, b) => {
-        const isCycleActiveA =
-          a.latestSetor?.status_ciclo === 'Ativo' || !a.latestSetor?.status_ciclo
+        const isCycleActiveA = a.latestSetor?.status_ciclo === 'Ativo'
         const hasRuleA = !!a.latestSetor?.regra_ciclo_id
         const valA =
           isCycleActiveA && hasRuleA && a.nextEvaluation?.proxima_data_avaliacao
             ? a.nextEvaluation.proxima_data_avaliacao
             : null
 
-        const isCycleActiveB =
-          b.latestSetor?.status_ciclo === 'Ativo' || !b.latestSetor?.status_ciclo
+        const isCycleActiveB = b.latestSetor?.status_ciclo === 'Ativo'
         const hasRuleB = !!b.latestSetor?.regra_ciclo_id
         const valB =
           isCycleActiveB && hasRuleB && b.nextEvaluation?.proxima_data_avaliacao
@@ -871,9 +862,7 @@ export default function ColaboradoresTab() {
                     </TableCell>
                     <TableCell>
                       {(() => {
-                        const isCycleActive =
-                          emp.latestSetor?.status_ciclo === 'Ativo' ||
-                          !emp.latestSetor?.status_ciclo
+                        const isCycleActive = emp.latestSetor?.status_ciclo === 'Ativo'
                         const hasRule = !!emp.latestSetor?.regra_ciclo_id
                         const evalDateStr = emp.nextEvaluation?.proxima_data_avaliacao
 

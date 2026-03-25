@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // 2. Extract Data Ingresso
-    const dataIngresso = new Date(record.data_ingresso)
+    const dataIngresso = new Date(record.data_ingresso + 'T00:00:00Z') // Ensure UTC parsing for date-only strings
     if (isNaN(dataIngresso.getTime())) {
       throw new Error('Invalid data_ingresso date format')
     }
@@ -100,11 +100,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // 5. Create agendamentos_recorrentes based on the rule structure
+    // Clean up existing active schedules for this user to avoid duplication
     await supabase
       .from('agendamentos_recorrentes')
       .delete()
       .eq('colaborador_id', record.colaborador_id)
-      .eq('regra_ciclo_id', record.regra_ciclo_id)
       .eq('status', 'Ativo')
 
     const agendamentos = []

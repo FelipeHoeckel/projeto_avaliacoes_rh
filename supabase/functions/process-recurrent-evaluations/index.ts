@@ -51,7 +51,8 @@ Deno.serve(async (req: Request) => {
         const cicloName = ag.ciclo_nome || 'Avaliação de Desempenho'
 
         // Data limite é a proxima_data_avaliacao agendada + 7 dias
-        const dataLimite = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+        const proximaDataObj = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+        const dataLimite = new Date(proximaDataObj)
         dataLimite.setUTCDate(dataLimite.getUTCDate() + 7)
         const dataLimiteStr = dataLimite.toISOString().split('T')[0]
 
@@ -61,6 +62,7 @@ Deno.serve(async (req: Request) => {
           .select('id')
           .eq('colaborador_id', ag.colaborador_id)
           .eq('regra_id', ag.regra_ciclo_id)
+          .eq('ciclo', cicloName)
           .eq('data_limite', dataLimiteStr)
           .maybeSingle()
 
@@ -83,7 +85,7 @@ Deno.serve(async (req: Request) => {
 
         // Atualiza a próxima data adicionando frequencia_dias
         if (ag.frequencia_dias > 0) {
-          const nextDate = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+          const nextDate = new Date(proximaDataObj)
           nextDate.setUTCDate(nextDate.getUTCDate() + ag.frequencia_dias)
           nextDateStr = nextDate.toISOString().split('T')[0]
 
@@ -121,7 +123,7 @@ Deno.serve(async (req: Request) => {
     for (const uid of updatedUsers) {
       const { data: nextAg } = await supabase
         .from('agendamentos_recorrentes')
-        .select('proxima_data_avaliacao')
+        .select('proxima_data_avaliacao, regra_ciclo_id')
         .eq('colaborador_id', uid)
         .eq('status', 'Ativo')
         .order('proxima_data_avaliacao', { ascending: true })
@@ -131,7 +133,10 @@ Deno.serve(async (req: Request) => {
       if (nextAg) {
         await supabase
           .from('proximas_avaliacoes')
-          .update({ proxima_data_avaliacao: nextAg.proxima_data_avaliacao })
+          .update({
+            proxima_data_avaliacao: nextAg.proxima_data_avaliacao,
+            regra_id: nextAg.regra_ciclo_id,
+          })
           .eq('colaborador_id', uid)
       }
     }
