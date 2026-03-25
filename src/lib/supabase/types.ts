@@ -765,36 +765,36 @@ export type Database = {
       }
       proximas_avaliacoes: {
         Row: {
-          ciclo_id: string
+          ciclo_avaliacao_id: string
           colaborador_id: string
-          created_at: string
+          data_atualizacao: string
+          data_criacao: string
           id: string
-          proxima_data: string
+          proxima_data_avaliacao: string
           status: string
-          updated_at: string
         }
         Insert: {
-          ciclo_id: string
+          ciclo_avaliacao_id: string
           colaborador_id: string
-          created_at?: string
+          data_atualizacao?: string
+          data_criacao?: string
           id?: string
-          proxima_data: string
+          proxima_data_avaliacao: string
           status?: string
-          updated_at?: string
         }
         Update: {
-          ciclo_id?: string
+          ciclo_avaliacao_id?: string
           colaborador_id?: string
-          created_at?: string
+          data_atualizacao?: string
+          data_criacao?: string
           id?: string
-          proxima_data?: string
+          proxima_data_avaliacao?: string
           status?: string
-          updated_at?: string
         }
         Relationships: [
           {
             foreignKeyName: 'proximas_avaliacoes_ciclo_id_fkey'
-            columns: ['ciclo_id']
+            columns: ['ciclo_avaliacao_id']
             isOneToOne: false
             referencedRelation: 'ciclos_avaliacao'
             referencedColumns: ['id']
@@ -1275,11 +1275,11 @@ export const Constants = {
 // Table: proximas_avaliacoes
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
-//   proxima_data: date (not null)
-//   ciclo_id: uuid (not null)
+//   proxima_data_avaliacao: date (not null)
+//   ciclo_avaliacao_id: uuid (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
-//   created_at: timestamp with time zone (not null, default: now())
-//   updated_at: timestamp with time zone (not null, default: now())
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: regras_ciclos
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1379,7 +1379,8 @@ export const Constants = {
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 // Table: proximas_avaliacoes
-//   FOREIGN KEY proximas_avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
+//   CHECK chk_proximas_avaliacoes_status: CHECK (((status)::text = ANY ((ARRAY['Pendente'::character varying, 'Concluído'::character varying, 'Cancelado'::character varying])::text[])))
+//   FOREIGN KEY proximas_avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_avaliacao_id) REFERENCES ciclos_avaliacao(id) ON DELETE CASCADE
 //   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: regras_ciclos
@@ -1946,6 +1947,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_proximas_avaliacoes_data_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_proximas_avaliacoes_data_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//      NEW.data_atualizacao = NOW();
+//      RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_proximas_avaliacoes_updated_at()
 //   CREATE OR REPLACE FUNCTION public.update_proximas_avaliacoes_updated_at()
 //    RETURNS trigger
@@ -2041,7 +2053,7 @@ export const Constants = {
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: proximas_avaliacoes
-//   trg_proximas_avaliacoes_updated_at: CREATE TRIGGER trg_proximas_avaliacoes_updated_at BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_updated_at()
+//   trg_proximas_avaliacoes_data_atualizacao: CREATE TRIGGER trg_proximas_avaliacoes_data_atualizacao BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_data_atualizacao()
 // Table: regras_ciclos
 //   trg_regras_ciclos_data_atualizacao: CREATE TRIGGER trg_regras_ciclos_data_atualizacao BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_data_atualizacao()
 // Table: respostas_avaliacao

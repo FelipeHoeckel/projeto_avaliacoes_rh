@@ -204,7 +204,8 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), regras_ciclos(id, nome), setores(id, nome))
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), regras_ciclos(id, nome), setores(id, nome)),
+          proximas_avaliacoes(id, proxima_data_avaliacao, status)
         `)
         .order('nome'),
       supabase
@@ -237,10 +238,15 @@ export default function ColaboradoresTab() {
             (a: any, b: any) =>
               new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
           )
+        const pendingEvaluation = (c.proximas_avaliacoes || []).find(
+          (p: any) => p.status === 'Pendente',
+        )
+
         return {
           ...c,
           latestCargo: sortedCargos[0] || null,
           latestSetor: sortedSetores[0] || null,
+          nextEvaluation: pendingEvaluation || null,
         }
       })
       setColaboradores(mapped)
@@ -731,7 +737,7 @@ export default function ColaboradoresTab() {
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <div className="overflow-x-auto min-h-[400px]">
-          <Table className="min-w-[1000px]">
+          <Table className="min-w-[1100px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280]">Nome</TableHead>
@@ -740,6 +746,7 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
                 <TableHead className="text-[#6b7280]">Setor / Regra</TableHead>
+                <TableHead className="text-[#6b7280]">Próxima Avaliação</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -747,7 +754,7 @@ export default function ColaboradoresTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-48 text-center">
+                  <TableCell colSpan={9} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando colaboradores...</span>
@@ -756,7 +763,7 @@ export default function ColaboradoresTab() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -808,6 +815,45 @@ export default function ColaboradoresTab() {
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const isCycleActive =
+                          emp.latestSetor?.status_ciclo === 'Ativo' ||
+                          !emp.latestSetor?.status_ciclo
+                        const hasCycleId = !!emp.latestSetor?.ciclo_avaliacao_id
+                        const evalDateStr = emp.nextEvaluation?.proxima_data_avaliacao
+
+                        if (!hasCycleId || !isCycleActive || !evalDateStr) {
+                          return (
+                            <span className="text-[#6b7280] text-xs font-medium px-2 py-1 bg-muted/50 rounded-md">
+                              Sem ciclo configurado
+                            </span>
+                          )
+                        }
+
+                        const todayStr = new Date().toISOString().split('T')[0]
+                        const isOverdueOrToday = evalDateStr <= todayStr
+
+                        return (
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-sm font-medium ${isOverdueOrToday ? 'text-[#ea5543]' : 'text-foreground'}`}
+                            >
+                              {formatDate(evalDateStr)}
+                            </span>
+                            {isOverdueOrToday && (
+                              <span
+                                className="flex h-2 w-2 relative"
+                                title="Avaliação pendente/vencida"
+                              >
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ea5543] opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ea5543]"></span>
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
                     </TableCell>
                     <TableCell>
                       {emp.eh_gestor ? (
