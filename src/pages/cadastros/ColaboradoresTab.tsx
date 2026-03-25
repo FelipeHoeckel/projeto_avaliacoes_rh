@@ -205,8 +205,8 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, regras_ciclos(id, nome), setores(id, nome)),
-          proximas_avaliacoes(id, proxima_data_avaliacao, status)
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, regra_ciclo_id, regras_ciclos(id, nome), setores(id, nome)),
+          proximas_avaliacoes(id, proxima_data_avaliacao, status, regra_id)
         `)
         .order('nome'),
       supabase
@@ -242,14 +242,29 @@ export default function ColaboradoresTab() {
             (a: any, b: any) =>
               new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
           )
-        const pendingEvaluation = (c.proximas_avaliacoes || []).find(
-          (p: any) => p.status === 'Pendente',
-        )
+
+        const latestSetor = sortedSetores[0] || null
+
+        let pendingEvaluation = null
+        if (
+          latestSetor &&
+          (latestSetor.status_ciclo === 'Ativo' || !latestSetor.status_ciclo) &&
+          latestSetor.regra_ciclo_id
+        ) {
+          pendingEvaluation = (c.proximas_avaliacoes || []).find(
+            (p: any) => p.status === 'Pendente' && p.regra_id === latestSetor.regra_ciclo_id,
+          )
+          if (!pendingEvaluation) {
+            pendingEvaluation = (c.proximas_avaliacoes || []).find(
+              (p: any) => p.status === 'Pendente',
+            )
+          }
+        }
 
         return {
           ...c,
           latestCargo: sortedCargos[0] || null,
-          latestSetor: sortedSetores[0] || null,
+          latestSetor,
           nextEvaluation: pendingEvaluation || null,
         }
       })
@@ -353,21 +368,25 @@ export default function ColaboradoresTab() {
         const isCycleActiveA =
           a.latestSetor?.status_ciclo === 'Ativo' || !a.latestSetor?.status_ciclo
         const hasRuleA = !!a.latestSetor?.regra_ciclo_id
-        const evalDateA =
+        const valA =
           isCycleActiveA && hasRuleA && a.nextEvaluation?.proxima_data_avaliacao
             ? a.nextEvaluation.proxima_data_avaliacao
-            : '9999-12-31'
+            : null
 
         const isCycleActiveB =
           b.latestSetor?.status_ciclo === 'Ativo' || !b.latestSetor?.status_ciclo
         const hasRuleB = !!b.latestSetor?.regra_ciclo_id
-        const evalDateB =
+        const valB =
           isCycleActiveB && hasRuleB && b.nextEvaluation?.proxima_data_avaliacao
             ? b.nextEvaluation.proxima_data_avaliacao
-            : '9999-12-31'
+            : null
 
-        if (evalDateA < evalDateB) return sortConfig.direction === 'asc' ? -1 : 1
-        if (evalDateA > evalDateB) return sortConfig.direction === 'asc' ? 1 : -1
+        if (valA === valB) return 0
+        if (valA === null) return 1
+        if (valB === null) return -1
+
+        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1
+        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1
         return 0
       })
     }
@@ -870,7 +889,8 @@ export default function ColaboradoresTab() {
                           return <span className="text-muted-foreground text-sm">-</span>
                         }
 
-                        const todayStr = new Date().toISOString().split('T')[0]
+                        const d = new Date()
+                        const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
                         const isOverdueOrToday = evalDateStr <= todayStr
 
                         return (
