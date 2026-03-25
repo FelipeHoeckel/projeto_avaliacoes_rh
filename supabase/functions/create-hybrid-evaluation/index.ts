@@ -43,24 +43,32 @@ Deno.serve(async (req: Request) => {
     if (!ciclos) throw new Error('Ciclos não encontrados')
 
     const avaliacoesToInsert = []
+    const agendamentosToInsert = []
     let baseDate = new Date()
+    let accumulatedDays = 0
 
-    // 2. Cria as avaliações sequenciais iniciais com datas_limite calculadas progressivamente
+    // 2. Cria as avaliações e agendamentos independentes
     for (let i = 0; i < ciclosIds.length; i++) {
       const cId = ciclosIds[i]
-      const ciclo = ciclos.find((c) => c.id === cId)
+      const ciclo = ciclos.find((c: any) => c.id === cId)
       if (!ciclo) continue
 
       let limitDate = new Date(baseDate)
+      let isRecorrente = false
+      let proximaData = new Date(baseDate)
 
       if (regra.tipo_estrutura === 'Sequencial' || regra.tipo_estrutura === 'Híbrido') {
+        accumulatedDays += ciclo.dias
+        limitDate.setDate(limitDate.getDate() + accumulatedDays)
+        // Apenas o último é recorrente
+        isRecorrente = i === ciclosIds.length - 1
+        proximaData = new Date(limitDate)
+      } else if (regra.tipo_estrutura === 'Paralelo') {
         limitDate.setDate(limitDate.getDate() + ciclo.dias)
-      } else {
-        limitDate.setDate(limitDate.getDate() + ciclo.dias)
+        // Em ciclos paralelos, todos são recorrentes independentes
+        isRecorrente = true
+        proximaData = new Date(limitDate)
       }
-
-      // O último ciclo da regra será configurado como recorrente
-      const isLast = i === ciclosIds.length - 1
 
       avaliacoesToInsert.push({
         colaborador_id,
@@ -69,10 +77,19 @@ Deno.serve(async (req: Request) => {
         ciclo_id: ciclo.id,
         data_limite: limitDate.toISOString().split('T')[0],
         status: 'Pendente',
-        // 3. Configura um agendamento recorrente para o último ciclo (365 dias)
-        // 4. Armazena na tabela "avaliacoes" um campo "ciclo_recorrente" (boolean)
-        ciclo_recorrente: isLast,
+        ciclo_recorrente: isRecorrente,
       })
+
+      if (isRecorrente) {
+        agendamentosToInsert.push({
+          colaborador_id,
+          regra_ciclo_id: regra.id,
+          ciclo_id: ciclo.id,
+          proxima_data_avaliacao: proximaData.toISOString().split('T')[0],
+          frequencia_dias: ciclo.dias,
+          status: 'Ativo',
+        })
+      }
     }
 
     const { data: inserted, error: insertError } = await supabase
@@ -82,11 +99,29 @@ Deno.serve(async (req: Request) => {
 
     if (insertError) throw insertError
 
-    return new Response(JSON.stringify({ success: true, data: inserted }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    if (agendamentosToInsert.length > 0) {
+      const { error: agendamentosError } = await supabase
+        .from('agendamentos_recorrentes')
+        .insert(agendamentosToInsert)
+
+      if (agendamentosError) {
+        console.error('Erro ao criar agendamentos recorrentes:', agendamentosError)
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        data: inserted,
+        message: 'Avaliações e agendamentos criados.',
+        color: '#ea5543',
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: err.message, color: '#ee725f' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
     })

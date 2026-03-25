@@ -6,7 +6,7 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "backfill-ciclos-avaliacao": 1,
-    "create-hybrid-evaluation": 2,
-    "process-recurrent-evaluations": 1
+    "create-hybrid-evaluation": 3,
+    "process-recurrent-evaluations": 2
   }
 }

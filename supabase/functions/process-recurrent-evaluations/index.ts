@@ -36,6 +36,7 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({
           success: true,
           message: 'Nenhum agendamento pendente encontrado para hoje.',
+          color: '#f9c3ad',
         }),
         {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -88,7 +89,7 @@ Deno.serve(async (req: Request) => {
         ? ag.ciclos_avaliacao[0]
         : ag.ciclos_avaliacao
       const cicloNome = cicloData?.nome || 'Ciclo Recorrente'
-      const cicloDias = cicloData?.dias || 30
+      const cicloDias = cicloData?.dias || ag.frequencia_dias || 30
 
       const dataLimite = new Date()
       dataLimite.setDate(dataLimite.getDate() + cicloDias)
@@ -134,6 +135,7 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({
         success: true,
         message: `${processados} agendamentos processados com sucesso.`,
+        color: '#ea5543',
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -142,7 +144,7 @@ Deno.serve(async (req: Request) => {
     )
   } catch (err: any) {
     console.error('Error processing recurrent evaluations:', err)
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: err.message, color: '#ee725f' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
     })
