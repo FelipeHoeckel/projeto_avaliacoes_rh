@@ -54,6 +54,7 @@ export type Database = {
       avaliacoes: {
         Row: {
           ciclo: string
+          ciclo_id: string | null
           colaborador_id: string
           created_at: string
           data_limite: string
@@ -63,6 +64,7 @@ export type Database = {
         }
         Insert: {
           ciclo: string
+          ciclo_id?: string | null
           colaborador_id: string
           created_at?: string
           data_limite: string
@@ -72,6 +74,7 @@ export type Database = {
         }
         Update: {
           ciclo?: string
+          ciclo_id?: string | null
           colaborador_id?: string
           created_at?: string
           data_limite?: string
@@ -80,6 +83,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'avaliacoes_ciclo_id_fkey'
+            columns: ['ciclo_id']
+            isOneToOne: false
+            referencedRelation: 'ciclos_avaliacao'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'avaliacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -919,6 +929,7 @@ export const Constants = {
 //   data_limite: date (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   created_at: timestamp with time zone (not null, default: now())
+//   ciclo_id: uuid (nullable)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1053,6 +1064,7 @@ export const Constants = {
 //   PRIMARY KEY audit_log_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY audit_log_user_id_fkey: FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL
 // Table: avaliacoes
+//   FOREIGN KEY avaliacoes_ciclo_id_fkey: FOREIGN KEY (ciclo_id) REFERENCES ciclos_avaliacao(id) ON DELETE SET NULL
 //   FOREIGN KEY avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY avaliacoes_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
@@ -1562,6 +1574,7 @@ export const Constants = {
 //   CREATE INDEX idx_audit_log_timestamp ON public.audit_log USING btree ("timestamp")
 //   CREATE INDEX idx_audit_log_user_id ON public.audit_log USING btree (user_id)
 // Table: avaliacoes
+//   CREATE INDEX idx_avaliacoes_ciclo_id ON public.avaliacoes USING btree (ciclo_id)
 //   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 // Table: ciclos_avaliacao

@@ -2,8 +2,9 @@
   "_versions": {
     "audit-logger": 1,
     "manage-users": 1,
-    "auto-create-evaluation": 13,
+    "auto-create-evaluation": 14,
     "notify-deadlines": 4,
-    "process-notifications": 2
+    "process-notifications": 2,
+    "backfill-ciclos-avaliacao": 1
   }
 }
