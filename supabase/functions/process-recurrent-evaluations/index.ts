@@ -17,11 +17,11 @@ Deno.serve(async (req: Request) => {
 
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    // Calculate target date: Today + 30 days
+    // Calculate target date: proxima_data_avaliacao <= hoje + 30 dias
     const today = new Date()
-    const thirtyDaysFromNow = new Date(today)
-    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30)
-    const targetDate = thirtyDaysFromNow.toISOString().split('T')[0]
+    const targetDate = new Date(today)
+    targetDate.setDate(targetDate.getDate() + 30)
+    const targetDateStr = targetDate.toISOString().split('T')[0]
 
     // Fetch active recurrent schedulings that are due within 30 days
     const { data: agendamentos, error: fetchError } = await supabase
@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
         regra:regras_ciclos!agendamentos_recorrentes_regra_ciclo_id_fkey (nome)
       `)
       .eq('status', 'Ativo')
-      .lte('proxima_data_avaliacao', targetDate)
+      .lte('proxima_data_avaliacao', targetDateStr)
 
     if (fetchError) {
       throw new Error(`Error fetching agendamentos: ${fetchError.message}`)
@@ -76,21 +76,35 @@ Deno.serve(async (req: Request) => {
           if (insertError) throw new Error(`Insert failed: ${insertError.message}`)
         }
 
-        // Calculate next evaluation date by adding the interval (frequencia_dias)
-        const nextDate = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
-        nextDate.setUTCDate(nextDate.getUTCDate() + ag.frequencia_dias)
-        const nextDateStr = nextDate.toISOString().split('T')[0]
+        let nextDateStr = ag.proxima_data_avaliacao
 
-        // Update agendamento with the new next evaluation date
-        const { error: updateError } = await supabase
-          .from('agendamentos_recorrentes')
-          .update({
-            proxima_data_avaliacao: nextDateStr,
-            data_atualizacao: new Date().toISOString(),
-          })
-          .eq('id', ag.id)
+        // Atualiza a próxima data adicionando frequencia_dias
+        if (ag.frequencia_dias > 0) {
+          const nextDate = new Date(ag.proxima_data_avaliacao + 'T00:00:00Z')
+          nextDate.setUTCDate(nextDate.getUTCDate() + ag.frequencia_dias)
+          nextDateStr = nextDate.toISOString().split('T')[0]
 
-        if (updateError) throw new Error(`Update failed: ${updateError.message}`)
+          const { error: updateError } = await supabase
+            .from('agendamentos_recorrentes')
+            .update({
+              proxima_data_avaliacao: nextDateStr,
+              data_atualizacao: new Date().toISOString(),
+            })
+            .eq('id', ag.id)
+
+          if (updateError) throw new Error(`Update failed: ${updateError.message}`)
+        } else {
+          // Se a frequência for 0, finaliza o agendamento
+          const { error: finishError } = await supabase
+            .from('agendamentos_recorrentes')
+            .update({
+              status: 'Finalizado',
+              data_atualizacao: new Date().toISOString(),
+            })
+            .eq('id', ag.id)
+
+          if (finishError) throw new Error(`Finish failed: ${finishError.message}`)
+        }
 
         results.push({ id: ag.id, success: true, nextDate: nextDateStr })
       } catch (itemErr: any) {

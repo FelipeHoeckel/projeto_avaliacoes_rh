@@ -54,33 +54,20 @@ Deno.serve(async (req: Request) => {
       throw new Error('Invalid data_ingresso date format')
     }
 
-    // 3. Process Calculation Logic based on Rule Structure
-    let daysToAdd = rule.dias || 30
+    // 3. Extract execution structure
+    const tipoEstrutura = rule.tipo_estrutura || 'Sequencial'
+    const ordemExecucao = rule.ordem_execucao || []
 
-    const tipoEstrutura = rule.tipo_estrutura || rule.tipo_execucao || 'Sequencial'
-    const ordemExecucao = rule.ordem_execucao || rule.ciclos_selecionados || []
-
-    if (Array.isArray(ordemExecucao) && ordemExecucao.length > 0) {
-      // Find intervals defined in the execution order cycles
-      const daysArray = ordemExecucao
-        .map((c: any) => Number(c.dias || c.intervalo || 0))
-        .filter((d) => d > 0)
-
-      if (daysArray.length > 0) {
-        if (tipoEstrutura === 'Sequencial' || tipoEstrutura === 'Híbrido') {
-          // Sequential/Hybrid: Start with the first cycle duration
-          daysToAdd = daysArray[0]
-        } else if (tipoEstrutura === 'Paralelo') {
-          // Parallel: Target the closest/earliest deadline among all cycles
-          daysToAdd = Math.min(...daysArray)
-        }
-      }
+    let diasPrimeiroCiclo = rule.dias || 30
+    if (ordemExecucao.length > 0) {
+      diasPrimeiroCiclo = Number(ordemExecucao[0].dias || 30)
     }
 
-    dataIngresso.setUTCDate(dataIngresso.getUTCDate() + daysToAdd)
-    const nextEvalDateStr = dataIngresso.toISOString().split('T')[0]
+    const nextEvalDate = new Date(dataIngresso)
+    nextEvalDate.setUTCDate(nextEvalDate.getUTCDate() + diasPrimeiroCiclo)
+    const nextEvalDateStr = nextEvalDate.toISOString().split('T')[0]
 
-    // 4. Store the result in proximas_avaliacoes
+    // 4. Update or Insert proximas_avaliacoes
     const { data: existing } = await supabase
       .from('proximas_avaliacoes')
       .select('id')
@@ -98,7 +85,8 @@ Deno.serve(async (req: Request) => {
         })
         .eq('id', existing.id)
 
-      if (updateError) throw new Error(`Failed to update: ${updateError.message}`)
+      if (updateError)
+        throw new Error(`Failed to update proximas_avaliacoes: ${updateError.message}`)
     } else {
       const { error: insertError } = await supabase.from('proximas_avaliacoes').insert({
         colaborador_id: record.colaborador_id,
@@ -107,18 +95,73 @@ Deno.serve(async (req: Request) => {
         status: 'Pendente',
       })
 
-      if (insertError) throw new Error(`Failed to insert: ${insertError.message}`)
+      if (insertError)
+        throw new Error(`Failed to insert proximas_avaliacoes: ${insertError.message}`)
+    }
+
+    // 5. Create agendamentos_recorrentes
+    await supabase
+      .from('agendamentos_recorrentes')
+      .delete()
+      .eq('colaborador_id', record.colaborador_id)
+      .eq('regra_ciclo_id', record.regra_ciclo_id)
+      .eq('status', 'Ativo')
+
+    const agendamentos = []
+    let acumulado = 0
+
+    for (let i = 0; i < ordemExecucao.length; i++) {
+      const item = ordemExecucao[i]
+      const dias = Number(item.dias || 30)
+      if (dias <= 0) continue
+
+      let proximaData = new Date(dataIngresso)
+      let frequenciaDias = dias
+
+      if (tipoEstrutura === 'Sequencial') {
+        acumulado += dias
+        proximaData.setUTCDate(proximaData.getUTCDate() + acumulado)
+        frequenciaDias = dias
+      } else if (tipoEstrutura === 'Paralelo') {
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias)
+        frequenciaDias = dias
+      } else if (tipoEstrutura === 'Híbrido') {
+        acumulado += dias
+        proximaData.setUTCDate(proximaData.getUTCDate() + acumulado)
+        if (i === ordemExecucao.length - 1) {
+          frequenciaDias = dias
+        } else {
+          frequenciaDias = 0 // Represents a one-time execution
+        }
+      }
+
+      agendamentos.push({
+        colaborador_id: record.colaborador_id,
+        regra_ciclo_id: record.regra_ciclo_id,
+        proxima_data_avaliacao: proximaData.toISOString().split('T')[0],
+        frequencia_dias: frequenciaDias,
+        status: 'Ativo',
+      })
+    }
+
+    if (agendamentos.length > 0) {
+      const { error: insertAgendamentosError } = await supabase
+        .from('agendamentos_recorrentes')
+        .insert(agendamentos)
+
+      if (insertAgendamentosError) {
+        throw new Error(
+          `Failed to insert agendamentos_recorrentes: ${insertAgendamentosError.message}`,
+        )
+      }
     }
 
     return new Response(
       JSON.stringify({
         success: true,
         nextEvalDateStr,
-        daysAdded: daysToAdd,
-        metadata: {
-          // Requested brand palette for process logs and potential frontend badge syncing
-          theme_colors: ['#ea5543', '#ee725f', '#f9c3ad'],
-        },
+        agendamentos_criados: agendamentos.length,
+        metadata: { theme_colors: ['#ea5543', '#ee725f', '#f9c3ad'] },
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
