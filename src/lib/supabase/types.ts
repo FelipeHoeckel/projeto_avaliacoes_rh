@@ -505,27 +505,40 @@ export type Database = {
       }
       historico_setores: {
         Row: {
+          ciclo_avaliacao_id: string | null
           colaborador_id: string
           created_at: string
           data_ingresso: string
           id: string
           setor_id: string
+          status_ciclo: string
         }
         Insert: {
+          ciclo_avaliacao_id?: string | null
           colaborador_id: string
           created_at?: string
           data_ingresso: string
           id?: string
           setor_id: string
+          status_ciclo?: string
         }
         Update: {
+          ciclo_avaliacao_id?: string | null
           colaborador_id?: string
           created_at?: string
           data_ingresso?: string
           id?: string
           setor_id?: string
+          status_ciclo?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'historico_setores_ciclo_avaliacao_id_fkey'
+            columns: ['ciclo_avaliacao_id']
+            isOneToOne: false
+            referencedRelation: 'ciclos_avaliacao'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'historico_setores_colaborador_id_fkey'
             columns: ['colaborador_id']
@@ -1163,6 +1176,8 @@ export const Constants = {
 //   setor_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+//   ciclo_avaliacao_id: uuid (nullable)
+//   status_ciclo: character varying (not null, default: 'Ativo'::character varying)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1277,6 +1292,7 @@ export const Constants = {
 //   FOREIGN KEY historico_contratos_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_contratos_pkey: PRIMARY KEY (id)
 // Table: historico_setores
+//   FOREIGN KEY historico_setores_ciclo_avaliacao_id_fkey: FOREIGN KEY (ciclo_avaliacao_id) REFERENCES ciclos_avaliacao(id) ON DELETE SET NULL
 //   FOREIGN KEY historico_setores_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY historico_setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY historico_setores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE RESTRICT
@@ -1737,6 +1753,24 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION inativar_ciclo_anterior_setor()
+//   CREATE OR REPLACE FUNCTION public.inativar_ciclo_anterior_setor()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//       -- Marca os registros anteriores do mesmo colaborador como 'Inativo'
+//       UPDATE public.historico_setores
+//       SET status_ciclo = 'Inativo'
+//       WHERE colaborador_id = NEW.colaborador_id
+//         AND id != NEW.id
+//         AND status_ciclo = 'Ativo';
+//
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_auto_eval_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_auto_eval_webhook()
 //    RETURNS trigger
@@ -1882,6 +1916,7 @@ export const Constants = {
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+//   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: regras_ciclos
@@ -1926,6 +1961,7 @@ export const Constants = {
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
+//   CREATE INDEX idx_historico_setores_status_ciclo ON public.historico_setores USING btree (status_ciclo)
 // Table: notas_avaliacao
 //   CREATE INDEX idx_notas_avaliacao_avaliacao ON public.notas_avaliacao USING btree (avaliacao_id)
 //   CREATE UNIQUE INDEX notas_avaliacao_avaliacao_id_criterio_id_key ON public.notas_avaliacao USING btree (avaliacao_id, criterio_id)

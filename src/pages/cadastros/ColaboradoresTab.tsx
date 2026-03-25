@@ -55,6 +55,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 
@@ -200,7 +201,7 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, setores(id, nome))
+          historico_setores(id, data_ingresso, setor_id, status_ciclo, ciclos_avaliacao(id, nome), setores(id, nome))
         `)
         .order('nome'),
       supabase
@@ -617,6 +618,21 @@ export default function ColaboradoresTab() {
       status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
     }
 
+    // Se o ciclo for marcado como Ativo, desativamos automaticamente o ciclo anterior do colaborador
+    if (payload.ciclo_avaliacao_id && payload.status_ciclo === 'Ativo') {
+      let query = supabase
+        .from('historico_setores')
+        .update({ status_ciclo: 'Inativo' })
+        .eq('colaborador_id', formData.id!)
+        .eq('status_ciclo', 'Ativo')
+
+      if (setorHistFormData.id) {
+        query = query.neq('id', setorHistFormData.id)
+      }
+
+      await query
+    }
+
     if (setorHistFormData.id) {
       const { error } = await supabase
         .from('historico_setores')
@@ -767,9 +783,19 @@ export default function ColaboradoresTab() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <span className="text-sm font-medium text-foreground">
-                        {emp.latestSetor?.setores?.nome || '-'}
-                      </span>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-foreground">
+                          {emp.latestSetor?.setores?.nome || '-'}
+                        </span>
+                        {emp.latestSetor?.ciclos_avaliacao?.nome && (
+                          <span className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${emp.latestSetor?.status_ciclo === 'Ativo' ? 'bg-[#ea5543]' : 'bg-muted-foreground'}`}
+                            ></span>
+                            {emp.latestSetor.ciclos_avaliacao.nome}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {emp.eh_gestor ? (
@@ -1314,9 +1340,20 @@ export default function ColaboradoresTab() {
                                 <TableCell>{hist.ciclos_avaliacao?.nome || '-'}</TableCell>
                                 <TableCell>
                                   {hist.status_ciclo === 'Ativo' || !hist.status_ciclo ? (
-                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
-                                      Ativo
-                                    </Badge>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium cursor-help">
+                                          <span className="relative flex h-2 w-2 mr-1.5">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ea5543] opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ea5543]"></span>
+                                          </span>
+                                          Ativo
+                                        </Badge>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="bg-[#ea5543] text-white border-none">
+                                        <p>Ciclo atualmente vigente</p>
+                                      </TooltipContent>
+                                    </Tooltip>
                                   ) : (
                                     <Badge
                                       variant="secondary"
