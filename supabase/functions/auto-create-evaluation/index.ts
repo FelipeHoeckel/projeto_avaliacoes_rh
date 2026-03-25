@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
       .from('avaliacoes')
       .select('id')
       .eq('colaborador_id', colabId)
-      .eq('ciclo', cicloNome)
+      .eq('ciclo_id', cicloSelecionado.id)
       .neq('status', 'Concluído')
       .limit(1)
 
@@ -210,6 +210,7 @@ Deno.serve(async (req: Request) => {
         colaborador_id: colabId,
         gestor_id: gestorId,
         ciclo: cicloNome,
+        ciclo_id: cicloSelecionado.id,
         data_limite: dataLimite.toISOString().split('T')[0],
         status: 'Pendente',
       })

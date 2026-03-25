@@ -76,6 +76,15 @@ export default function Avaliacoes() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', cicloId: '' })
 
+  const getAvaliacaoCiclo = (av: any) => {
+    if (!av) return null
+    return (
+      av.ciclos_avaliacao ||
+      ciclos.find((c) => c.id === av.ciclo_id) ||
+      ciclos.find((c) => c.nome === av.ciclo)
+    )
+  }
+
   useEffect(() => {
     if (profile) {
       fetchData()
@@ -104,7 +113,6 @@ export default function Avaliacoes() {
       const { data: ciclosData } = await supabase
         .from('ciclos_avaliacao' as any)
         .select('*')
-        .eq('status', 'Ativo')
         .order('dias', { ascending: true })
 
       if (ciclosData) setCiclos(ciclosData)
@@ -192,7 +200,8 @@ export default function Avaliacoes() {
         .select(`
           *,
           colaborador:colaborador_id(id, nome),
-          gestor:gestor_id(id, nome)
+          gestor:gestor_id(id, nome),
+          ciclos_avaliacao (*)
         `)
         .order('created_at', { ascending: false })
 
@@ -312,7 +321,7 @@ export default function Avaliacoes() {
 
     const { data: hist } = await supabase
       .from('avaliacoes')
-      .select('*, notas:notas_avaliacao(*)')
+      .select('*, notas:notas_avaliacao(*), ciclos_avaliacao(*)')
       .eq('colaborador_id', avaliacao.colaborador_id)
       .eq('status', 'Concluído')
       .order('data_limite', { ascending: true })
@@ -385,7 +394,7 @@ export default function Avaliacoes() {
 
       const { data: hist } = await supabase
         .from('avaliacoes')
-        .select('*, notas:notas_avaliacao(*)')
+        .select('*, notas:notas_avaliacao(*), ciclos_avaliacao(*)')
         .eq('colaborador_id', updatedAv.colaborador_id)
         .eq('status', 'Concluído')
         .order('data_limite', { ascending: true })
@@ -420,6 +429,7 @@ export default function Avaliacoes() {
         colaborador_id: newEvaluation.colaboradorId,
         gestor_id: gestor?.id || null,
         ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
+        ciclo_id: selectedCiclo?.id || null,
         data_limite: dataLimite.toISOString().split('T')[0],
         status: 'Pendente',
         created_at: createdAt.toISOString(),
@@ -563,8 +573,10 @@ export default function Avaliacoes() {
         }
       })
 
+      const c = getAvaliacaoCiclo(av)
+
       return {
-        ciclo: av.ciclo,
+        ciclo: c ? c.nome : av.ciclo,
         data: new Date(av.data_limite).toLocaleDateString('pt-BR'),
         pontuacao: totalWeight > 0 ? Number((totalWeightedScore / totalWeight).toFixed(1)) : 0,
       }
@@ -614,7 +626,10 @@ export default function Avaliacoes() {
     const actualGestorId = actualGestor?.id
     if (filters.gestor !== 'all' && actualGestorId !== filters.gestor) return false
 
-    if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
+    const c = getAvaliacaoCiclo(av)
+    const avCicloId = c ? c.id : av.ciclo
+    if (filters.ciclo !== 'all' && avCicloId !== filters.ciclo) return false
+
     return true
   })
 
@@ -924,14 +939,24 @@ export default function Avaliacoes() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os Ciclos</SelectItem>
-              {Array.from(new Set(avaliacoes.map((av) => av.ciclo)))
-                .filter(Boolean)
-                .sort()
-                .map((cicloName) => (
-                  <SelectItem key={cicloName} value={cicloName}>
-                    {cicloName}
-                  </SelectItem>
-                ))}
+              {(() => {
+                const uniqueCiclos = new Map()
+                avaliacoes.forEach((av) => {
+                  const c = getAvaliacaoCiclo(av)
+                  if (c) {
+                    uniqueCiclos.set(c.id, { id: c.id, label: c.nome })
+                  } else if (av.ciclo) {
+                    uniqueCiclos.set(av.ciclo, { id: av.ciclo, label: av.ciclo })
+                  }
+                })
+                return Array.from(uniqueCiclos.values())
+                  .sort((a, b) => a.label.localeCompare(b.label))
+                  .map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.label}
+                    </SelectItem>
+                  ))
+              })()}
             </SelectContent>
           </Select>
         </CardContent>
@@ -986,7 +1011,22 @@ export default function Avaliacoes() {
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>{av.ciclo}</TableCell>
+                      <TableCell>
+                        {(() => {
+                          const c = getAvaliacaoCiclo(av)
+                          if (c) {
+                            return (
+                              <div className="flex flex-col">
+                                <span className="font-medium text-slate-700">{c.nome}</span>
+                                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mt-0.5 font-semibold">
+                                  {c.status === 'Ativo' ? c.tipo : 'Inativo'}
+                                </span>
+                              </div>
+                            )
+                          }
+                          return av.ciclo
+                        })()}
+                      </TableCell>
                       <TableCell>{new Date(av.data_limite).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell>
                         <Badge
@@ -1072,12 +1112,14 @@ export default function Avaliacoes() {
                   <SelectValue placeholder="Selecione o ciclo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ciclos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome} ({c.dias} dias)
-                    </SelectItem>
-                  ))}
-                  {ciclos.length === 0 && (
+                  {ciclos
+                    .filter((c) => c.status === 'Ativo')
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome} ({c.dias} dias)
+                      </SelectItem>
+                    ))}
+                  {ciclos.filter((c) => c.status === 'Ativo').length === 0 && (
                     <div className="p-2 text-sm text-muted-foreground text-center">
                       Nenhum ciclo ativo encontrado.
                     </div>
@@ -1186,7 +1228,29 @@ export default function Avaliacoes() {
                 <p className="text-sm text-muted-foreground mt-1">
                   Gestor Responsável:{' '}
                   <strong>{getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}</strong>{' '}
-                  | Ciclo: <strong>{selectedAvaliacao?.ciclo}</strong> | Data Limite:{' '}
+                  | Ciclo:{' '}
+                  <strong>
+                    {(() => {
+                      const c = getAvaliacaoCiclo(selectedAvaliacao)
+                      if (c) {
+                        if (c.status === 'Ativo') {
+                          return (
+                            <span className="text-[#ea5543] font-bold">
+                              {c.nome} - {c.tipo}
+                            </span>
+                          )
+                        } else {
+                          return (
+                            <span className="text-muted-foreground font-medium">
+                              {c.nome} (Inativo)
+                            </span>
+                          )
+                        }
+                      }
+                      return selectedAvaliacao?.ciclo || 'N/A'
+                    })()}
+                  </strong>{' '}
+                  | Data Limite:{' '}
                   <strong>
                     {selectedAvaliacao?.data_limite &&
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
