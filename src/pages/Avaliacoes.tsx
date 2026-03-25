@@ -399,15 +399,13 @@ export default function Avaliacoes() {
 
     const missingCriteria = requiredCriteria.filter((c) => {
       const nota = notas[c.id]?.nota
-      return nota === undefined || nota < 1 || nota > 10
+      return nota === undefined || nota === 0 || nota < 1 || nota > 10
     })
 
     if (missingCriteria.length > 0) {
       toast({
-        title: 'Avaliação Incompleta',
-        description:
-          'Por favor, preencha todas as notas com valores entre 1 e 10 antes de concluir a avaliação.',
-        className: 'bg-[#ea5543] text-white border-none',
+        description: 'Todos os critérios devem ser preenchidos para concluir a avaliação',
+        className: 'bg-[#ea5543] text-white border-none font-medium',
       })
       return
     }
