@@ -21,6 +21,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SelectGroup,
+  SelectLabel,
 } from '@/components/ui/select'
 import {
   Dialog,
@@ -46,6 +48,7 @@ import {
   Plus,
   Clock,
   Circle,
+  Repeat,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
@@ -60,6 +63,7 @@ export default function Avaliacoes() {
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
   const [ciclos, setCiclos] = useState<any[]>([])
+  const [regras, setRegras] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
@@ -120,6 +124,13 @@ export default function Avaliacoes() {
         .order('dias', { ascending: true })
 
       if (ciclosData) setCiclos(ciclosData)
+
+      const { data: regrasData } = await supabase
+        .from('regras_ciclos' as any)
+        .select('*')
+        .eq('status', 'Ativo')
+
+      if (regrasData) setRegras(regrasData)
 
       const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
 
@@ -532,31 +543,49 @@ export default function Avaliacoes() {
       return
     }
 
+    const isRegra = newEvaluation.cicloId.startsWith('regra_')
+    const actualId = newEvaluation.cicloId.replace(/^(ciclo_|regra_)/, '')
+
     try {
-      const selectedCiclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
-      const days = selectedCiclo?.dias || 0
-      const dataLimite = new Date()
-      dataLimite.setDate(dataLimite.getDate() + days)
+      if (isRegra) {
+        const { data, error } = await supabase.functions.invoke('create-hybrid-evaluation', {
+          body: {
+            colaborador_id: newEvaluation.colaboradorId,
+            gestor_id: gestor.id,
+            regra_id: actualId,
+          },
+        })
+        if (error) throw error
 
-      const createdAt = new Date()
-      createdAt.setDate(createdAt.getDate() - 30)
+        toast({
+          title: 'Avaliações criadas com sucesso!',
+          description: 'As avaliações do ciclo híbrido foram geradas e agendadas progressivamente.',
+          className: 'bg-[#2ecc71] text-white border-none',
+        })
+      } else {
+        const selectedCiclo = ciclos.find((c) => c.id === actualId)
+        const days = selectedCiclo?.dias || 0
+        const dataLimite = new Date()
+        dataLimite.setDate(dataLimite.getDate() + days)
 
-      const { error } = await supabase.from('avaliacoes').insert({
-        colaborador_id: newEvaluation.colaboradorId,
-        gestor_id: gestor.id,
-        ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
-        ciclo_id: selectedCiclo?.id || null,
-        data_limite: dataLimite.toISOString().split('T')[0],
-        status: 'Pendente',
-        created_at: createdAt.toISOString(),
-      })
+        const { error } = await supabase.from('avaliacoes').insert({
+          colaborador_id: newEvaluation.colaboradorId,
+          gestor_id: gestor.id,
+          ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
+          ciclo_id: selectedCiclo?.id || null,
+          data_limite: dataLimite.toISOString().split('T')[0],
+          status: 'Pendente',
+          created_at: new Date().toISOString(),
+        })
 
-      if (error) throw error
+        if (error) throw error
 
-      toast({
-        title: 'Avaliação criada com sucesso!',
-        className: 'bg-[#2ecc71] text-white border-none',
-      })
+        toast({
+          title: 'Avaliação criada com sucesso!',
+          className: 'bg-[#2ecc71] text-white border-none',
+        })
+      }
+
       setIsCreateModalOpen(false)
       setNewEvaluation({ colaboradorId: '', cicloId: '' })
       fetchData()
@@ -1153,15 +1182,33 @@ export default function Avaliacoes() {
                           const c = getAvaliacaoCiclo(av)
                           if (c) {
                             return (
-                              <div className="flex flex-col">
-                                <span className="font-medium text-slate-700">{c.nome}</span>
+                              <div className="flex flex-col items-start">
+                                <span className="font-medium text-slate-700 flex items-center gap-1.5">
+                                  {c.nome}
+                                  {av.ciclo_recorrente && (
+                                    <Repeat
+                                      className="w-3.5 h-3.5 text-[#ea5543]"
+                                      title="Ciclo Recorrente"
+                                    />
+                                  )}
+                                </span>
                                 <span className="text-[10px] uppercase text-muted-foreground tracking-wider mt-0.5 font-semibold">
                                   {c.status === 'Ativo' ? c.tipo : 'Inativo'}
                                 </span>
                               </div>
                             )
                           }
-                          return av.ciclo
+                          return (
+                            <div className="flex items-center gap-1.5">
+                              {av.ciclo}
+                              {av.ciclo_recorrente && (
+                                <Repeat
+                                  className="w-3.5 h-3.5 text-[#ea5543]"
+                                  title="Ciclo Recorrente"
+                                />
+                              )}
+                            </div>
+                          )
                         })()}
                       </TableCell>
                       <TableCell>{new Date(av.data_limite).toLocaleDateString('pt-BR')}</TableCell>
@@ -1214,7 +1261,8 @@ export default function Avaliacoes() {
           <DialogHeader>
             <DialogTitle className="text-xl text-[#ea5543]">Criar Nova Avaliação</DialogTitle>
             <DialogDescription>
-              Preencha os dados para iniciar um novo ciclo de avaliação.
+              Preencha os dados para iniciar um novo ciclo de avaliação ou aplicar uma regra
+              híbrida.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -1250,20 +1298,33 @@ export default function Avaliacoes() {
                 onValueChange={(v) => setNewEvaluation({ ...newEvaluation, cicloId: v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione o ciclo" />
+                  <SelectValue placeholder="Selecione o ciclo ou regra" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ciclos
-                    .filter((c) => c.status === 'Ativo')
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome} ({c.dias} dias)
-                      </SelectItem>
-                    ))}
-                  {ciclos.filter((c) => c.status === 'Ativo').length === 0 && (
-                    <div className="p-2 text-sm text-muted-foreground text-center">
-                      Nenhum ciclo ativo encontrado.
-                    </div>
+                  <SelectGroup>
+                    <SelectLabel>Ciclos Independentes</SelectLabel>
+                    {ciclos
+                      .filter((c) => c.status === 'Ativo')
+                      .map((c) => (
+                        <SelectItem key={`ciclo_${c.id}`} value={`ciclo_${c.id}`}>
+                          {c.nome} ({c.dias} dias)
+                        </SelectItem>
+                      ))}
+                    {ciclos.filter((c) => c.status === 'Ativo').length === 0 && (
+                      <div className="p-2 text-sm text-muted-foreground text-center">
+                        Nenhum ciclo ativo.
+                      </div>
+                    )}
+                  </SelectGroup>
+                  {regras.length > 0 && (
+                    <SelectGroup>
+                      <SelectLabel className="mt-2">Regras Híbridas</SelectLabel>
+                      {regras.map((r) => (
+                        <SelectItem key={`regra_${r.id}`} value={`regra_${r.id}`}>
+                          {r.nome} ({r.tipo_estrutura})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   )}
                 </SelectContent>
               </Select>
@@ -1294,30 +1355,40 @@ export default function Avaliacoes() {
             </div>
 
             <div className="space-y-2">
-              <Label>Data Limite</Label>
+              <Label>Data Limite Inicial</Label>
               <Input
                 disabled
                 value={(() => {
                   if (!newEvaluation.cicloId) return 'Selecione o tipo de avaliação'
-                  const selected = ciclos.find((c) => c.id === newEvaluation.cicloId)
-                  const days = selected?.dias || 0
-                  const dt = new Date()
-                  dt.setDate(dt.getDate() + days)
-                  return dt.toLocaleDateString('pt-BR')
+                  const isRegra = newEvaluation.cicloId.startsWith('regra_')
+                  const actualId = newEvaluation.cicloId.replace(/^(ciclo_|regra_)/, '')
+
+                  if (isRegra) {
+                    const regra = regras.find((r) => r.id === actualId)
+                    if (!regra) return '-'
+                    const firstCycleId = regra.ordem_execucao?.[0] || regra.ciclos_ids?.[0]
+                    const firstCycle = ciclos.find((c) => c.id === firstCycleId)
+                    if (!firstCycle) return 'Múltiplas datas calculadas progressivamente'
+                    const dt = new Date()
+                    dt.setDate(dt.getDate() + firstCycle.dias)
+                    return `${dt.toLocaleDateString('pt-BR')} (Progresso contínuo)`
+                  } else {
+                    const selected = ciclos.find((c) => c.id === actualId)
+                    const days = selected?.dias || 0
+                    const dt = new Date()
+                    dt.setDate(dt.getDate() + days)
+                    return dt.toLocaleDateString('pt-BR')
+                  }
                 })()}
                 className="bg-slate-50"
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Data de Criação (Automática)</Label>
+              <Label>Data de Criação</Label>
               <Input
                 disabled
-                value={(() => {
-                  const dt = new Date()
-                  dt.setDate(dt.getDate() - 30)
-                  return dt.toLocaleDateString('pt-BR') + ' (-30 dias)'
-                })()}
+                value={new Date().toLocaleDateString('pt-BR')}
                 className="bg-slate-50"
               />
             </div>
@@ -1370,13 +1441,16 @@ export default function Avaliacoes() {
                       Modo Leitura
                     </Badge>
                   )}
+                  {selectedAvaliacao?.ciclo_recorrente && (
+                    <Badge className="bg-[#ee725f] hover:bg-[#ee725f]/90 ml-2">Recorrente</Badge>
+                  )}
                 </DialogTitle>
                 <DialogDescription className="mt-2 text-base">
                   {isReadOnly
                     ? 'Você está visualizando os detalhes desta avaliação.'
                     : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva.`}
                 </DialogDescription>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5">
                   Gestor Responsável:{' '}
                   <strong>{getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}</strong>{' '}
                   | Ciclo:{' '}

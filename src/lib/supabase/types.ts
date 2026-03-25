@@ -681,34 +681,37 @@ export type Database = {
       }
       regras_ciclos: {
         Row: {
-          ciclos_selecionados: Json
-          created_at: string
+          ciclos_ids: Json
+          data_atualizacao: string
+          data_criacao: string
           descricao: string | null
           id: string
           nome: string
+          ordem_execucao: Json
           status: string
-          tipo_execucao: string
-          updated_at: string
+          tipo_estrutura: string
         }
         Insert: {
-          ciclos_selecionados?: Json
-          created_at?: string
+          ciclos_ids?: Json
+          data_atualizacao?: string
+          data_criacao?: string
           descricao?: string | null
           id?: string
           nome: string
+          ordem_execucao?: Json
           status?: string
-          tipo_execucao: string
-          updated_at?: string
+          tipo_estrutura: string
         }
         Update: {
-          ciclos_selecionados?: Json
-          created_at?: string
+          ciclos_ids?: Json
+          data_atualizacao?: string
+          data_criacao?: string
           descricao?: string | null
           id?: string
           nome?: string
+          ordem_execucao?: Json
           status?: string
-          tipo_execucao?: string
-          updated_at?: string
+          tipo_estrutura?: string
         }
         Relationships: []
       }
@@ -1130,11 +1133,12 @@ export const Constants = {
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
 //   descricao: text (nullable)
-//   tipo_execucao: character varying (not null)
+//   tipo_estrutura: character varying (not null)
 //   status: character varying (not null, default: 'Ativo'::character varying)
-//   ciclos_selecionados: jsonb (not null, default: '[]'::jsonb)
-//   created_at: timestamp with time zone (not null, default: now())
-//   updated_at: timestamp with time zone (not null, default: now())
+//   ciclos_ids: jsonb (not null, default: '[]'::jsonb)
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
+//   ordem_execucao: jsonb (not null, default: '[]'::jsonb)
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1659,6 +1663,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_regras_ciclos_data_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_regras_ciclos_data_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//      NEW.data_atualizacao = NOW();
+//      RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_regras_ciclos_updated_at()
 //   CREATE OR REPLACE FUNCTION public.update_regras_ciclos_updated_at()
 //    RETURNS trigger
@@ -1727,7 +1742,7 @@ export const Constants = {
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: regras_ciclos
-//   trg_regras_ciclos_updated_at: CREATE TRIGGER trg_regras_ciclos_updated_at BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_updated_at()
+//   trg_regras_ciclos_data_atualizacao: CREATE TRIGGER trg_regras_ciclos_data_atualizacao BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_data_atualizacao()
 // Table: respostas_avaliacao
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
@@ -1775,7 +1790,7 @@ export const Constants = {
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: regras_ciclos
 //   CREATE INDEX idx_regras_ciclos_status ON public.regras_ciclos USING btree (status)
-//   CREATE INDEX idx_regras_ciclos_tipo ON public.regras_ciclos USING btree (tipo_execucao)
+//   CREATE INDEX idx_regras_ciclos_tipo ON public.regras_ciclos USING btree (tipo_estrutura)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)
