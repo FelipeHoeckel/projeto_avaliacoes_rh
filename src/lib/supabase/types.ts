@@ -679,6 +679,39 @@ export type Database = {
           },
         ]
       }
+      regras_ciclos: {
+        Row: {
+          ciclos_selecionados: Json
+          created_at: string
+          descricao: string | null
+          id: string
+          nome: string
+          status: string
+          tipo_execucao: string
+          updated_at: string
+        }
+        Insert: {
+          ciclos_selecionados?: Json
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome: string
+          status?: string
+          tipo_execucao: string
+          updated_at?: string
+        }
+        Update: {
+          ciclos_selecionados?: Json
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome?: string
+          status?: string
+          tipo_execucao?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       respostas_avaliacao: {
         Row: {
           avaliacao_id: string
@@ -1093,6 +1126,15 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: regras_ciclos
+//   id: uuid (not null, default: gen_random_uuid())
+//   nome: character varying (not null)
+//   descricao: text (nullable)
+//   tipo_execucao: character varying (not null)
+//   status: character varying (not null, default: 'Ativo'::character varying)
+//   ciclos_selecionados: jsonb (not null, default: '[]'::jsonb)
+//   created_at: timestamp with time zone (not null, default: now())
+//   updated_at: timestamp with time zone (not null, default: now())
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1173,6 +1215,8 @@ export const Constants = {
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+// Table: regras_ciclos
+//   PRIMARY KEY regras_ciclos_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1321,6 +1365,16 @@ export const Constants = {
 //     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
+// Table: regras_ciclos
+//   Policy "Allow authenticated users to delete regras_ciclos" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert regras_ciclos" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read regras_ciclos" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update regras_ciclos" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: respostas_avaliacao
 //   Policy "Allow authenticated users to delete respostas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1605,6 +1659,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_regras_ciclos_updated_at()
+//   CREATE OR REPLACE FUNCTION public.update_regras_ciclos_updated_at()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//      NEW.updated_at = NOW();
+//      RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_respostas_avaliacao_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_respostas_avaliacao_atualizacao()
 //    RETURNS trigger
@@ -1661,6 +1726,8 @@ export const Constants = {
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: regras_ciclos
+//   trg_regras_ciclos_updated_at: CREATE TRIGGER trg_regras_ciclos_updated_at BEFORE UPDATE ON public.regras_ciclos FOR EACH ROW EXECUTE FUNCTION update_regras_ciclos_updated_at()
 // Table: respostas_avaliacao
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
@@ -1706,6 +1773,9 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
+// Table: regras_ciclos
+//   CREATE INDEX idx_regras_ciclos_status ON public.regras_ciclos USING btree (status)
+//   CREATE INDEX idx_regras_ciclos_tipo ON public.regras_ciclos USING btree (tipo_execucao)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)

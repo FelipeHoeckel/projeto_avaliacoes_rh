@@ -10,6 +10,7 @@ import {
   ArrowDown,
   X,
   PlayCircle,
+  Layers,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,9 +58,10 @@ interface Rule {
   id: string
   nome: string
   descricao: string | null
-  tipo_execucao: 'Sequencial' | 'Paralelo'
+  tipo_estrutura: 'Sequencial' | 'Paralelo' | 'Híbrido'
   status: 'Ativo' | 'Inativo'
-  ciclos_selecionados: string[]
+  ciclos_ids: string[]
+  ordem_execucao: string[]
 }
 
 interface Cycle {
@@ -94,7 +96,7 @@ export default function RegrasCiclos() {
     const { data: rulesData } = await supabase
       .from('regras_ciclos' as any)
       .select('*')
-      .order('created_at', { ascending: false })
+      .order('data_criacao', { ascending: false })
 
     if (rulesData) setRules(rulesData)
 
@@ -114,9 +116,10 @@ export default function RegrasCiclos() {
       id: '',
       nome: '',
       descricao: '',
-      tipo_execucao: 'Sequencial',
+      tipo_estrutura: 'Sequencial',
       status: 'Ativo',
-      ciclos_selecionados: [],
+      ciclos_ids: [],
+      ordem_execucao: [],
     })
   }
 
@@ -129,7 +132,7 @@ export default function RegrasCiclos() {
         variant: 'destructive',
       })
     }
-    if (editing.ciclos_selecionados.length === 0) {
+    if (editing.ciclos_ids.length === 0) {
       return toast({
         title: 'Ciclos vazios',
         description: 'Selecione pelo menos um ciclo para compor a regra.',
@@ -142,9 +145,10 @@ export default function RegrasCiclos() {
       const payload = {
         nome: editing.nome,
         descricao: editing.descricao,
-        tipo_execucao: editing.tipo_execucao,
+        tipo_estrutura: editing.tipo_estrutura,
         status: editing.status,
-        ciclos_selecionados: editing.ciclos_selecionados,
+        ciclos_ids: editing.ciclos_ids,
+        ordem_execucao: editing.ordem_execucao,
       }
 
       if (editing.id) {
@@ -186,44 +190,48 @@ export default function RegrasCiclos() {
 
   const addCycle = (id: string) => {
     if (editing)
-      setEditing({ ...editing, ciclos_selecionados: [...editing.ciclos_selecionados, id] })
+      setEditing({
+        ...editing,
+        ciclos_ids: [...editing.ciclos_ids, id],
+        ordem_execucao: [...editing.ordem_execucao, id],
+      })
   }
 
   const removeCycle = (id: string) => {
     if (editing)
       setEditing({
         ...editing,
-        ciclos_selecionados: editing.ciclos_selecionados.filter((cid) => cid !== id),
+        ciclos_ids: editing.ciclos_ids.filter((cid) => cid !== id),
+        ordem_execucao: editing.ordem_execucao.filter((cid) => cid !== id),
       })
   }
 
   const moveUp = (index: number) => {
     if (!editing || index === 0) return
-    const newArr = [...editing.ciclos_selecionados]
+    const newArr = [...editing.ordem_execucao]
     const temp = newArr[index - 1]
     newArr[index - 1] = newArr[index]
     newArr[index] = temp
-    setEditing({ ...editing, ciclos_selecionados: newArr })
+    setEditing({ ...editing, ordem_execucao: newArr, ciclos_ids: newArr })
   }
 
   const moveDown = (index: number) => {
-    if (!editing || index === editing.ciclos_selecionados.length - 1) return
-    const newArr = [...editing.ciclos_selecionados]
+    if (!editing || index === editing.ordem_execucao.length - 1) return
+    const newArr = [...editing.ordem_execucao]
     const temp = newArr[index + 1]
     newArr[index + 1] = newArr[index]
     newArr[index] = temp
-    setEditing({ ...editing, ciclos_selecionados: newArr })
+    setEditing({ ...editing, ordem_execucao: newArr, ciclos_ids: newArr })
   }
 
   const renderCyclesDisplay = (rule: Rule) => {
-    if (rule.ciclos_selecionados.length === 0)
+    const cycleList = rule.ordem_execucao?.length > 0 ? rule.ordem_execucao : rule.ciclos_ids
+    if (!cycleList || cycleList.length === 0)
       return <span className="text-muted-foreground">-</span>
 
     return (
-      <div
-        className={`flex flex-wrap gap-2 items-center ${rule.tipo_execucao === 'Sequencial' ? '' : ''}`}
-      >
-        {rule.ciclos_selecionados.map((id, idx) => {
+      <div className={`flex flex-wrap gap-2 items-center`}>
+        {cycleList.map((id, idx) => {
           const c = cycles.find((cy) => cy.id === id)
           return (
             <div key={`${id}-${idx}`} className="flex items-center gap-2">
@@ -233,11 +241,13 @@ export default function RegrasCiclos() {
               >
                 {c ? c.nome : 'Ciclo Removido'}
               </Badge>
-              {idx < rule.ciclos_selecionados.length - 1 &&
-                (rule.tipo_execucao === 'Sequencial' ? (
+              {idx < cycleList.length - 1 &&
+                (rule.tipo_estrutura === 'Sequencial' ? (
                   <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                ) : (
+                ) : rule.tipo_estrutura === 'Paralelo' ? (
                   <Plus className="w-3 h-3 text-muted-foreground" />
+                ) : (
+                  <ArrowRight className="w-3 h-3 text-muted-foreground" />
                 ))}
             </div>
           )
@@ -252,7 +262,7 @@ export default function RegrasCiclos() {
         <div>
           <CardTitle className="text-xl text-[#ea5543]">Regras de Ciclos Híbridos</CardTitle>
           <CardDescription>
-            Crie estratégias complexas combinando ciclos em sequência ou paralelos.
+            Crie estratégias complexas combinando ciclos independentes em sequências ou paralelos.
           </CardDescription>
         </div>
         <Button
@@ -282,7 +292,7 @@ export default function RegrasCiclos() {
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead>Nome da Regra</TableHead>
-                <TableHead>Tipo</TableHead>
+                <TableHead>Estrutura</TableHead>
                 <TableHead className="w-[40%]">Composição de Ciclos</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -321,17 +331,21 @@ export default function RegrasCiclos() {
                       <Badge
                         variant="secondary"
                         className={
-                          r.tipo_execucao === 'Sequencial'
+                          r.tipo_estrutura === 'Sequencial'
                             ? 'bg-[#ee725f]/10 text-[#ee725f]'
-                            : 'bg-blue-100 text-blue-700'
+                            : r.tipo_estrutura === 'Paralelo'
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-purple-100 text-purple-700'
                         }
                       >
-                        {r.tipo_execucao === 'Sequencial' ? (
+                        {r.tipo_estrutura === 'Sequencial' ? (
                           <ArrowRight className="w-3 h-3 mr-1" />
-                        ) : (
+                        ) : r.tipo_estrutura === 'Paralelo' ? (
                           <PlayCircle className="w-3 h-3 mr-1" />
+                        ) : (
+                          <Layers className="w-3 h-3 mr-1" />
                         )}
-                        {r.tipo_execucao}
+                        {r.tipo_estrutura}
                       </Badge>
                     </TableCell>
                     <TableCell>{renderCyclesDisplay(r)}</TableCell>
@@ -404,11 +418,11 @@ export default function RegrasCiclos() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>
-                      Tipo <span className="text-destructive">*</span>
+                      Estrutura <span className="text-destructive">*</span>
                     </Label>
                     <Select
-                      value={editing.tipo_execucao}
-                      onValueChange={(v: any) => setEditing({ ...editing, tipo_execucao: v })}
+                      value={editing.tipo_estrutura}
+                      onValueChange={(v: any) => setEditing({ ...editing, tipo_estrutura: v })}
                     >
                       <SelectTrigger className="focus:ring-[#ea5543]">
                         <SelectValue />
@@ -416,6 +430,7 @@ export default function RegrasCiclos() {
                       <SelectContent>
                         <SelectItem value="Sequencial">Sequencial</SelectItem>
                         <SelectItem value="Paralelo">Paralelo</SelectItem>
+                        <SelectItem value="Híbrido">Híbrido</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -444,7 +459,7 @@ export default function RegrasCiclos() {
                   <Label className="text-muted-foreground">Ciclos Disponíveis</Label>
                   <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-2">
                     {cycles
-                      .filter((c) => !editing.ciclos_selecionados.includes(c.id))
+                      .filter((c) => !editing.ciclos_ids.includes(c.id))
                       .map((c) => (
                         <div
                           key={c.id}
@@ -466,8 +481,7 @@ export default function RegrasCiclos() {
                           </Button>
                         </div>
                       ))}
-                    {cycles.filter((c) => !editing.ciclos_selecionados.includes(c.id)).length ===
-                      0 && (
+                    {cycles.filter((c) => !editing.ciclos_ids.includes(c.id)).length === 0 && (
                       <p className="text-sm text-muted-foreground text-center py-4 border border-dashed rounded-md">
                         Todos os ciclos selecionados
                       </p>
@@ -478,28 +492,31 @@ export default function RegrasCiclos() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <Label className="text-[#ea5543]">
-                      Ciclos Selecionados ({editing.ciclos_selecionados.length})
+                      Ciclos Selecionados ({editing.ciclos_ids.length})
                     </Label>
-                    {editing.tipo_execucao === 'Sequencial' &&
-                      editing.ciclos_selecionados.length > 1 && (
+                    {(editing.tipo_estrutura === 'Sequencial' ||
+                      editing.tipo_estrutura === 'Híbrido') &&
+                      editing.ciclos_ids.length > 1 && (
                         <span className="text-xs text-muted-foreground">A ordem importa</span>
                       )}
                   </div>
                   <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-2">
-                    {editing.ciclos_selecionados.map((id, index) => {
+                    {editing.ordem_execucao.map((id, index) => {
                       const c = cycles.find((cy) => cy.id === id)
                       return (
                         <div key={`${id}-${index}`} className="flex flex-col gap-1">
                           <div className="flex items-center gap-2 w-full">
                             <div className="flex-1 flex items-center justify-between p-2 bg-[#f9c3ad]/10 border border-[#ea5543]/30 rounded-md">
                               <span className="text-sm font-medium text-foreground">
-                                {editing.tipo_execucao === 'Sequencial' && (
+                                {(editing.tipo_estrutura === 'Sequencial' ||
+                                  editing.tipo_estrutura === 'Híbrido') && (
                                   <span className="text-[#ea5543] mr-1">{index + 1}.</span>
                                 )}
                                 {c?.nome || 'Ciclo Desconhecido'}
                               </span>
                               <div className="flex items-center gap-1">
-                                {editing.tipo_execucao === 'Sequencial' && (
+                                {(editing.tipo_estrutura === 'Sequencial' ||
+                                  editing.tipo_estrutura === 'Híbrido') && (
                                   <div className="flex flex-col gap-0">
                                     <Button
                                       size="icon"
@@ -514,7 +531,7 @@ export default function RegrasCiclos() {
                                       size="icon"
                                       variant="ghost"
                                       className="h-4 w-4 hover:bg-transparent hover:text-[#ea5543]"
-                                      disabled={index === editing.ciclos_selecionados.length - 1}
+                                      disabled={index === editing.ordem_execucao.length - 1}
                                       onClick={() => moveDown(index)}
                                     >
                                       <ArrowDown className="h-3 w-3" />
@@ -532,8 +549,9 @@ export default function RegrasCiclos() {
                               </div>
                             </div>
                           </div>
-                          {editing.tipo_execucao === 'Sequencial' &&
-                            index < editing.ciclos_selecionados.length - 1 && (
+                          {(editing.tipo_estrutura === 'Sequencial' ||
+                            editing.tipo_estrutura === 'Híbrido') &&
+                            index < editing.ordem_execucao.length - 1 && (
                               <div className="flex justify-center">
                                 <ArrowDown className="w-4 h-4 text-muted-foreground/50" />
                               </div>
@@ -541,7 +559,7 @@ export default function RegrasCiclos() {
                         </div>
                       )
                     })}
-                    {editing.ciclos_selecionados.length === 0 && (
+                    {editing.ciclos_ids.length === 0 && (
                       <div className="flex items-center justify-center h-20 border border-dashed border-[#ea5543]/30 bg-[#ea5543]/5 rounded-md text-[#ea5543] text-sm">
                         Nenhum ciclo selecionado
                       </div>
