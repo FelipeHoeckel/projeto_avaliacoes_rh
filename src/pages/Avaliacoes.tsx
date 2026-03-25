@@ -307,21 +307,21 @@ export default function Avaliacoes() {
     setActiveTab(avaliacao.status === 'Concluído' ? 'resultados' : 'performance')
 
     const { data: existingNotas } = await supabase
-      .from('notas_avaliacao')
+      .from('respostas_avaliacao' as any)
       .select('*')
       .eq('avaliacao_id', avaliacao.id)
 
     if (existingNotas) {
       const notasMap: Record<string, { nota: number; observacao: string }> = {}
-      existingNotas.forEach((n) => {
+      existingNotas.forEach((n: any) => {
         notasMap[n.criterio_id] = { nota: n.nota, observacao: n.observacao || '' }
       })
       setNotas(notasMap)
     }
 
     const { data: hist } = await supabase
-      .from('avaliacoes')
-      .select('*, notas:notas_avaliacao(*), ciclos_avaliacao(*)')
+      .from('avaliacoes' as any)
+      .select('*, notas:respostas_avaliacao(*), ciclos_avaliacao(*)')
       .eq('colaborador_id', avaliacao.colaborador_id)
       .eq('status', 'Concluído')
       .order('data_limite', { ascending: true })
@@ -341,7 +341,7 @@ export default function Avaliacoes() {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
         if (!entry) return Promise.resolve()
-        return supabase.from('notas_avaliacao').upsert(
+        return supabase.from('respostas_avaliacao' as any).upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -413,7 +413,7 @@ export default function Avaliacoes() {
     try {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
-        return supabase.from('notas_avaliacao').upsert(
+        return supabase.from('respostas_avaliacao' as any).upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -457,8 +457,8 @@ export default function Avaliacoes() {
       setActiveTab('resultados')
 
       const { data: hist } = await supabase
-        .from('avaliacoes')
-        .select('*, notas:notas_avaliacao(*), ciclos_avaliacao(*)')
+        .from('avaliacoes' as any)
+        .select('*, notas:respostas_avaliacao(*), ciclos_avaliacao(*)')
         .eq('colaborador_id', updatedAv.colaborador_id)
         .eq('status', 'Concluído')
         .order('data_limite', { ascending: true })

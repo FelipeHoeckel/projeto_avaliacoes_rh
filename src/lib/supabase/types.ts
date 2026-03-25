@@ -58,6 +58,7 @@ export type Database = {
           colaborador_id: string
           created_at: string
           data_limite: string
+          data_ultima_edicao: string | null
           gestor_id: string | null
           id: string
           status: string
@@ -68,6 +69,7 @@ export type Database = {
           colaborador_id: string
           created_at?: string
           data_limite: string
+          data_ultima_edicao?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
@@ -78,6 +80,7 @@ export type Database = {
           colaborador_id?: string
           created_at?: string
           data_limite?: string
+          data_ultima_edicao?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
@@ -930,6 +933,7 @@ export const Constants = {
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   created_at: timestamp with time zone (not null, default: now())
 //   ciclo_id: uuid (nullable)
+//   data_ultima_edicao: timestamp with time zone (nullable)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1510,6 +1514,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_avaliacoes_data_ultima_edicao()
+//   CREATE OR REPLACE FUNCTION public.update_avaliacoes_data_ultima_edicao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       NEW.data_ultima_edicao = NOW();
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_ciclos_avaliacao_updated_at()
 //   CREATE OR REPLACE FUNCTION public.update_ciclos_avaliacao_updated_at()
 //    RETURNS trigger
@@ -1545,6 +1560,8 @@ export const Constants = {
 //
 
 // --- TRIGGERS ---
+// Table: avaliacoes
+//   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 // Table: ciclos_avaliacao
 //   trg_ciclos_avaliacao_updated_at: CREATE TRIGGER trg_ciclos_avaliacao_updated_at BEFORE UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION update_ciclos_avaliacao_updated_at()
 // Table: colaboradores
@@ -1577,6 +1594,7 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_ciclo_id ON public.avaliacoes USING btree (ciclo_id)
 //   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
+//   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
 // Table: ciclos_avaliacao
 //   CREATE INDEX idx_ciclos_avaliacao_status ON public.ciclos_avaliacao USING btree (status)
 // Table: colaboradores
