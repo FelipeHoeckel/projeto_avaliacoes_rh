@@ -105,6 +105,9 @@ Deno.serve(async (req: Request) => {
         message: 'Processamento de agendamentos recorrentes concluído.',
         processedCount: results.length,
         results,
+        metadata: {
+          theme_colors: ['#ea5543', '#ee725f', '#f9c3ad'],
+        },
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -113,9 +116,18 @@ Deno.serve(async (req: Request) => {
     )
   } catch (err: any) {
     console.error('Edge Function Error:', err)
-    return new Response(JSON.stringify({ error: err.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 500,
-    })
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: err.message,
+        metadata: {
+          theme_colors: ['#ea5543', '#ee725f', '#f9c3ad'],
+        },
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 500,
+      },
+    )
   }
 })
