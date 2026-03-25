@@ -679,6 +679,51 @@ export type Database = {
           },
         ]
       }
+      respostas_avaliacao: {
+        Row: {
+          avaliacao_id: string
+          criterio_id: string
+          data_atualizacao: string
+          data_criacao: string
+          id: string
+          nota: number | null
+          observacao: string | null
+        }
+        Insert: {
+          avaliacao_id: string
+          criterio_id: string
+          data_atualizacao?: string
+          data_criacao?: string
+          id?: string
+          nota?: number | null
+          observacao?: string | null
+        }
+        Update: {
+          avaliacao_id?: string
+          criterio_id?: string
+          data_atualizacao?: string
+          data_criacao?: string
+          id?: string
+          nota?: number | null
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'respostas_avaliacao_avaliacao_id_fkey'
+            columns: ['avaliacao_id']
+            isOneToOne: false
+            referencedRelation: 'avaliacoes'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'respostas_avaliacao_criterio_id_fkey'
+            columns: ['criterio_id']
+            isOneToOne: false
+            referencedRelation: 'criterios_avaliacao'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       setores: {
         Row: {
           ativo: boolean
@@ -1048,6 +1093,14 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: respostas_avaliacao
+//   id: uuid (not null, default: gen_random_uuid())
+//   avaliacao_id: uuid (not null)
+//   criterio_id: uuid (not null)
+//   nota: integer (nullable)
+//   observacao: text (nullable)
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: setores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1120,6 +1173,12 @@ export const Constants = {
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+// Table: respostas_avaliacao
+//   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
+//   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
+//   FOREIGN KEY respostas_avaliacao_criterio_id_fkey: FOREIGN KEY (criterio_id) REFERENCES criterios_avaliacao(id) ON DELETE CASCADE
+//   CHECK respostas_avaliacao_nota_check: CHECK (((nota >= 0) AND (nota <= 10)))
+//   PRIMARY KEY respostas_avaliacao_pkey: PRIMARY KEY (id)
 // Table: setores
 //   FOREIGN KEY setores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
@@ -1262,6 +1321,16 @@ export const Constants = {
 //     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
+// Table: respostas_avaliacao
+//   Policy "Allow authenticated users to delete respostas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert respostas_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read respostas_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update respostas_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: setores
 //   Policy "rls_setores_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
@@ -1536,6 +1605,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_respostas_avaliacao_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_respostas_avaliacao_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       NEW.data_atualizacao = NOW();
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION upsert_permissao(uuid, character varying, boolean)
 //   CREATE OR REPLACE FUNCTION public.upsert_permissao(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean)
 //    RETURNS void
@@ -1581,6 +1661,8 @@ export const Constants = {
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: respostas_avaliacao
+//   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
 //   trg_audit_setores: CREATE TRIGGER trg_audit_setores AFTER INSERT OR DELETE OR UPDATE ON public.setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 
@@ -1624,6 +1706,10 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
+// Table: respostas_avaliacao
+//   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
+//   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)
+//   CREATE UNIQUE INDEX respostas_avaliacao_avaliacao_id_criterio_id_key ON public.respostas_avaliacao USING btree (avaliacao_id, criterio_id)
 // Table: setores
 //   CREATE INDEX idx_setores_ativo ON public.setores USING btree (ativo)
 //   CREATE INDEX idx_setores_nome ON public.setores USING btree (nome)

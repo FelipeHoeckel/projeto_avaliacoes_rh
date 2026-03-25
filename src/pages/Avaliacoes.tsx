@@ -370,9 +370,8 @@ export default function Avaliacoes() {
         .eq('id', selectedAvaliacao.id)
 
       toast({
-        title: 'Rascunho salvo',
-        description: 'Suas alterações foram salvas. A avaliação está em andamento.',
-        className: 'bg-[#ee725f] text-white border-none',
+        description: 'Avaliação salva com sucesso. Você pode continuar depois.',
+        className: 'bg-[#ea5543] text-white border-none font-medium',
       })
 
       fetchData()
@@ -383,7 +382,7 @@ export default function Avaliacoes() {
         data_ultima_edicao: new Date().toISOString(),
       })
     } catch (error) {
-      toast({ title: 'Erro ao salvar rascunho', variant: 'destructive' })
+      toast({ title: 'Erro ao salvar avaliação', variant: 'destructive' })
     }
   }
 
@@ -906,6 +905,17 @@ export default function Avaliacoes() {
             )
           })}
         </div>
+        {!isReadOnly && (
+          <div className="mt-8 flex justify-end border-t border-slate-200 pt-6">
+            <Button
+              variant="outline"
+              onClick={handleSaveDraft}
+              className="border-[#ee725f] text-[#ea5543] hover:bg-[#f9c3ad]/20 font-medium bg-white shadow-sm"
+            >
+              Salvar e Continuar Depois
+            </Button>
+          </div>
+        )}
       </div>
     )
   }
@@ -1479,7 +1489,7 @@ export default function Avaliacoes() {
                   onClick={handleSaveDraft}
                   className="border-[#f9c3ad] text-[#ea5543] hover:bg-[#f9c3ad]/20 font-medium order-2 sm:order-2"
                 >
-                  Salvar Rascunho
+                  Salvar e Continuar Depois
                 </Button>
                 <Button
                   onClick={handleSaveEvaluation}
