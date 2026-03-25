@@ -62,7 +62,6 @@ export default function Avaliacoes() {
   const [dimensoes, setDimensoes] = useState<any[]>([])
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
-  const [ciclos, setCiclos] = useState<any[]>([])
   const [regras, setRegras] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
 
@@ -82,15 +81,11 @@ export default function Avaliacoes() {
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', cicloId: '' })
+  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', regraId: '' })
 
   const getAvaliacaoCiclo = (av: any) => {
     if (!av) return null
-    return (
-      av.ciclos_avaliacao ||
-      ciclos.find((c) => c.id === av.ciclo_id) ||
-      ciclos.find((c) => c.nome === av.ciclo)
-    )
+    return av.regras_ciclos || regras.find((r) => r.id === av.regra_id) || { nome: av.ciclo }
   }
 
   useEffect(() => {
@@ -118,17 +113,11 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: ciclosData } = await supabase
-        .from('ciclos_avaliacao' as any)
-        .select('*')
-        .order('dias', { ascending: true })
-
-      if (ciclosData) setCiclos(ciclosData)
-
       const { data: regrasData } = await supabase
         .from('regras_ciclos' as any)
         .select('*')
         .eq('status', 'Ativo')
+        .order('dias', { ascending: true })
 
       if (regrasData) setRegras(regrasData)
 
@@ -220,7 +209,7 @@ export default function Avaliacoes() {
           *,
           colaborador:colaborador_id(id, nome),
           gestor:gestor_id(id, nome),
-          ciclos_avaliacao (*)
+          regras_ciclos (*)
         `)
         .order('created_at', { ascending: false })
 
@@ -243,7 +232,8 @@ export default function Avaliacoes() {
         }
       }
 
-      const { data: avs } = await avQuery
+      const { data: avs, error: avError } = await avQuery
+      if (avError) console.error('Error fetching avaliacoes:', avError)
       if (avs) setAvaliacoes(avs)
 
       const { data: dims } = await supabase.from('dimensoes_avaliacao').select('*').order('nome')
@@ -392,7 +382,7 @@ export default function Avaliacoes() {
 
     const { data: hist } = await supabase
       .from('avaliacoes' as any)
-      .select('*, notas:respostas_avaliacao(*), ciclos_avaliacao(*)')
+      .select('*, notas:respostas_avaliacao(*), regras_ciclos(*)')
       .eq('colaborador_id', avaliacao.colaborador_id)
       .eq('status', 'Concluído')
       .order('data_limite', { ascending: true })
@@ -516,7 +506,7 @@ export default function Avaliacoes() {
 
       const { data: hist } = await supabase
         .from('avaliacoes' as any)
-        .select('*, notas:respostas_avaliacao(*), ciclos_avaliacao(*)')
+        .select('*, notas:respostas_avaliacao(*), regras_ciclos(*)')
         .eq('colaborador_id', updatedAv.colaborador_id)
         .eq('status', 'Concluído')
         .order('data_limite', { ascending: true })
@@ -528,7 +518,7 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.cicloId) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.regraId) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
@@ -543,51 +533,33 @@ export default function Avaliacoes() {
       return
     }
 
-    const isRegra = newEvaluation.cicloId.startsWith('regra_')
-    const actualId = newEvaluation.cicloId.replace(/^(ciclo_|regra_)/, '')
+    const selectedRegra = regras.find((r) => r.id === newEvaluation.regraId)
+    if (!selectedRegra) return
 
     try {
-      if (isRegra) {
-        const { data, error } = await supabase.functions.invoke('create-hybrid-evaluation', {
-          body: {
-            colaborador_id: newEvaluation.colaboradorId,
-            gestor_id: gestor.id,
-            regra_id: actualId,
-          },
-        })
-        if (error) throw error
+      const days = selectedRegra.dias || 30
+      const dataLimite = new Date()
+      dataLimite.setDate(dataLimite.getDate() + days)
 
-        toast({
-          title: 'Avaliações criadas com sucesso!',
-          description: 'As avaliações do ciclo híbrido foram geradas e agendadas progressivamente.',
-          className: 'bg-[#2ecc71] text-white border-none',
-        })
-      } else {
-        const selectedCiclo = ciclos.find((c) => c.id === actualId)
-        const days = selectedCiclo?.dias || 0
-        const dataLimite = new Date()
-        dataLimite.setDate(dataLimite.getDate() + days)
+      const { error } = await supabase.from('avaliacoes').insert({
+        colaborador_id: newEvaluation.colaboradorId,
+        gestor_id: gestor.id,
+        ciclo: selectedRegra.nome,
+        regra_id: selectedRegra.id,
+        data_limite: dataLimite.toISOString().split('T')[0],
+        status: 'Pendente',
+        created_at: new Date().toISOString(),
+      })
 
-        const { error } = await supabase.from('avaliacoes').insert({
-          colaborador_id: newEvaluation.colaboradorId,
-          gestor_id: gestor.id,
-          ciclo: selectedCiclo?.nome || 'Ciclo Personalizado',
-          ciclo_id: selectedCiclo?.id || null,
-          data_limite: dataLimite.toISOString().split('T')[0],
-          status: 'Pendente',
-          created_at: new Date().toISOString(),
-        })
+      if (error) throw error
 
-        if (error) throw error
-
-        toast({
-          title: 'Avaliação criada com sucesso!',
-          className: 'bg-[#2ecc71] text-white border-none',
-        })
-      }
+      toast({
+        title: 'Avaliação criada com sucesso!',
+        className: 'bg-[#2ecc71] text-white border-none',
+      })
 
       setIsCreateModalOpen(false)
-      setNewEvaluation({ colaboradorId: '', cicloId: '' })
+      setNewEvaluation({ colaboradorId: '', regraId: '' })
       fetchData()
     } catch (error) {
       toast({ title: 'Erro ao criar avaliação', variant: 'destructive' })
@@ -1110,7 +1082,7 @@ export default function Avaliacoes() {
                 avaliacoes.forEach((av) => {
                   const c = getAvaliacaoCiclo(av)
                   if (c) {
-                    uniqueCiclos.set(c.id, { id: c.id, label: c.nome })
+                    uniqueCiclos.set(c.id || c.nome, { id: c.id || c.nome, label: c.nome })
                   } else if (av.ciclo) {
                     uniqueCiclos.set(av.ciclo, { id: av.ciclo, label: av.ciclo })
                   }
@@ -1193,7 +1165,7 @@ export default function Avaliacoes() {
                                   )}
                                 </span>
                                 <span className="text-[10px] uppercase text-muted-foreground tracking-wider mt-0.5 font-semibold">
-                                  {c.status === 'Ativo' ? c.tipo : 'Inativo'}
+                                  {c.status === 'Ativo' ? 'Regra Ativa' : c.status ? 'Inativo' : ''}
                                 </span>
                               </div>
                             )
@@ -1261,8 +1233,7 @@ export default function Avaliacoes() {
           <DialogHeader>
             <DialogTitle className="text-xl text-[#ea5543]">Criar Nova Avaliação</DialogTitle>
             <DialogDescription>
-              Preencha os dados para iniciar um novo ciclo de avaliação ou aplicar uma regra
-              híbrida.
+              Preencha os dados para iniciar um novo ciclo de avaliação baseado em uma regra.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -1291,41 +1262,31 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
-                Tipo de Avaliação <span className="text-[#ea5543]">*</span>
+                Regra de Ciclo <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
-                value={newEvaluation.cicloId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, cicloId: v })}
+                value={newEvaluation.regraId}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, regraId: v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione o ciclo ou regra" />
+                  <SelectValue placeholder="Selecione a regra" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>Ciclos Independentes</SelectLabel>
-                    {ciclos
+                    <SelectLabel>Regras Ativas</SelectLabel>
+                    {regras
                       .filter((c) => c.status === 'Ativo')
                       .map((c) => (
-                        <SelectItem key={`ciclo_${c.id}`} value={`ciclo_${c.id}`}>
+                        <SelectItem key={c.id} value={c.id}>
                           {c.nome} ({c.dias} dias)
                         </SelectItem>
                       ))}
-                    {ciclos.filter((c) => c.status === 'Ativo').length === 0 && (
+                    {regras.filter((c) => c.status === 'Ativo').length === 0 && (
                       <div className="p-2 text-sm text-muted-foreground text-center">
-                        Nenhum ciclo ativo.
+                        Nenhuma regra ativa.
                       </div>
                     )}
                   </SelectGroup>
-                  {regras.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel className="mt-2">Regras Híbridas</SelectLabel>
-                      {regras.map((r) => (
-                        <SelectItem key={`regra_${r.id}`} value={`regra_${r.id}`}>
-                          {r.nome} ({r.tipo_estrutura})
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1359,26 +1320,13 @@ export default function Avaliacoes() {
               <Input
                 disabled
                 value={(() => {
-                  if (!newEvaluation.cicloId) return 'Selecione o tipo de avaliação'
-                  const isRegra = newEvaluation.cicloId.startsWith('regra_')
-                  const actualId = newEvaluation.cicloId.replace(/^(ciclo_|regra_)/, '')
+                  if (!newEvaluation.regraId) return 'Selecione a regra'
+                  const regra = regras.find((r) => r.id === newEvaluation.regraId)
+                  if (!regra) return '-'
 
-                  if (isRegra) {
-                    const regra = regras.find((r) => r.id === actualId)
-                    if (!regra) return '-'
-                    const firstCycleId = regra.ordem_execucao?.[0] || regra.ciclos_ids?.[0]
-                    const firstCycle = ciclos.find((c) => c.id === firstCycleId)
-                    if (!firstCycle) return 'Múltiplas datas calculadas progressivamente'
-                    const dt = new Date()
-                    dt.setDate(dt.getDate() + firstCycle.dias)
-                    return `${dt.toLocaleDateString('pt-BR')} (Progresso contínuo)`
-                  } else {
-                    const selected = ciclos.find((c) => c.id === actualId)
-                    const days = selected?.dias || 0
-                    const dt = new Date()
-                    dt.setDate(dt.getDate() + days)
-                    return dt.toLocaleDateString('pt-BR')
-                  }
+                  const dt = new Date()
+                  dt.setDate(dt.getDate() + (regra.dias || 30))
+                  return dt.toLocaleDateString('pt-BR')
                 })()}
                 className="bg-slate-50"
               />
@@ -1400,7 +1348,7 @@ export default function Avaliacoes() {
             <Button
               onClick={handleCreateEvaluation}
               disabled={
-                !newEvaluation.colaboradorId || !newEvaluation.cicloId || !gestorForCreation
+                !newEvaluation.colaboradorId || !newEvaluation.regraId || !gestorForCreation
               }
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
@@ -1459,15 +1407,11 @@ export default function Avaliacoes() {
                       const c = getAvaliacaoCiclo(selectedAvaliacao)
                       if (c) {
                         if (c.status === 'Ativo') {
-                          return (
-                            <span className="text-[#ea5543] font-bold">
-                              {c.nome} - {c.tipo}
-                            </span>
-                          )
+                          return <span className="text-[#ea5543] font-bold">{c.nome}</span>
                         } else {
                           return (
                             <span className="text-muted-foreground font-medium">
-                              {c.nome} (Inativo)
+                              {c.nome} {c.status ? '(Inativo)' : ''}
                             </span>
                           )
                         }
@@ -1547,7 +1491,6 @@ export default function Avaliacoes() {
               requiredCriteria.length > 0 && (
                 <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 shrink-0 z-10 shadow-sm">
                   <div className="flex flex-col gap-3">
-                    {/* Progresso Geral */}
                     {(() => {
                       const allData = getProgressData(requiredCriteria)
                       const colorClass =
@@ -1580,10 +1523,8 @@ export default function Avaliacoes() {
                       )
                     })()}
 
-                    {/* Sub-indicadores */}
                     {(performanceCriterios.length > 0 || potencialCriterios.length > 0) && (
                       <div className="grid grid-cols-2 gap-6">
-                        {/* Performance Progress */}
                         {performanceCriterios.length > 0 &&
                           (() => {
                             const pData = getProgressData(performanceCriterios)
@@ -1604,7 +1545,6 @@ export default function Avaliacoes() {
                             )
                           })()}
 
-                        {/* Potencial Progress */}
                         {potencialCriterios.length > 0 &&
                           (() => {
                             const potData = getProgressData(potencialCriterios)
