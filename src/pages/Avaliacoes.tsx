@@ -44,6 +44,7 @@ import {
   Maximize2,
   Minimize2,
   Plus,
+  Clock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
@@ -307,15 +308,16 @@ export default function Avaliacoes() {
     setNotas({})
     setActiveTab(avaliacao.status === 'Concluído' ? 'resultados' : 'performance')
 
+    // Carrega automaticamente os dados parciais já preenchidos
     const { data: existingNotas } = await supabase
-      .from('respostas_avaliacao' as any)
+      .from('respostas_avaliacao')
       .select('*')
       .eq('avaliacao_id', avaliacao.id)
 
     if (existingNotas) {
       const notasMap: Record<string, { nota: number; observacao: string }> = {}
       existingNotas.forEach((n: any) => {
-        notasMap[n.criterio_id] = { nota: n.nota, observacao: n.observacao || '' }
+        notasMap[n.criterio_id] = { nota: n.nota || 0, observacao: n.observacao || '' }
       })
       setNotas(notasMap)
     }
@@ -342,7 +344,7 @@ export default function Avaliacoes() {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
         if (!entry) return Promise.resolve()
-        return supabase.from('respostas_avaliacao' as any).upsert(
+        return supabase.from('respostas_avaliacao').upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -413,7 +415,7 @@ export default function Avaliacoes() {
     try {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
-        return supabase.from('respostas_avaliacao' as any).upsert(
+        return supabase.from('respostas_avaliacao').upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -1365,21 +1367,19 @@ export default function Avaliacoes() {
                     {selectedAvaliacao?.data_limite &&
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
                   </strong>
-                  {selectedAvaliacao?.data_ultima_edicao && (
-                    <>
-                      {' '}
-                      | Última Edição:{' '}
-                      <strong>
-                        {new Date(selectedAvaliacao.data_ultima_edicao).toLocaleString('pt-BR', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
-                      </strong>
-                    </>
-                  )}
                 </p>
+                {selectedAvaliacao?.data_ultima_edicao && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#ea5543] bg-[#f9c3ad]/10 border border-[#f9c3ad]/50 rounded-md px-2.5 py-1">
+                    <Clock className="w-3.5 h-3.5" />
+                    Última edição em:{' '}
+                    {new Date(selectedAvaliacao.data_ultima_edicao).toLocaleString('pt-BR', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
+                  </div>
+                )}
                 {selectedAvaliacao && !getEvaluatedManager(selectedAvaliacao) && (
-                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm">
+                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm block">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     Atenção: Nenhum gestor responsável encontrado para este colaborador.
                   </div>
