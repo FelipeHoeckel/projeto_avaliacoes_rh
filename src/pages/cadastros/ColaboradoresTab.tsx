@@ -555,39 +555,36 @@ export default function ColaboradoresTab() {
 
     setSaving(true)
 
-    const isAtivo = contractFormData.status === 'Ativo'
-    if (isAtivo) {
-      await supabase
-        .from('historico_contratos')
-        .update({ status: 'Inativo' } as any)
-        .eq('colaborador_id', formData.id!)
-        .eq('status', 'Ativo')
-        .neq('id', contractFormData.id || '00000000-0000-0000-0000-000000000000')
-    }
-
     const payload: any = {
       colaborador_id: formData.id!,
       data_contratacao: contractFormData.data_contratacao,
       data_desligamento: contractFormData.data_desligamento || null,
       status: contractFormData.status || 'Ativo',
     }
-
     if (contractFormData.id) {
-      const { error } = await supabase
-        .from('historico_contratos')
-        .update(payload)
-        .eq('id', contractFormData.id)
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Contrato atualizado com sucesso.' })
-    } else {
-      const { error } = await supabase.from('historico_contratos').insert([payload])
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Novo contrato registrado com sucesso.' })
+      payload.id = contractFormData.id
     }
-    setIsContractDialogOpen(false)
-    loadAllHistories(formData.id!)
+
+    const { data, error } = await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_contratos', record: payload },
+    })
+
+    if (error || data?.error) {
+      toast({
+        title: 'Erro',
+        description: error?.message || data?.error || 'Falha ao salvar contrato.',
+        variant: 'destructive',
+      })
+    } else {
+      toast({
+        title: 'Sucesso',
+        description: contractFormData.id
+          ? 'Contrato atualizado com sucesso.'
+          : 'Novo contrato registrado com sucesso.',
+      })
+      setIsContractDialogOpen(false)
+      loadAllHistories(formData.id!)
+    }
     setSaving(false)
   }
 
@@ -627,41 +624,39 @@ export default function ColaboradoresTab() {
 
     setSaving(true)
 
-    const isAtivo = cargoHistFormData.status === 'Ativo'
-    if (isAtivo) {
-      await supabase
-        .from('historico_cargos')
-        .update({ status: 'Inativo' } as any)
-        .eq('colaborador_id', formData.id!)
-        .eq('status', 'Ativo')
-        .neq('id', cargoHistFormData.id || '00000000-0000-0000-0000-000000000000')
-    }
-
     const payload: any = {
       colaborador_id: formData.id!,
       data_ingresso: cargoHistFormData.data_ingresso,
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
       status: cargoHistFormData.status || 'Ativo',
       regra_necessita_experiencia: cargoHistFormData.regra_necessita_experiencia || false,
+      necessita_experiencia: cargoHistFormData.regra_necessita_experiencia || false, // mantendo ambos atualizados por segurança
+    }
+    if (cargoHistFormData.id) {
+      payload.id = cargoHistFormData.id
     }
 
-    if (cargoHistFormData.id) {
-      const { error } = await supabase
-        .from('historico_cargos')
-        .update(payload)
-        .eq('id', cargoHistFormData.id)
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Histórico de cargo atualizado.' })
+    const { data, error } = await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_cargos', record: payload },
+    })
+
+    if (error || data?.error) {
+      toast({
+        title: 'Erro',
+        description: error?.message || data?.error || 'Falha ao salvar histórico de cargo.',
+        variant: 'destructive',
+      })
     } else {
-      const { error } = await supabase.from('historico_cargos').insert([payload])
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Novo histórico de cargo registrado.' })
+      toast({
+        title: 'Sucesso',
+        description: cargoHistFormData.id
+          ? 'Histórico de cargo atualizado.'
+          : 'Novo histórico de cargo registrado.',
+      })
+      setIsCargoHistDialogOpen(false)
+      loadAllHistories(formData.id!)
+      fetchData()
     }
-    setIsCargoHistDialogOpen(false)
-    loadAllHistories(formData.id!)
-    fetchData()
     setSaving(false)
   }
 
@@ -705,40 +700,39 @@ export default function ColaboradoresTab() {
 
     setSaving(true)
 
-    if (isAtivo) {
-      await supabase
-        .from('historico_setores')
-        .update({ status: 'Inativo' } as any)
-        .eq('colaborador_id', formData.id!)
-        .eq('status', 'Ativo')
-        .neq('id', setorHistFormData.id || '00000000-0000-0000-0000-000000000000')
-    }
-
     const payload: any = {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
       status: setorHistFormData.status || 'Ativo',
       regra_necessita_experiencia: setorHistFormData.regra_necessita_experiencia || false,
+      necessita_experiencia: setorHistFormData.regra_necessita_experiencia || false, // mantendo ambos atualizados por segurança
+    }
+    if (setorHistFormData.id) {
+      payload.id = setorHistFormData.id
     }
 
-    if (setorHistFormData.id) {
-      const { error } = await supabase
-        .from('historico_setores')
-        .update(payload)
-        .eq('id', setorHistFormData.id)
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao atualizar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Histórico de setor atualizado.' })
+    const { data, error } = await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_setores', record: payload },
+    })
+
+    if (error || data?.error) {
+      toast({
+        title: 'Erro',
+        description: error?.message || data?.error || 'Falha ao salvar histórico de setor.',
+        variant: 'destructive',
+      })
     } else {
-      const { error } = await supabase.from('historico_setores').insert([payload])
-      if (error)
-        toast({ title: 'Erro', description: 'Falha ao adicionar.', variant: 'destructive' })
-      else toast({ title: 'Sucesso', description: 'Novo histórico de setor registrado.' })
+      toast({
+        title: 'Sucesso',
+        description: setorHistFormData.id
+          ? 'Histórico de setor atualizado.'
+          : 'Novo histórico de setor registrado.',
+      })
+      setIsSetorHistDialogOpen(false)
+      loadAllHistories(formData.id!)
+      fetchData()
     }
-    setIsSetorHistDialogOpen(false)
-    loadAllHistories(formData.id!)
-    fetchData()
     setSaving(false)
   }
 
@@ -754,7 +748,6 @@ export default function ColaboradoresTab() {
     setSetorHistToDelete(null)
   }
 
-  const hasActiveContract = contracts.some((c) => c.status === 'Ativo')
   const latestFormCargo =
     cargoHistories.find((c) => c.status === 'Ativo') ||
     (cargoHistories.length > 0 ? cargoHistories[0] : null)
@@ -1397,7 +1390,11 @@ export default function ColaboradoresTab() {
                                       size="icon"
                                       className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
                                       onClick={() => {
-                                        setCargoHistFormData(hist)
+                                        setCargoHistFormData({
+                                          ...hist,
+                                          regra_necessita_experiencia:
+                                            hist.regra_necessita_experiencia || false,
+                                        })
                                         setIsCargoHistDialogOpen(true)
                                       }}
                                     >
@@ -1533,7 +1530,11 @@ export default function ColaboradoresTab() {
                                       size="icon"
                                       className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
                                       onClick={() => {
-                                        setSetorHistFormData(hist)
+                                        setSetorHistFormData({
+                                          ...hist,
+                                          regra_necessita_experiencia:
+                                            hist.regra_necessita_experiencia || false,
+                                        })
                                         setIsSetorHistDialogOpen(true)
                                       }}
                                     >
