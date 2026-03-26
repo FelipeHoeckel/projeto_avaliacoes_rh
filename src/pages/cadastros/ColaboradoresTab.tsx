@@ -214,7 +214,7 @@ export default function ColaboradoresTab() {
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
           historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome)),
           agendamentos_recorrentes(proxima_data_avaliacao, ciclo_nome, status),
-          avaliacoes(data_limite, ciclo, status)
+          avaliacoes!avaliacoes_colaborador_id_fkey(data_limite, ciclo, status)
         `)
         .order('nome'),
       supabase
