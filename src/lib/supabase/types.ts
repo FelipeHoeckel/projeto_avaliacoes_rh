@@ -1856,6 +1856,52 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_process_new_hire_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_process_new_hire_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
+//   BEGIN
+//     -- Apenas disparar ao inserir um registro com status 'Ativo'
+//     IF TG_OP = 'INSERT' AND NEW.status = 'Ativo' THEN
+//       webhook_url := coalesce(
+//         current_setting('supabase.url', true),
+//         current_setting('app.settings.supabase_url', true),
+//         'http://localhost:54321'
+//       ) || '/functions/v1/process-new-hire';
+//
+//       headers_json := jsonb_build_object(
+//         'Content-Type', 'application/json',
+//         'Authorization', 'Bearer ' || coalesce(
+//           current_setting('supabase.service_role_key', true),
+//           current_setting('app.settings.service_role_key', true),
+//           'anon'
+//         )
+//       );
+//
+//       body_json := jsonb_build_object(
+//         'type', TG_OP,
+//         'table', TG_TABLE_NAME,
+//         'record', row_to_json(NEW)
+//       );
+//
+//       BEGIN
+//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//       EXCEPTION WHEN OTHERS THEN
+//         RAISE NOTICE 'Failed to call process-new-hire webhook: %', SQLERRM;
+//       END;
+//     END IF;
+//
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_agendamentos_recorrentes_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
 //    RETURNS trigger
@@ -2008,6 +2054,7 @@ export const Constants = {
 // Table: historico_cargos
 //   trg_audit_historico_cargos: CREATE TRIGGER trg_audit_historico_cargos AFTER INSERT OR DELETE OR UPDATE ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_contratos
+//   on_historico_contratos_insert_process_hire: CREATE TRIGGER on_historico_contratos_insert_process_hire AFTER INSERT ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION trigger_process_new_hire_webhook()
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()

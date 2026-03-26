@@ -5,6 +5,7 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "manage-history": 1,
-    "process-new-hire": 1
+    "process-new-hire": 2,
+    "process-sector-change": 1
   }
 }
