@@ -412,6 +412,8 @@ export type Database = {
           data_ingresso: string
           descritivo_funcao_id: string
           id: string
+          necessita_experiencia: boolean
+          status: string
         }
         Insert: {
           colaborador_id: string
@@ -419,6 +421,8 @@ export type Database = {
           data_ingresso: string
           descritivo_funcao_id: string
           id?: string
+          necessita_experiencia?: boolean
+          status?: string
         }
         Update: {
           colaborador_id?: string
@@ -426,6 +430,8 @@ export type Database = {
           data_ingresso?: string
           descritivo_funcao_id?: string
           id?: string
+          necessita_experiencia?: boolean
+          status?: string
         }
         Relationships: [
           {
@@ -451,6 +457,7 @@ export type Database = {
           data_contratacao: string
           data_desligamento: string | null
           id: string
+          status: string
         }
         Insert: {
           colaborador_id: string
@@ -458,6 +465,7 @@ export type Database = {
           data_contratacao: string
           data_desligamento?: string | null
           id?: string
+          status?: string
         }
         Update: {
           colaborador_id?: string
@@ -465,6 +473,7 @@ export type Database = {
           data_contratacao?: string
           data_desligamento?: string | null
           id?: string
+          status?: string
         }
         Relationships: [
           {
@@ -482,21 +491,27 @@ export type Database = {
           created_at: string
           data_ingresso: string
           id: string
+          necessita_experiencia: boolean
           setor_id: string
+          status: string
         }
         Insert: {
           colaborador_id: string
           created_at?: string
           data_ingresso: string
           id?: string
+          necessita_experiencia?: boolean
           setor_id: string
+          status?: string
         }
         Update: {
           colaborador_id?: string
           created_at?: string
           data_ingresso?: string
           id?: string
+          necessita_experiencia?: boolean
           setor_id?: string
+          status?: string
         }
         Relationships: [
           {
@@ -1121,18 +1136,23 @@ export const Constants = {
 //   descritivo_funcao_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+//   status: character varying (not null, default: 'Ativo'::character varying)
+//   necessita_experiencia: boolean (not null, default: false)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
 //   data_contratacao: date (not null)
 //   data_desligamento: date (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
+//   status: character varying (not null, default: 'Ativo'::character varying)
 // Table: historico_setores
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
 //   setor_id: uuid (not null)
 //   data_ingresso: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+//   status: character varying (not null, default: 'Ativo'::character varying)
+//   necessita_experiencia: boolean (not null, default: false)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)

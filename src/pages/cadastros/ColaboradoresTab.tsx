@@ -10,6 +10,9 @@ import {
   ShieldCheck,
   User,
   AlertTriangle,
+  ArrowUpDown,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,6 +61,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 const isValidCPF = (cpf: string) => {
   cpf = cpf.replace(/[^\d]+/g, '')
@@ -107,6 +111,12 @@ const formatDate = (dateStr: string | null) => {
   if (!dateStr) return '-'
   const [y, m, d] = dateStr.split('-')
   return `${d}/${m}/${y}`
+}
+
+const isPastOrToday = (dateStr: string | null) => {
+  if (!dateStr) return false
+  const todayStr = new Date().toISOString().split('T')[0]
+  return dateStr <= todayStr
 }
 
 type FormData = {
@@ -165,6 +175,9 @@ export default function ColaboradoresTab() {
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCargo, setFilterCargo] = useState('Todos')
   const [filterSetor, setFilterSetor] = useState('Todos')
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(
+    null,
+  )
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
@@ -199,7 +212,9 @@ export default function ColaboradoresTab() {
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome))
+          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome)),
+          agendamentos_recorrentes(proxima_data_avaliacao, ciclo_nome, status),
+          avaliacoes(data_limite, ciclo, status)
         `)
         .order('nome'),
       supabase
@@ -236,10 +251,35 @@ export default function ColaboradoresTab() {
         const activeSetor =
           sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
+        const pendingAvals = (c.avaliacoes || []).filter((a: any) => a.status === 'Pendente')
+        const activeAgends = (c.agendamentos_recorrentes || []).filter(
+          (a: any) => a.status === 'Ativo',
+        )
+
+        let nextEvalDate = null
+        let nextEvalCycle = null
+
+        const allDates = [
+          ...pendingAvals.map((a: any) => ({ date: a.data_limite, cycle: a.ciclo })),
+          ...activeAgends.map((a: any) => ({
+            date: a.proxima_data_avaliacao,
+            cycle: a.ciclo_nome,
+          })),
+        ]
+          .filter((d) => d.date)
+          .sort((a, b) => a.date.localeCompare(b.date))
+
+        if (allDates.length > 0) {
+          nextEvalDate = allDates[0].date
+          nextEvalCycle = allDates[0].cycle
+        }
+
         return {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
+          nextEvaluationDate: nextEvalDate,
+          nextEvaluationCycle: nextEvalCycle,
         }
       })
       setColaboradores(mapped)
@@ -336,6 +376,35 @@ export default function ColaboradoresTab() {
       return matchSearch && matchCargo && matchSetor
     })
   }, [colaboradores, searchTerm, filterCargo, filterSetor])
+
+  const handleSort = (key: string) => {
+    let direction: 'asc' | 'desc' = 'asc'
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc'
+    }
+    setSortConfig({ key, direction })
+  }
+
+  const sortedAndFiltered = useMemo(() => {
+    let result = [...filtered]
+    if (sortConfig) {
+      result.sort((a, b) => {
+        if (sortConfig.key === 'nextEvaluationDate') {
+          if (!a.nextEvaluationDate && !b.nextEvaluationDate) return 0
+          if (!a.nextEvaluationDate) return 1
+          if (!b.nextEvaluationDate) return -1
+
+          if (a.nextEvaluationDate < b.nextEvaluationDate)
+            return sortConfig.direction === 'asc' ? -1 : 1
+          if (a.nextEvaluationDate > b.nextEvaluationDate)
+            return sortConfig.direction === 'asc' ? 1 : -1
+          return 0
+        }
+        return 0
+      })
+    }
+    return result
+  }, [filtered, sortConfig])
 
   const openDialog = (colab?: any) => {
     setActiveTab('details')
@@ -754,27 +823,44 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
                 <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
+                <TableHead
+                  className="text-[#6b7280] cursor-pointer hover:text-foreground select-none"
+                  onClick={() => handleSort('nextEvaluationDate')}
+                >
+                  <div className="flex items-center gap-1">
+                    Próxima Avaliação
+                    {sortConfig?.key === 'nextEvaluationDate' ? (
+                      sortConfig.direction === 'asc' ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-4 h-4 opacity-50" />
+                    )}
+                  </div>
+                </TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-48 text-center">
+                  <TableCell colSpan={9} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando colaboradores...</span>
                     </div>
                   </TableCell>
                 </TableRow>
-              ) : filtered.length === 0 ? (
+              ) : sortedAndFiltered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((emp) => (
+                sortedAndFiltered.map((emp) => (
                   <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -821,6 +907,31 @@ export default function ColaboradoresTab() {
                         <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
                           <User className="w-4 h-4" /> Não
                         </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {emp.nextEvaluationDate ? (
+                        <div className="flex flex-col">
+                          <span
+                            className={cn(
+                              'font-medium whitespace-nowrap',
+                              isPastOrToday(emp.nextEvaluationDate)
+                                ? 'text-[#ea5543]'
+                                : 'text-foreground',
+                            )}
+                          >
+                            {formatDate(emp.nextEvaluationDate)}
+                          </span>
+                          {emp.nextEvaluationCycle && (
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              {emp.nextEvaluationCycle}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm italic whitespace-nowrap">
+                          Sem avaliação agendada
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
