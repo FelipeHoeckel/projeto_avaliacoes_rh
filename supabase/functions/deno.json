@@ -4,6 +4,7 @@
     "manage-users": 1,
     "notify-deadlines": 4,
     "process-notifications": 2,
-    "manage-history": 1
+    "manage-history": 1,
+    "process-new-hire": 1
   }
 }
