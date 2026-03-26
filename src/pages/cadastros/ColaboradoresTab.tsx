@@ -131,6 +131,7 @@ type Contract = {
   colaborador_id?: string
   data_contratacao: string
   data_desligamento: string | null
+  status?: string
 }
 
 type CargoHistory = {
@@ -138,6 +139,8 @@ type CargoHistory = {
   colaborador_id?: string
   descritivo_funcao_id: string
   data_ingresso: string
+  status?: string
+  necessita_experiencia?: boolean
   descritivos_funcao?: { id: string; nome: string; eh_cargo_gestao: boolean }
 }
 
@@ -146,6 +149,8 @@ type SetorHistory = {
   colaborador_id?: string
   setor_id: string
   data_ingresso: string
+  status?: string
+  necessita_experiencia?: boolean
   setores?: { id: string; nome: string }
 }
 
@@ -193,8 +198,8 @@ export default function ColaboradoresTab() {
         .from('colaboradores')
         .select(`
           *,
-          historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, setores(id, nome))
+          historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
+          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome))
         `)
         .order('nome'),
       supabase
@@ -219,19 +224,22 @@ export default function ColaboradoresTab() {
             (a: any, b: any) =>
               new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
           )
+        const activeCargo =
+          sortedCargos.find((cargo: any) => cargo.status === 'Ativo') || sortedCargos[0] || null
+
         const sortedSetores = (c.historico_setores || [])
           .slice()
           .sort(
             (a: any, b: any) =>
               new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
           )
-
-        const latestSetor = sortedSetores[0] || null
+        const activeSetor =
+          sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
         return {
           ...c,
-          latestCargo: sortedCargos[0] || null,
-          latestSetor,
+          latestCargo: activeCargo,
+          latestSetor: activeSetor,
         }
       })
       setColaboradores(mapped)
@@ -276,8 +284,8 @@ export default function ColaboradoresTab() {
       .from('colaboradores')
       .select(`
         id,
-        historico_contratos ( data_desligamento, data_contratacao ),
-        historico_setores ( setor_id, data_ingresso )
+        historico_contratos ( data_desligamento, data_contratacao, status ),
+        historico_setores ( setor_id, data_ingresso, status )
       `)
       .eq('eh_gestor', true)
 
@@ -286,19 +294,22 @@ export default function ColaboradoresTab() {
     return possibleManagers.some((manager: any) => {
       if (excludeColabId && manager.id === excludeColabId) return false
 
-      const sortedContracts = (manager.historico_contratos || []).sort(
-        (a: any, b: any) =>
-          new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
-      )
-      const latestContract = sortedContracts[0]
-      const isActive = latestContract && !latestContract.data_desligamento
+      const activeContract =
+        (manager.historico_contratos || []).find((c: any) => c.status === 'Ativo') ||
+        (manager.historico_contratos || []).sort(
+          (a: any, b: any) =>
+            new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+        )[0]
+      const isActive =
+        activeContract && (activeContract.status === 'Ativo' || !activeContract.data_desligamento)
 
-      const sortedSectors = (manager.historico_setores || []).sort(
-        (a: any, b: any) =>
-          new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
-      )
-      const latestSector = sortedSectors[0]
-      const isCurrentSector = latestSector && latestSector.setor_id === sectorId
+      const activeSector =
+        (manager.historico_setores || []).find((s: any) => s.status === 'Ativo') ||
+        (manager.historico_setores || []).sort(
+          (a: any, b: any) =>
+            new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+        )[0]
+      const isCurrentSector = activeSector && activeSector.setor_id === sectorId
 
       return isActive && isCurrentSector
     })
@@ -475,10 +486,22 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-    const payload = {
+
+    const isAtivo = contractFormData.status === 'Ativo'
+    if (isAtivo) {
+      await supabase
+        .from('historico_contratos')
+        .update({ status: 'Inativo' } as any)
+        .eq('colaborador_id', formData.id!)
+        .eq('status', 'Ativo')
+        .neq('id', contractFormData.id || '00000000-0000-0000-0000-000000000000')
+    }
+
+    const payload: any = {
       colaborador_id: formData.id!,
       data_contratacao: contractFormData.data_contratacao,
       data_desligamento: contractFormData.data_desligamento || null,
+      status: contractFormData.status || 'Ativo',
     }
 
     if (contractFormData.id) {
@@ -535,10 +558,23 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-    const payload = {
+
+    const isAtivo = cargoHistFormData.status === 'Ativo'
+    if (isAtivo) {
+      await supabase
+        .from('historico_cargos')
+        .update({ status: 'Inativo' } as any)
+        .eq('colaborador_id', formData.id!)
+        .eq('status', 'Ativo')
+        .neq('id', cargoHistFormData.id || '00000000-0000-0000-0000-000000000000')
+    }
+
+    const payload: any = {
       colaborador_id: formData.id!,
       data_ingresso: cargoHistFormData.data_ingresso,
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
+      status: cargoHistFormData.status || 'Ativo',
+      necessita_experiencia: cargoHistFormData.necessita_experiencia || false,
     }
 
     if (cargoHistFormData.id) {
@@ -583,7 +619,9 @@ export default function ColaboradoresTab() {
       return
     }
 
-    if (formData.eh_gestor) {
+    const isAtivo = setorHistFormData.status === 'Ativo'
+
+    if (formData.eh_gestor && isAtivo) {
       const hasGestor = await checkSectorHasActiveGestor(setorHistFormData.setor_id, formData.id)
       if (hasGestor) {
         toast({
@@ -598,10 +636,22 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
+
+    if (isAtivo) {
+      await supabase
+        .from('historico_setores')
+        .update({ status: 'Inativo' } as any)
+        .eq('colaborador_id', formData.id!)
+        .eq('status', 'Ativo')
+        .neq('id', setorHistFormData.id || '00000000-0000-0000-0000-000000000000')
+    }
+
     const payload: any = {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
+      status: setorHistFormData.status || 'Ativo',
+      necessita_experiencia: setorHistFormData.necessita_experiencia || false,
     }
 
     if (setorHistFormData.id) {
@@ -636,9 +686,13 @@ export default function ColaboradoresTab() {
     setSetorHistToDelete(null)
   }
 
-  const hasActiveContract = contracts.some((c) => !c.data_desligamento)
-  const latestFormCargo = cargoHistories.length > 0 ? cargoHistories[0] : null
-  const latestFormSetor = setorHistories.length > 0 ? setorHistories[0] : null
+  const hasActiveContract = contracts.some((c) => c.status === 'Ativo')
+  const latestFormCargo =
+    cargoHistories.find((c) => c.status === 'Ativo') ||
+    (cargoHistories.length > 0 ? cargoHistories[0] : null)
+  const latestFormSetor =
+    setorHistories.find((s) => s.status === 'Ativo') ||
+    (setorHistories.length > 0 ? setorHistories[0] : null)
 
   return (
     <div className="space-y-4">
@@ -698,7 +752,7 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">E-mail</TableHead>
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
-                <TableHead className="text-[#6b7280]">Setor</TableHead>
+                <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -915,7 +969,10 @@ export default function ColaboradoresTab() {
                     <Input
                       readOnly
                       disabled
-                      value={latestFormCargo?.descritivos_funcao?.nome || 'Nenhum cargo registrado'}
+                      value={
+                        latestFormCargo?.descritivos_funcao?.nome ||
+                        'Nenhum cargo registrado ou ativo'
+                      }
                       className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
                     />
                   </div>
@@ -925,7 +982,7 @@ export default function ColaboradoresTab() {
                     <Input
                       readOnly
                       disabled
-                      value={latestFormSetor?.setores?.nome || 'Nenhum setor registrado'}
+                      value={latestFormSetor?.setores?.nome || 'Nenhum setor registrado ou ativo'}
                       className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
                     />
                   </div>
@@ -1014,18 +1071,20 @@ export default function ColaboradoresTab() {
                           Gerencie o histórico de vínculos do colaborador.
                         </p>
                       </div>
-                      {!hasActiveContract && (
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setContractFormData({ data_contratacao: '', data_desligamento: '' })
-                            setIsContractDialogOpen(true)
-                          }}
-                          className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                        >
-                          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setContractFormData({
+                            data_contratacao: '',
+                            data_desligamento: '',
+                            status: 'Ativo',
+                          })
+                          setIsContractDialogOpen(true)
+                        }}
+                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                      >
+                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
+                      </Button>
                     </div>
 
                     <div className="border border-border rounded-md overflow-hidden bg-background">
@@ -1058,7 +1117,7 @@ export default function ColaboradoresTab() {
                             </TableRow>
                           ) : (
                             contracts.map((contract) => {
-                              const isAtivo = !contract.data_desligamento
+                              const isAtivo = contract.status === 'Ativo'
                               return (
                                 <TableRow
                                   key={contract.id}
@@ -1142,7 +1201,12 @@ export default function ColaboradoresTab() {
                       <Button
                         size="sm"
                         onClick={() => {
-                          setCargoHistFormData({ data_ingresso: '', descritivo_funcao_id: '' })
+                          setCargoHistFormData({
+                            data_ingresso: '',
+                            descritivo_funcao_id: '',
+                            status: 'Ativo',
+                            necessita_experiencia: false,
+                          })
                           setIsCargoHistDialogOpen(true)
                         }}
                         className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
@@ -1157,6 +1221,8 @@ export default function ColaboradoresTab() {
                           <TableRow>
                             <TableHead className="font-medium">Data de Ingresso</TableHead>
                             <TableHead className="font-medium">Cargo</TableHead>
+                            <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
+                            <TableHead className="font-medium w-[120px]">Status</TableHead>
                             <TableHead className="font-medium text-right w-[100px]">
                               Ações
                             </TableHead>
@@ -1165,14 +1231,14 @@ export default function ColaboradoresTab() {
                         <TableBody>
                           {loadingCargoHist ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="h-24 text-center">
+                              <TableCell colSpan={5} className="h-24 text-center">
                                 <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
                               </TableCell>
                             </TableRow>
                           ) : cargoHistories.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={3}
+                                colSpan={5}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 Nenhum histórico de cargo registrado.
@@ -1188,6 +1254,32 @@ export default function ColaboradoresTab() {
                                   {formatDate(hist.data_ingresso)}
                                 </TableCell>
                                 <TableCell>{hist.descritivos_funcao?.nome || '-'}</TableCell>
+                                <TableCell>
+                                  {hist.necessita_experiencia ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                                    >
+                                      Sim
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground text-sm">Não</span>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {hist.status === 'Ativo' ? (
+                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                      Ativo
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-muted-foreground border-none shadow-none font-medium"
+                                    >
+                                      Inativo
+                                    </Badge>
+                                  )}
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                                     <Button
@@ -1248,6 +1340,8 @@ export default function ColaboradoresTab() {
                           setSetorHistFormData({
                             data_ingresso: '',
                             setor_id: '',
+                            status: 'Ativo',
+                            necessita_experiencia: false,
                           })
                           setIsSetorHistDialogOpen(true)
                         }}
@@ -1263,6 +1357,8 @@ export default function ColaboradoresTab() {
                           <TableRow>
                             <TableHead className="font-medium">Data de Ingresso</TableHead>
                             <TableHead className="font-medium">Setor</TableHead>
+                            <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
+                            <TableHead className="font-medium w-[120px]">Status</TableHead>
                             <TableHead className="font-medium text-right w-[100px]">
                               Ações
                             </TableHead>
@@ -1271,14 +1367,14 @@ export default function ColaboradoresTab() {
                         <TableBody>
                           {loadingSetorHist ? (
                             <TableRow>
-                              <TableCell colSpan={3} className="h-24 text-center">
+                              <TableCell colSpan={5} className="h-24 text-center">
                                 <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
                               </TableCell>
                             </TableRow>
                           ) : setorHistories.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={3}
+                                colSpan={5}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 Nenhum histórico de setor registrado.
@@ -1294,6 +1390,32 @@ export default function ColaboradoresTab() {
                                   {formatDate(hist.data_ingresso)}
                                 </TableCell>
                                 <TableCell>{hist.setores?.nome || '-'}</TableCell>
+                                <TableCell>
+                                  {hist.necessita_experiencia ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                                    >
+                                      Sim
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground text-sm">Não</span>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {hist.status === 'Ativo' ? (
+                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                      Ativo
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-muted-foreground border-none shadow-none font-medium"
+                                    >
+                                      Inativo
+                                    </Badge>
+                                  )}
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                                     <Button
@@ -1427,8 +1549,21 @@ export default function ColaboradoresTab() {
                 className="focus-visible:ring-[#ea5543]"
               />
               <p className="text-xs text-muted-foreground">
-                Deixe em branco se o contrato estiver ativo.
+                Deixe em branco se o contrato não possui data de término definida.
               </p>
+            </div>
+            <div className="flex items-center space-x-3 pt-2 border-t mt-2">
+              <Switch
+                id="status_contrato"
+                checked={contractFormData.status === 'Ativo'}
+                onCheckedChange={(c) =>
+                  setContractFormData({ ...contractFormData, status: c ? 'Ativo' : 'Inativo' })
+                }
+                className="data-[state=checked]:bg-[#ea5543]"
+              />
+              <Label htmlFor="status_contrato" className="cursor-pointer font-medium">
+                Contrato Ativo
+              </Label>
             </div>
           </div>
           <DialogFooter>
@@ -1536,6 +1671,35 @@ export default function ColaboradoresTab() {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="flex flex-col gap-4 py-4 border-t mt-2">
+              <div className="flex items-center space-x-3">
+                <Switch
+                  id="status_cargo"
+                  checked={cargoHistFormData.status === 'Ativo'}
+                  onCheckedChange={(c) =>
+                    setCargoHistFormData({ ...cargoHistFormData, status: c ? 'Ativo' : 'Inativo' })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543]"
+                />
+                <Label htmlFor="status_cargo" className="cursor-pointer font-medium">
+                  Registro Ativo
+                </Label>
+              </div>
+              <div className="flex items-center space-x-3">
+                <Switch
+                  id="nec_exp_cargo"
+                  checked={!!cargoHistFormData.necessita_experiencia}
+                  onCheckedChange={(c) =>
+                    setCargoHistFormData({ ...cargoHistFormData, necessita_experiencia: c })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543]"
+                />
+                <Label htmlFor="nec_exp_cargo" className="cursor-pointer">
+                  Necessita Experiência
+                </Label>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button
@@ -1631,6 +1795,35 @@ export default function ColaboradoresTab() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="flex flex-col gap-4 py-4 border-t mt-2">
+              <div className="flex items-center space-x-3">
+                <Switch
+                  id="status_setor"
+                  checked={setorHistFormData.status === 'Ativo'}
+                  onCheckedChange={(c) =>
+                    setSetorHistFormData({ ...setorHistFormData, status: c ? 'Ativo' : 'Inativo' })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543]"
+                />
+                <Label htmlFor="status_setor" className="cursor-pointer font-medium">
+                  Registro Ativo
+                </Label>
+              </div>
+              <div className="flex items-center space-x-3">
+                <Switch
+                  id="nec_exp_setor"
+                  checked={!!setorHistFormData.necessita_experiencia}
+                  onCheckedChange={(c) =>
+                    setSetorHistFormData({ ...setorHistFormData, necessita_experiencia: c })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543]"
+                />
+                <Label htmlFor="nec_exp_setor" className="cursor-pointer">
+                  Necessita Experiência
+                </Label>
+              </div>
             </div>
           </div>
           <DialogFooter>
