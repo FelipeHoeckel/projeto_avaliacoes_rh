@@ -413,6 +413,7 @@ export type Database = {
           descritivo_funcao_id: string
           id: string
           necessita_experiencia: boolean
+          regra_necessita_experiencia: boolean
           status: string
         }
         Insert: {
@@ -422,6 +423,7 @@ export type Database = {
           descritivo_funcao_id: string
           id?: string
           necessita_experiencia?: boolean
+          regra_necessita_experiencia?: boolean
           status?: string
         }
         Update: {
@@ -431,6 +433,7 @@ export type Database = {
           descritivo_funcao_id?: string
           id?: string
           necessita_experiencia?: boolean
+          regra_necessita_experiencia?: boolean
           status?: string
         }
         Relationships: [
@@ -492,6 +495,7 @@ export type Database = {
           data_ingresso: string
           id: string
           necessita_experiencia: boolean
+          regra_necessita_experiencia: boolean
           setor_id: string
           status: string
         }
@@ -501,6 +505,7 @@ export type Database = {
           data_ingresso: string
           id?: string
           necessita_experiencia?: boolean
+          regra_necessita_experiencia?: boolean
           setor_id: string
           status?: string
         }
@@ -510,6 +515,7 @@ export type Database = {
           data_ingresso?: string
           id?: string
           necessita_experiencia?: boolean
+          regra_necessita_experiencia?: boolean
           setor_id?: string
           status?: string
         }
@@ -756,6 +762,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      rastreamento_avaliacoes: {
+        Row: {
+          colaborador_id: string
+          data_atualizacao: string
+          data_criacao: string
+          data_referencia: string
+          id: string
+          proxima_data_avaliacao: string
+          status: string
+          tipo_ciclo: string
+        }
+        Insert: {
+          colaborador_id: string
+          data_atualizacao?: string
+          data_criacao?: string
+          data_referencia: string
+          id?: string
+          proxima_data_avaliacao: string
+          status?: string
+          tipo_ciclo: string
+        }
+        Update: {
+          colaborador_id?: string
+          data_atualizacao?: string
+          data_criacao?: string
+          data_referencia?: string
+          id?: string
+          proxima_data_avaliacao?: string
+          status?: string
+          tipo_ciclo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'rastreamento_avaliacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
             isOneToOne: false
             referencedRelation: 'colaboradores'
@@ -1138,6 +1185,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
+//   regra_necessita_experiencia: boolean (not null, default: false)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1153,6 +1201,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
+//   regra_necessita_experiencia: boolean (not null, default: false)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1194,6 +1243,15 @@ export const Constants = {
 // Table: proximas_avaliacoes
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
+//   proxima_data_avaliacao: date (not null)
+//   status: character varying (not null, default: 'Pendente'::character varying)
+//   data_criacao: timestamp with time zone (not null, default: now())
+//   data_atualizacao: timestamp with time zone (not null, default: now())
+// Table: rastreamento_avaliacoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   tipo_ciclo: character varying (not null)
+//   data_referencia: date (not null)
 //   proxima_data_avaliacao: date (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   data_criacao: timestamp with time zone (not null, default: now())
@@ -1285,6 +1343,9 @@ export const Constants = {
 //   CHECK chk_proximas_avaliacoes_status: CHECK (((status)::text = ANY ((ARRAY['Pendente'::character varying, 'Concluído'::character varying, 'Cancelado'::character varying])::text[])))
 //   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
+// Table: rastreamento_avaliacoes
+//   FOREIGN KEY rastreamento_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   PRIMARY KEY rastreamento_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1451,6 +1512,16 @@ export const Constants = {
 //   Policy "Allow authenticated users to read proximas_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update proximas_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: rastreamento_avaliacoes
+//   Policy "Allow authenticated users to delete rastreamento_avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to insert rastreamento_avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "Allow authenticated users to read rastreamento_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "Allow authenticated users to update rastreamento_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: respostas_avaliacao
@@ -1851,6 +1922,17 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION update_rastreamento_avaliacoes_atualizacao()
+//   CREATE OR REPLACE FUNCTION public.update_rastreamento_avaliacoes_atualizacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//       NEW.data_atualizacao = NOW();
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_regras_ciclos_data_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_regras_ciclos_data_atualizacao()
 //    RETURNS trigger
@@ -1934,6 +2016,8 @@ export const Constants = {
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: proximas_avaliacoes
 //   trg_proximas_avaliacoes_data_atualizacao: CREATE TRIGGER trg_proximas_avaliacoes_data_atualizacao BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_data_atualizacao()
+// Table: rastreamento_avaliacoes
+//   trg_rastreamento_avaliacoes_atualizacao: CREATE TRIGGER trg_rastreamento_avaliacoes_atualizacao BEFORE UPDATE ON public.rastreamento_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_rastreamento_avaliacoes_atualizacao()
 // Table: respostas_avaliacao
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores

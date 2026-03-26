@@ -53,15 +53,9 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
+import type { Database } from '@/lib/supabase/types'
 
-interface Ciclo {
-  id: string
-  nome: string
-  tipo: string
-  dias: number
-  status: string
-  descricao: string | null
-}
+type Ciclo = Database['public']['Tables']['ciclos_avaliacao']['Row']
 
 export default function GerenciarCiclos() {
   const { toast } = useToast()
@@ -69,7 +63,9 @@ export default function GerenciarCiclos() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const [editing, setEditing] = useState<Ciclo | null>(null)
+  const [editing, setEditing] = useState<Partial<Ciclo>>({})
+  const [isEditingOpen, setIsEditingOpen] = useState(false)
+
   const [filterStatus, setFilterStatus] = useState<string>('Todos')
   const [filterTipo, setFilterTipo] = useState<string>('Todos')
   const [sortConfig, setSortConfig] = useState<{
@@ -83,7 +79,7 @@ export default function GerenciarCiclos() {
   const fetchData = useCallback(async () => {
     setLoading(true)
     const { data, error } = await supabase
-      .from('ciclos_avaliacao' as any)
+      .from('ciclos_avaliacao')
       .select('*')
       .order('data_criacao', { ascending: false })
 
@@ -138,7 +134,13 @@ export default function GerenciarCiclos() {
   }, [ciclos, filterStatus, filterTipo, sortConfig])
 
   const handleNew = () => {
-    setEditing({ id: '', nome: '', tipo: 'Normal', dias: 30, status: 'Ativo', descricao: '' })
+    setEditing({ nome: '', tipo: 'Normal', dias: 30, status: 'Ativo', descricao: '' })
+    setIsEditingOpen(true)
+  }
+
+  const handleEdit = (c: Ciclo) => {
+    setEditing(c)
+    setIsEditingOpen(true)
   }
 
   const requestSort = (key: keyof Ciclo) => {
@@ -160,11 +162,19 @@ export default function GerenciarCiclos() {
   }
 
   const handleSave = async () => {
-    if (!editing) return
-    if (!editing.nome.trim() || editing.dias <= 0) {
+    if (!editing.nome?.trim() || !editing.dias || editing.dias <= 0) {
       return toast({
         title: 'Campos inválidos',
         description: 'Preencha o nome e certifique-se que os dias são maiores que 0.',
+        variant: 'destructive',
+      })
+    }
+
+    const allowedTipos = ['Início Experiência', 'Fim de Experiência', 'Normal']
+    if (!editing.tipo || !allowedTipos.includes(editing.tipo)) {
+      return toast({
+        title: 'Tipo inválido',
+        description: 'O tipo deve ser "Início Experiência", "Fim de Experiência" ou "Normal".',
         variant: 'destructive',
       })
     }
@@ -175,23 +185,23 @@ export default function GerenciarCiclos() {
         nome: editing.nome,
         tipo: editing.tipo,
         dias: editing.dias,
-        status: editing.status,
-        descricao: editing.descricao,
+        status: editing.status || 'Ativo',
+        descricao: editing.descricao || null,
       }
 
       if (editing.id) {
         const { error } = await supabase
-          .from('ciclos_avaliacao' as any)
+          .from('ciclos_avaliacao')
           .update(payload)
           .eq('id', editing.id)
         if (error) throw error
         toast({ title: 'Ciclo atualizado', description: 'O ciclo foi salvo com sucesso.' })
       } else {
-        const { error } = await supabase.from('ciclos_avaliacao' as any).insert([payload])
+        const { error } = await supabase.from('ciclos_avaliacao').insert([payload])
         if (error) throw error
         toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado no banco de dados.' })
       }
-      setEditing(null)
+      setIsEditingOpen(false)
       fetchData()
     } catch (e: any) {
       toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' })
@@ -203,10 +213,7 @@ export default function GerenciarCiclos() {
   const handleDelete = async () => {
     if (!deletingId) return
     try {
-      const { error } = await supabase
-        .from('ciclos_avaliacao' as any)
-        .delete()
-        .eq('id', deletingId)
+      const { error } = await supabase.from('ciclos_avaliacao').delete().eq('id', deletingId)
       if (error) throw error
       toast({ title: 'Ciclo removido', description: 'O ciclo foi excluído definitivamente.' })
       setDeleteOpen(false)
@@ -350,7 +357,7 @@ export default function GerenciarCiclos() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => setEditing(c)}
+                        onClick={() => handleEdit(c)}
                         className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
                       >
                         <Pencil className="h-4 w-4" />
@@ -375,99 +382,95 @@ export default function GerenciarCiclos() {
         </div>
       </CardContent>
 
-      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+      <Dialog open={isEditingOpen} onOpenChange={setIsEditingOpen}>
         <DialogContent className="max-w-[500px]">
           <DialogHeader>
             <DialogTitle className="text-[#ea5543]">
-              {editing?.id ? 'Editar Ciclo' : 'Novo Ciclo'}
+              {editing.id ? 'Editar Ciclo' : 'Novo Ciclo'}
             </DialogTitle>
             <DialogDescription>
               Configure os parâmetros base deste ciclo de avaliação.
             </DialogDescription>
           </DialogHeader>
 
-          {editing && (
-            <div className="grid gap-4 py-4">
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Nome do Ciclo <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                value={editing.nome || ''}
+                onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                placeholder="Ex: 30 Dias"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>
-                  Nome do Ciclo <span className="text-destructive">*</span>
+                  Tipo <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={editing.tipo || 'Normal'}
+                  onValueChange={(v: any) => setEditing({ ...editing, tipo: v })}
+                >
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Início Experiência">Início Experiência</SelectItem>
+                    <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>
+                  Duração em Dias <span className="text-destructive">*</span>
                 </Label>
                 <Input
-                  value={editing.nome}
-                  onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  placeholder="Ex: 30 Dias"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>
-                    Tipo <span className="text-destructive">*</span>
-                  </Label>
-                  <Select
-                    value={editing.tipo}
-                    onValueChange={(v: any) => setEditing({ ...editing, tipo: v })}
-                  >
-                    <SelectTrigger className="focus:ring-[#ea5543]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Início Experiência">Início Experiência</SelectItem>
-                      <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
-                      <SelectItem value="Normal">Normal</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>
-                    Duração em Dias <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={editing.dias || ''}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        dias: e.target.value ? Number(e.target.value) : 0,
-                      })
-                    }
-                    className="focus-visible:ring-[#ea5543]"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
-                <div className="space-y-0.5">
-                  <Label>Status do Ciclo</Label>
-                  <p className="text-sm text-muted-foreground">
-                    {editing.status === 'Ativo' ? 'Ativo no sistema' : 'Inativo no sistema'}
-                  </p>
-                </div>
-                <Switch
-                  checked={editing.status === 'Ativo'}
-                  onCheckedChange={(c) =>
-                    setEditing({ ...editing, status: c ? 'Ativo' : 'Inativo' })
+                  type="number"
+                  min="1"
+                  value={editing.dias || ''}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      dias: e.target.value ? Number(e.target.value) : 0,
+                    })
                   }
-                  className="data-[state=checked]:bg-[#ea5543]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Descrição (Opcional)</Label>
-                <Textarea
-                  value={editing.descricao || ''}
-                  onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
-                  className="focus-visible:ring-[#ea5543] resize-none"
-                  rows={3}
+                  className="focus-visible:ring-[#ea5543]"
                 />
               </div>
             </div>
-          )}
+
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+              <div className="space-y-0.5">
+                <Label>Status do Ciclo</Label>
+                <p className="text-sm text-muted-foreground">
+                  {editing.status === 'Ativo' ? 'Ativo no sistema' : 'Inativo no sistema'}
+                </p>
+              </div>
+              <Switch
+                checked={editing.status === 'Ativo'}
+                onCheckedChange={(c) => setEditing({ ...editing, status: c ? 'Ativo' : 'Inativo' })}
+                className="data-[state=checked]:bg-[#ea5543]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Descrição (Opcional)</Label>
+              <Textarea
+                value={editing.descricao || ''}
+                onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
+                className="focus-visible:ring-[#ea5543] resize-none"
+                rows={3}
+              />
+            </div>
+          </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>
+            <Button variant="outline" onClick={() => setIsEditingOpen(false)}>
               Cancelar
             </Button>
             <Button
