@@ -62,7 +62,7 @@ export default function Avaliacoes() {
   const [dimensoes, setDimensoes] = useState<any[]>([])
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
-  const [regras, setRegras] = useState<any[]>([])
+  const [ciclos, setCiclos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
@@ -81,12 +81,7 @@ export default function Avaliacoes() {
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', regraId: '' })
-
-  const getAvaliacaoCiclo = (av: any) => {
-    if (!av) return null
-    return av.regras_ciclos || regras.find((r) => r.id === av.regra_id) || { nome: av.ciclo }
-  }
+  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', cicloId: '' })
 
   useEffect(() => {
     if (profile) {
@@ -113,13 +108,13 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: regrasData } = await supabase
-        .from('regras_ciclos' as any)
+      const { data: ciclosData } = await supabase
+        .from('ciclos_avaliacao')
         .select('*')
         .eq('status', 'Ativo')
-        .order('dias', { ascending: true })
+        .order('nome')
 
-      if (regrasData) setRegras(regrasData)
+      if (ciclosData) setCiclos(ciclosData)
 
       const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
 
@@ -208,8 +203,7 @@ export default function Avaliacoes() {
         .select(`
           *,
           colaborador:colaborador_id(id, nome),
-          gestor:gestor_id(id, nome),
-          regras_ciclos (*)
+          gestor:gestor_id(id, nome)
         `)
         .order('created_at', { ascending: false })
 
@@ -382,7 +376,7 @@ export default function Avaliacoes() {
 
     const { data: hist } = await supabase
       .from('avaliacoes' as any)
-      .select('*, notas:respostas_avaliacao(*), regras_ciclos(*)')
+      .select('*, notas:respostas_avaliacao(*)')
       .eq('colaborador_id', avaliacao.colaborador_id)
       .eq('status', 'Concluído')
       .order('data_limite', { ascending: true })
@@ -506,7 +500,7 @@ export default function Avaliacoes() {
 
       const { data: hist } = await supabase
         .from('avaliacoes' as any)
-        .select('*, notas:respostas_avaliacao(*), regras_ciclos(*)')
+        .select('*, notas:respostas_avaliacao(*)')
         .eq('colaborador_id', updatedAv.colaborador_id)
         .eq('status', 'Concluído')
         .order('data_limite', { ascending: true })
@@ -518,7 +512,7 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.regraId) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.cicloId) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
@@ -533,19 +527,18 @@ export default function Avaliacoes() {
       return
     }
 
-    const selectedRegra = regras.find((r) => r.id === newEvaluation.regraId)
-    if (!selectedRegra) return
+    const selectedCiclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
+    if (!selectedCiclo) return
 
     try {
-      const days = selectedRegra.dias || 30
+      const days = selectedCiclo.dias || 30
       const dataLimite = new Date()
       dataLimite.setDate(dataLimite.getDate() + days)
 
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
         gestor_id: gestor.id,
-        ciclo: selectedRegra.nome,
-        regra_id: selectedRegra.id,
+        ciclo: selectedCiclo.nome,
         data_limite: dataLimite.toISOString().split('T')[0],
         status: 'Pendente',
         created_at: new Date().toISOString(),
@@ -559,7 +552,7 @@ export default function Avaliacoes() {
       })
 
       setIsCreateModalOpen(false)
-      setNewEvaluation({ colaboradorId: '', regraId: '' })
+      setNewEvaluation({ colaboradorId: '', cicloId: '' })
       fetchData()
     } catch (error) {
       toast({ title: 'Erro ao criar avaliação', variant: 'destructive' })
@@ -690,10 +683,8 @@ export default function Avaliacoes() {
         }
       })
 
-      const c = getAvaliacaoCiclo(av)
-
       return {
-        ciclo: c ? c.nome : av.ciclo,
+        ciclo: av.ciclo,
         data: new Date(av.data_limite).toLocaleDateString('pt-BR'),
         pontuacao: totalWeight > 0 ? Number((totalWeightedScore / totalWeight).toFixed(1)) : 0,
       }
@@ -743,9 +734,7 @@ export default function Avaliacoes() {
     const actualGestorId = actualGestor?.id
     if (filters.gestor !== 'all' && actualGestorId !== filters.gestor) return false
 
-    const c = getAvaliacaoCiclo(av)
-    const avCicloId = c ? c.id : av.ciclo
-    if (filters.ciclo !== 'all' && avCicloId !== filters.ciclo) return false
+    if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
 
     return true
   })
@@ -1080,10 +1069,7 @@ export default function Avaliacoes() {
               {(() => {
                 const uniqueCiclos = new Map()
                 avaliacoes.forEach((av) => {
-                  const c = getAvaliacaoCiclo(av)
-                  if (c) {
-                    uniqueCiclos.set(c.id || c.nome, { id: c.id || c.nome, label: c.nome })
-                  } else if (av.ciclo) {
+                  if (av.ciclo) {
                     uniqueCiclos.set(av.ciclo, { id: av.ciclo, label: av.ciclo })
                   }
                 })
@@ -1150,38 +1136,15 @@ export default function Avaliacoes() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {(() => {
-                          const c = getAvaliacaoCiclo(av)
-                          if (c) {
-                            return (
-                              <div className="flex flex-col items-start">
-                                <span className="font-medium text-slate-700 flex items-center gap-1.5">
-                                  {c.nome}
-                                  {av.ciclo_recorrente && (
-                                    <Repeat
-                                      className="w-3.5 h-3.5 text-[#ea5543]"
-                                      title="Ciclo Recorrente"
-                                    />
-                                  )}
-                                </span>
-                                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mt-0.5 font-semibold">
-                                  {c.status === 'Ativo' ? 'Regra Ativa' : c.status ? 'Inativo' : ''}
-                                </span>
-                              </div>
-                            )
-                          }
-                          return (
-                            <div className="flex items-center gap-1.5">
-                              {av.ciclo}
-                              {av.ciclo_recorrente && (
-                                <Repeat
-                                  className="w-3.5 h-3.5 text-[#ea5543]"
-                                  title="Ciclo Recorrente"
-                                />
-                              )}
-                            </div>
-                          )
-                        })()}
+                        <div className="flex items-center gap-1.5">
+                          {av.ciclo}
+                          {av.ciclo_recorrente && (
+                            <Repeat
+                              className="w-3.5 h-3.5 text-[#ea5543]"
+                              title="Ciclo Recorrente"
+                            />
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>{new Date(av.data_limite).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell>
@@ -1233,7 +1196,7 @@ export default function Avaliacoes() {
           <DialogHeader>
             <DialogTitle className="text-xl text-[#ea5543]">Criar Nova Avaliação</DialogTitle>
             <DialogDescription>
-              Preencha os dados para iniciar um novo ciclo de avaliação baseado em uma regra.
+              Preencha os dados para iniciar um novo ciclo de avaliação baseado em um ciclo ativo.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -1262,28 +1225,26 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
-                Regra de Ciclo <span className="text-[#ea5543]">*</span>
+                Ciclo <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
-                value={newEvaluation.regraId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, regraId: v })}
+                value={newEvaluation.cicloId}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, cicloId: v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione a regra" />
+                  <SelectValue placeholder="Selecione o ciclo" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>Regras Ativas</SelectLabel>
-                    {regras
-                      .filter((c) => c.status === 'Ativo')
-                      .map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.nome} ({c.dias} dias)
-                        </SelectItem>
-                      ))}
-                    {regras.filter((c) => c.status === 'Ativo').length === 0 && (
+                    <SelectLabel>Ciclos Ativos</SelectLabel>
+                    {ciclos.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome} ({c.dias} dias)
+                      </SelectItem>
+                    ))}
+                    {ciclos.length === 0 && (
                       <div className="p-2 text-sm text-muted-foreground text-center">
-                        Nenhuma regra ativa.
+                        Nenhum ciclo ativo.
                       </div>
                     )}
                   </SelectGroup>
@@ -1320,12 +1281,12 @@ export default function Avaliacoes() {
               <Input
                 disabled
                 value={(() => {
-                  if (!newEvaluation.regraId) return 'Selecione a regra'
-                  const regra = regras.find((r) => r.id === newEvaluation.regraId)
-                  if (!regra) return '-'
+                  if (!newEvaluation.cicloId) return 'Selecione o ciclo'
+                  const ciclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
+                  if (!ciclo) return '-'
 
                   const dt = new Date()
-                  dt.setDate(dt.getDate() + (regra.dias || 30))
+                  dt.setDate(dt.getDate() + (ciclo.dias || 30))
                   return dt.toLocaleDateString('pt-BR')
                 })()}
                 className="bg-slate-50"
@@ -1348,7 +1309,7 @@ export default function Avaliacoes() {
             <Button
               onClick={handleCreateEvaluation}
               disabled={
-                !newEvaluation.colaboradorId || !newEvaluation.regraId || !gestorForCreation
+                !newEvaluation.colaboradorId || !newEvaluation.cicloId || !gestorForCreation
               }
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
@@ -1401,25 +1362,7 @@ export default function Avaliacoes() {
                 <p className="text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5">
                   Gestor Responsável:{' '}
                   <strong>{getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}</strong>{' '}
-                  | Ciclo:{' '}
-                  <strong>
-                    {(() => {
-                      const c = getAvaliacaoCiclo(selectedAvaliacao)
-                      if (c) {
-                        if (c.status === 'Ativo') {
-                          return <span className="text-[#ea5543] font-bold">{c.nome}</span>
-                        } else {
-                          return (
-                            <span className="text-muted-foreground font-medium">
-                              {c.nome} {c.status ? '(Inativo)' : ''}
-                            </span>
-                          )
-                        }
-                      }
-                      return selectedAvaliacao?.ciclo || 'N/A'
-                    })()}
-                  </strong>{' '}
-                  | Data Limite:{' '}
+                  | Ciclo: <strong>{selectedAvaliacao?.ciclo || 'N/A'}</strong> | Data Limite:{' '}
                   <strong>
                     {selectedAvaliacao?.data_limite &&
                       new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}

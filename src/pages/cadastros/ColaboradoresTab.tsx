@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   User,
   AlertTriangle,
-  ArrowUpDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,7 +56,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 
@@ -149,9 +147,6 @@ type SetorHistory = {
   setor_id: string
   data_ingresso: string
   setores?: { id: string; nome: string }
-  regra_ciclo_id?: string | null
-  status_ciclo?: string
-  regras_ciclos?: { id: string; nome: string; descricao?: string | null; dias?: number } | null
 }
 
 export default function ColaboradoresTab() {
@@ -159,18 +154,12 @@ export default function ColaboradoresTab() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
-  const [regras, setRegras] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCargo, setFilterCargo] = useState('Todos')
   const [filterSetor, setFilterSetor] = useState('Todos')
-
-  const [sortConfig, setSortConfig] = useState<{
-    key: 'proxima_avaliacao'
-    direction: 'asc' | 'desc'
-  } | null>(null)
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
@@ -199,14 +188,13 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores, resRegras] = await Promise.all([
+    const [resColab, resCargos, resSetores] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status_ciclo, regra_ciclo_id, regras_ciclos(id, nome)),
-          proximas_avaliacoes(id, proxima_data_avaliacao, status, regra_id)
+          historico_setores(id, data_ingresso, setor_id, setores(id, nome))
         `)
         .order('nome'),
       supabase
@@ -215,11 +203,6 @@ export default function ColaboradoresTab() {
         .eq('ativo', true)
         .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
-      supabase
-        .from('regras_ciclos')
-        .select('id, nome, descricao, dias')
-        .eq('status', 'Ativo')
-        .order('nome'),
     ])
 
     if (resColab.error) {
@@ -245,27 +228,16 @@ export default function ColaboradoresTab() {
 
         const latestSetor = sortedSetores[0] || null
 
-        // Fetch the active evaluation date from proximas_avaliacoes synced by Edge Function
-        let pendingEvaluation = null
-        if (latestSetor && latestSetor.status_ciclo === 'Ativo' && latestSetor.regra_ciclo_id) {
-          pendingEvaluation =
-            (c.proximas_avaliacoes || []).find(
-              (p: any) => p.regra_id === latestSetor.regra_ciclo_id,
-            ) || (c.proximas_avaliacoes || [])[0]
-        }
-
         return {
           ...c,
           latestCargo: sortedCargos[0] || null,
           latestSetor,
-          nextEvaluation: pendingEvaluation || null,
         }
       })
       setColaboradores(mapped)
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
-    if (resRegras.data) setRegras(resRegras.data)
 
     setLoading(false)
   }
@@ -292,7 +264,7 @@ export default function ColaboradoresTab() {
     setLoadingSetorHist(true)
     const { data: dSetores } = await supabase
       .from('historico_setores')
-      .select('*, setores(id, nome), regras_ciclos(id, nome, descricao, dias)')
+      .select('*, setores(id, nome)')
       .eq('colaborador_id', colaboradorId)
       .order('data_ingresso', { ascending: false })
     if (dSetores) setSetorHistories(dSetores as any)
@@ -353,36 +325,6 @@ export default function ColaboradoresTab() {
       return matchSearch && matchCargo && matchSetor
     })
   }, [colaboradores, searchTerm, filterCargo, filterSetor])
-
-  const sortedAndFiltered = useMemo(() => {
-    let result = [...filtered]
-    if (sortConfig?.key === 'proxima_avaliacao') {
-      result.sort((a, b) => {
-        const isCycleActiveA = a.latestSetor?.status_ciclo === 'Ativo'
-        const hasRuleA = !!a.latestSetor?.regra_ciclo_id
-        const valA =
-          isCycleActiveA && hasRuleA && a.nextEvaluation?.proxima_data_avaliacao
-            ? a.nextEvaluation.proxima_data_avaliacao
-            : null
-
-        const isCycleActiveB = b.latestSetor?.status_ciclo === 'Ativo'
-        const hasRuleB = !!b.latestSetor?.regra_ciclo_id
-        const valB =
-          isCycleActiveB && hasRuleB && b.nextEvaluation?.proxima_data_avaliacao
-            ? b.nextEvaluation.proxima_data_avaliacao
-            : null
-
-        if (valA === valB) return 0
-        if (valA === null) return 1
-        if (valB === null) return -1
-
-        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1
-        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1
-        return 0
-      })
-    }
-    return result
-  }, [filtered, sortConfig])
 
   const openDialog = (colab?: any) => {
     setActiveTab('details')
@@ -632,14 +574,10 @@ export default function ColaboradoresTab() {
   }
 
   const handleSaveSetorHist = async () => {
-    if (
-      !setorHistFormData.data_ingresso ||
-      !setorHistFormData.regra_ciclo_id ||
-      !setorHistFormData.setor_id
-    ) {
+    if (!setorHistFormData.data_ingresso || !setorHistFormData.setor_id) {
       toast({
         title: 'Atenção',
-        description: 'Data de Ingresso, Regra e Setor são obrigatórios.',
+        description: 'Data de Ingresso e Setor são obrigatórios.',
         variant: 'destructive',
       })
       return
@@ -664,22 +602,6 @@ export default function ColaboradoresTab() {
       colaborador_id: formData.id!,
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
-      regra_ciclo_id: setorHistFormData.regra_ciclo_id,
-      status_ciclo: setorHistFormData.status_ciclo || 'Ativo',
-    }
-
-    if (payload.status_ciclo === 'Ativo') {
-      let query = supabase
-        .from('historico_setores')
-        .update({ status_ciclo: 'Inativo' })
-        .eq('colaborador_id', formData.id!)
-        .eq('status_ciclo', 'Ativo')
-
-      if (setorHistFormData.id) {
-        query = query.neq('id', setorHistFormData.id)
-      }
-
-      await query
     }
 
     if (setorHistFormData.id) {
@@ -768,7 +690,7 @@ export default function ColaboradoresTab() {
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <div className="overflow-x-auto min-h-[400px]">
-          <Table className="min-w-[1100px]">
+          <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280]">Nome</TableHead>
@@ -776,21 +698,7 @@ export default function ColaboradoresTab() {
                 <TableHead className="text-[#6b7280]">E-mail</TableHead>
                 <TableHead className="text-[#6b7280]">Telefone</TableHead>
                 <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
-                <TableHead className="text-[#6b7280]">Setor / Regra</TableHead>
-                <TableHead className="text-[#6b7280]">
-                  <div
-                    className="flex items-center gap-1 cursor-pointer hover:text-[#ea5543] select-none transition-colors"
-                    onClick={() => {
-                      setSortConfig((current) => ({
-                        key: 'proxima_avaliacao',
-                        direction: current?.direction === 'asc' ? 'desc' : 'asc',
-                      }))
-                    }}
-                  >
-                    Próxima Avaliação
-                    <ArrowUpDown className="h-3.5 w-3.5" />
-                  </div>
-                </TableHead>
+                <TableHead className="text-[#6b7280]">Setor</TableHead>
                 <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
                 <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
               </TableRow>
@@ -798,21 +706,21 @@ export default function ColaboradoresTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-48 text-center">
+                  <TableCell colSpan={8} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando colaboradores...</span>
                     </div>
                   </TableCell>
                 </TableRow>
-              ) : sortedAndFiltered.length === 0 ? (
+              ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
+                  <TableCell colSpan={8} className="text-center py-8 text-[#6b7280]">
                     Nenhum colaborador encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
               ) : (
-                sortedAndFiltered.map((emp) => (
+                filtered.map((emp) => (
                   <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -846,55 +754,9 @@ export default function ColaboradoresTab() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium text-foreground">
-                          {emp.latestSetor?.setores?.nome || '-'}
-                        </span>
-                        {emp.latestSetor?.regras_ciclos?.nome && (
-                          <span className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${emp.latestSetor?.status_ciclo === 'Ativo' ? 'bg-[#ea5543]' : 'bg-muted-foreground'}`}
-                            ></span>
-                            {emp.latestSetor.regras_ciclos.nome}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {(() => {
-                        const isCycleActive = emp.latestSetor?.status_ciclo === 'Ativo'
-                        const hasRule = !!emp.latestSetor?.regra_ciclo_id
-                        const evalDateStr = emp.nextEvaluation?.proxima_data_avaliacao
-
-                        if (!hasRule || !isCycleActive) {
-                          return (
-                            <span className="text-muted-foreground text-xs font-medium px-2 py-1 bg-muted/50 rounded-md">
-                              Sem ciclo
-                            </span>
-                          )
-                        }
-
-                        if (!evalDateStr) {
-                          return <span className="text-muted-foreground text-sm">-</span>
-                        }
-
-                        const d = new Date()
-                        const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                        const isOverdueOrToday = evalDateStr <= todayStr
-
-                        return (
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-sm font-medium ${isOverdueOrToday ? 'text-[#ea5543]' : 'text-foreground'}`}
-                            >
-                              {formatDate(evalDateStr)}
-                            </span>
-                            {isOverdueOrToday && (
-                              <AlertTriangle className="h-4 w-4 text-[#ea5543]" />
-                            )}
-                          </div>
-                        )
-                      })()}
+                      <span className="text-sm font-medium text-foreground">
+                        {emp.latestSetor?.setores?.nome || '-'}
+                      </span>
                     </TableCell>
                     <TableCell>
                       {emp.eh_gestor ? (
@@ -1386,8 +1248,6 @@ export default function ColaboradoresTab() {
                           setSetorHistFormData({
                             data_ingresso: '',
                             setor_id: '',
-                            regra_ciclo_id: '',
-                            status_ciclo: 'Ativo',
                           })
                           setIsSetorHistDialogOpen(true)
                         }}
@@ -1403,8 +1263,6 @@ export default function ColaboradoresTab() {
                           <TableRow>
                             <TableHead className="font-medium">Data de Ingresso</TableHead>
                             <TableHead className="font-medium">Setor</TableHead>
-                            <TableHead className="font-medium">Regra de Ciclo</TableHead>
-                            <TableHead className="font-medium">Status</TableHead>
                             <TableHead className="font-medium text-right w-[100px]">
                               Ações
                             </TableHead>
@@ -1413,14 +1271,14 @@ export default function ColaboradoresTab() {
                         <TableBody>
                           {loadingSetorHist ? (
                             <TableRow>
-                              <TableCell colSpan={5} className="h-24 text-center">
+                              <TableCell colSpan={3} className="h-24 text-center">
                                 <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
                               </TableCell>
                             </TableRow>
                           ) : setorHistories.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={5}
+                                colSpan={3}
                                 className="text-center py-8 text-muted-foreground"
                               >
                                 Nenhum histórico de setor registrado.
@@ -1436,36 +1294,6 @@ export default function ColaboradoresTab() {
                                   {formatDate(hist.data_ingresso)}
                                 </TableCell>
                                 <TableCell>{hist.setores?.nome || '-'}</TableCell>
-                                <TableCell>
-                                  <div className="flex flex-col">
-                                    <span>{hist.regras_ciclos?.nome || '-'}</span>
-                                  </div>
-                                </TableCell>
-                                <TableCell>
-                                  {hist.status_ciclo === 'Ativo' || !hist.status_ciclo ? (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium cursor-help">
-                                          <span className="relative flex h-2 w-2 mr-1.5">
-                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ea5543] opacity-75"></span>
-                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ea5543]"></span>
-                                          </span>
-                                          Ativo
-                                        </Badge>
-                                      </TooltipTrigger>
-                                      <TooltipContent className="bg-[#ea5543] text-white border-none">
-                                        <p>Regra de avaliação atualmente vigente</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  ) : (
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-muted-foreground border-none shadow-none font-medium"
-                                    >
-                                      Inativo
-                                    </Badge>
-                                  )}
-                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                                     <Button
@@ -1786,52 +1614,6 @@ export default function ColaboradoresTab() {
             </div>
             <div className="space-y-2">
               <Label>
-                Regra de Ciclo de Avaliação <span className="text-[#ea5543]">*</span>
-              </Label>
-              <Select
-                value={setorHistFormData.regra_ciclo_id || ''}
-                onValueChange={(v) =>
-                  setSetorHistFormData({
-                    ...setorHistFormData,
-                    regra_ciclo_id: v,
-                  })
-                }
-              >
-                <SelectTrigger className="focus:ring-[#ea5543] h-auto min-h-10 py-2 text-left">
-                  <SelectValue placeholder="Selecione uma regra">
-                    {setorHistFormData.regra_ciclo_id &&
-                    regras.find((r) => r.id === setorHistFormData.regra_ciclo_id) ? (
-                      <span className="font-medium text-foreground">
-                        {regras.find((r) => r.id === setorHistFormData.regra_ciclo_id)?.nome}
-                      </span>
-                    ) : (
-                      'Selecione uma regra'
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {regras.map((r) => (
-                    <SelectItem key={r.id} value={r.id} className="py-2">
-                      <div className="flex flex-col items-start gap-0.5 text-left">
-                        <span className="font-medium leading-none">{r.nome}</span>
-                        {r.descricao && (
-                          <span className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                            {r.descricao}
-                          </span>
-                        )}
-                      </div>
-                    </SelectItem>
-                  ))}
-                  {regras.length === 0 && (
-                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                      Nenhuma regra ativa encontrada.
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>
                 Setor <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
@@ -1850,25 +1632,6 @@ export default function ColaboradoresTab() {
                 </SelectContent>
               </Select>
             </div>
-            {setorHistFormData.id && (
-              <div className="space-y-2">
-                <Label>Status do Ciclo</Label>
-                <Select
-                  value={setorHistFormData.status_ciclo || 'Ativo'}
-                  onValueChange={(v) =>
-                    setSetorHistFormData({ ...setorHistFormData, status_ciclo: v })
-                  }
-                >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Ativo">Ativo</SelectItem>
-                    <SelectItem value="Inativo">Inativo</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
           </div>
           <DialogFooter>
             <Button
