@@ -212,8 +212,7 @@ export default function ColaboradoresTab() {
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, regra_necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
           historico_setores(id, data_ingresso, setor_id, status, regra_necessita_experiencia, setores(id, nome)),
-          agendamentos_recorrentes(proxima_data_avaliacao, ciclo_nome, status),
-          avaliacoes!avaliacoes_colaborador_id_fkey(data_limite, ciclo, status)
+          rastreamento_avaliacoes(proxima_data_avaliacao, tipo_ciclo, status)
         `)
         .order('nome'),
       supabase
@@ -250,35 +249,20 @@ export default function ColaboradoresTab() {
         const activeSetor =
           sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
-        const pendingAvals = (c.avaliacoes || []).filter((a: any) => a.status === 'Pendente')
-        const activeAgends = (c.agendamentos_recorrentes || []).filter(
-          (a: any) => a.status === 'Ativo',
-        )
+        const rastreamentos = (c.rastreamento_avaliacoes || [])
+          .filter((r: any) => r.status === 'Pendente' && r.proxima_data_avaliacao)
+          .sort((a: any, b: any) =>
+            a.proxima_data_avaliacao.localeCompare(b.proxima_data_avaliacao),
+          )
 
-        let nextEvalDate = null
-        let nextEvalCycle = null
-
-        const allDates = [
-          ...pendingAvals.map((a: any) => ({ date: a.data_limite, cycle: a.ciclo })),
-          ...activeAgends.map((a: any) => ({
-            date: a.proxima_data_avaliacao,
-            cycle: a.ciclo_nome,
-          })),
-        ]
-          .filter((d) => d.date)
-          .sort((a, b) => a.date.localeCompare(b.date))
-
-        if (allDates.length > 0) {
-          nextEvalDate = allDates[0].date
-          nextEvalCycle = allDates[0].cycle
-        }
+        const nextEval = rastreamentos[0] || null
 
         return {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
-          nextEvaluationDate: nextEvalDate,
-          nextEvaluationCycle: nextEvalCycle,
+          nextEvaluationDate: nextEval?.proxima_data_avaliacao || null,
+          nextEvaluationCycle: nextEval?.tipo_ciclo || null,
         }
       })
       setColaboradores(mapped)
