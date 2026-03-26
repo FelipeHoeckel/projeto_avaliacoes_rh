@@ -1,9 +1,21 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Plus, Pencil, Loader2, Trash2, Filter, Clock, LayoutList } from 'lucide-react'
+import {
+  Plus,
+  Pencil,
+  Loader2,
+  Trash2,
+  Filter,
+  Clock,
+  LayoutList,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -47,7 +59,7 @@ interface Ciclo {
   nome: string
   tipo: string
   dias: number
-  status: 'Ativo' | 'Inativo'
+  status: string
   descricao: string | null
 }
 
@@ -59,6 +71,12 @@ export default function GerenciarCiclos() {
 
   const [editing, setEditing] = useState<Ciclo | null>(null)
   const [filterStatus, setFilterStatus] = useState<string>('Todos')
+  const [filterTipo, setFilterTipo] = useState<string>('Todos')
+  const [sortConfig, setSortConfig] = useState<{
+    key: keyof Ciclo
+    direction: 'asc' | 'desc'
+  } | null>(null)
+
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -85,7 +103,6 @@ export default function GerenciarCiclos() {
   useEffect(() => {
     fetchData()
 
-    // Realtime subscription to keep the list updated automatically
     const subscription = supabase
       .channel('ciclos_changes')
       .on(
@@ -100,12 +117,46 @@ export default function GerenciarCiclos() {
     }
   }, [fetchData])
 
-  const filteredCiclos = useMemo(() => {
-    return ciclos.filter((c) => filterStatus === 'Todos' || c.status === filterStatus)
-  }, [ciclos, filterStatus])
+  const filteredAndSortedCiclos = useMemo(() => {
+    let result = ciclos.filter((c) => {
+      const matchStatus = filterStatus === 'Todos' || c.status === filterStatus
+      const matchTipo = filterTipo === 'Todos' || c.tipo === filterTipo
+      return matchStatus && matchTipo
+    })
+
+    if (sortConfig) {
+      result.sort((a, b) => {
+        const aVal = a[sortConfig.key] ?? ''
+        const bVal = b[sortConfig.key] ?? ''
+        if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1
+        if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1
+        return 0
+      })
+    }
+
+    return result
+  }, [ciclos, filterStatus, filterTipo, sortConfig])
 
   const handleNew = () => {
     setEditing({ id: '', nome: '', tipo: 'Normal', dias: 30, status: 'Ativo', descricao: '' })
+  }
+
+  const requestSort = (key: keyof Ciclo) => {
+    let direction: 'asc' | 'desc' = 'asc'
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc'
+    }
+    setSortConfig({ key, direction })
+  }
+
+  const getSortIcon = (key: keyof Ciclo) => {
+    if (!sortConfig || sortConfig.key !== key) {
+      return <ArrowUpDown className="w-3 h-3 text-muted-foreground ml-1" />
+    }
+    if (sortConfig.direction === 'asc') {
+      return <ArrowUp className="w-3 h-3 text-[#ea5543] ml-1" />
+    }
+    return <ArrowDown className="w-3 h-3 text-[#ea5543] ml-1" />
   }
 
   const handleSave = async () => {
@@ -169,7 +220,7 @@ export default function GerenciarCiclos() {
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
         <div>
-          <CardTitle className="text-xl text-[#ea5543]">Ciclos Independentes</CardTitle>
+          <CardTitle className="text-xl text-[#ea5543]">Ciclos de Avaliação</CardTitle>
           <CardDescription>
             Crie blocos de avaliação isolados para compor suas regras e fluxos.
           </CardDescription>
@@ -182,28 +233,63 @@ export default function GerenciarCiclos() {
         </Button>
       </CardHeader>
       <CardContent className="px-0 md:px-6 space-y-4">
-        <div className="flex items-center gap-2 w-full sm:w-[200px] px-4 md:px-0">
-          <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="focus:ring-[#ea5543]">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Todos">Todos os Status</SelectItem>
-              <SelectItem value="Ativo">Ativos</SelectItem>
-              <SelectItem value="Inativo">Inativos</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+            <Select value={filterTipo} onValueChange={setFilterTipo}>
+              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[200px]">
+                <SelectValue placeholder="Tipo de Ciclo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos os Tipos</SelectItem>
+                <SelectItem value="Início Experiência">Início Experiência</SelectItem>
+                <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
+                <SelectItem value="Normal">Normal</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-full sm:w-auto">
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[200px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Todos">Todos os Status</SelectItem>
+                <SelectItem value="Ativo">Ativos</SelectItem>
+                <SelectItem value="Inativo">Inativos</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
           <Table className="min-w-[800px]">
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead>Nome e Descrição</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Duração</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => requestSort('nome')}
+                >
+                  <div className="flex items-center">Nome e Descrição {getSortIcon('nome')}</div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => requestSort('tipo')}
+                >
+                  <div className="flex items-center">Tipo {getSortIcon('tipo')}</div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => requestSort('dias')}
+                >
+                  <div className="flex items-center">Duração {getSortIcon('dias')}</div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => requestSort('status')}
+                >
+                  <div className="flex items-center">Status {getSortIcon('status')}</div>
+                </TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -214,14 +300,14 @@ export default function GerenciarCiclos() {
                     <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
-              ) : filteredCiclos.length === 0 ? (
+              ) : filteredAndSortedCiclos.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     Nenhum ciclo encontrado.
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredCiclos.map((c) => (
+                filteredAndSortedCiclos.map((c) => (
                   <TableRow key={c.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell>
                       <div className="flex flex-col">
@@ -237,13 +323,13 @@ export default function GerenciarCiclos() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5 text-sm text-foreground">
+                      <div className="flex items-center gap-1.5 text-sm text-foreground whitespace-nowrap">
                         <LayoutList className="w-4 h-4 text-muted-foreground" />
                         {c.tipo}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5 text-foreground font-medium">
+                      <div className="flex items-center gap-1.5 text-foreground font-medium whitespace-nowrap">
                         <Clock className="w-4 h-4 text-[#ea5543]" />
                         {c.dias} dias
                       </div>
@@ -293,7 +379,7 @@ export default function GerenciarCiclos() {
         <DialogContent className="max-w-[500px]">
           <DialogHeader>
             <DialogTitle className="text-[#ea5543]">
-              {editing?.id ? 'Editar Ciclo' : 'Novo Ciclo Independente'}
+              {editing?.id ? 'Editar Ciclo' : 'Novo Ciclo'}
             </DialogTitle>
             <DialogDescription>
               Configure os parâmetros base deste ciclo de avaliação.
@@ -327,9 +413,9 @@ export default function GerenciarCiclos() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Normal">Normal</SelectItem>
-                      <SelectItem value="Experiência">Experiência</SelectItem>
+                      <SelectItem value="Início Experiência">Início Experiência</SelectItem>
                       <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
+                      <SelectItem value="Normal">Normal</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -352,24 +438,20 @@ export default function GerenciarCiclos() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2 col-span-2 sm:col-span-1">
-                  <Label>
-                    Status <span className="text-destructive">*</span>
-                  </Label>
-                  <Select
-                    value={editing.status}
-                    onValueChange={(v: any) => setEditing({ ...editing, status: v })}
-                  >
-                    <SelectTrigger className="focus:ring-[#ea5543]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Ativo">Ativo</SelectItem>
-                      <SelectItem value="Inativo">Inativo</SelectItem>
-                    </SelectContent>
-                  </Select>
+              <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+                <div className="space-y-0.5">
+                  <Label>Status do Ciclo</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {editing.status === 'Ativo' ? 'Ativo no sistema' : 'Inativo no sistema'}
+                  </p>
                 </div>
+                <Switch
+                  checked={editing.status === 'Ativo'}
+                  onCheckedChange={(c) =>
+                    setEditing({ ...editing, status: c ? 'Ativo' : 'Inativo' })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543]"
+                />
               </div>
 
               <div className="space-y-2">
@@ -405,8 +487,7 @@ export default function GerenciarCiclos() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Ciclo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Deseja remover este ciclo? Verifique se ele não está sendo utilizado em alguma regra
-              de avaliação.
+              Deseja remover este ciclo? Esta ação não poderá ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
