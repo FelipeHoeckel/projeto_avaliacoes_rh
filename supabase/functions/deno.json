@@ -5,8 +5,9 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "manage-history": 1,
-    "process-new-hire": 3,
-    "process-sector-change": 2,
-    "process-function-change": 1
+    "process-new-hire": 4,
+    "process-sector-change": 3,
+    "process-function-change": 2,
+    "trigger-evaluations": 1
   }
 }
