@@ -149,7 +149,7 @@ type CargoHistory = {
   descritivo_funcao_id: string
   data_ingresso: string
   status?: string
-  regra_necessita_experiencia?: boolean
+  necessita_experiencia?: boolean
   descritivos_funcao?: { id: string; nome: string; eh_cargo_gestao: boolean }
 }
 
@@ -159,7 +159,7 @@ type SetorHistory = {
   setor_id: string
   data_ingresso: string
   status?: string
-  regra_necessita_experiencia?: boolean
+  necessita_experiencia?: boolean
   setores?: { id: string; nome: string }
 }
 
@@ -210,8 +210,8 @@ export default function ColaboradoresTab() {
         .from('colaboradores')
         .select(`
           *,
-          historico_cargos(id, data_ingresso, descritivo_funcao_id, status, regra_necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status, regra_necessita_experiencia, setores(id, nome)),
+          historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
+          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome)),
           proximas_avaliacoes(proxima_data_avaliacao, status)
         `)
         .order('nome'),
@@ -613,8 +613,7 @@ export default function ColaboradoresTab() {
       data_ingresso: cargoHistFormData.data_ingresso,
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
       status: cargoHistFormData.status || 'Ativo',
-      regra_necessita_experiencia: cargoHistFormData.regra_necessita_experiencia || false,
-      necessita_experiencia: cargoHistFormData.regra_necessita_experiencia || false, // mantendo ambos atualizados por segurança
+      necessita_experiencia: cargoHistFormData.necessita_experiencia || false,
     }
     if (cargoHistFormData.id) {
       payload.id = cargoHistFormData.id
@@ -689,8 +688,7 @@ export default function ColaboradoresTab() {
       data_ingresso: setorHistFormData.data_ingresso,
       setor_id: setorHistFormData.setor_id,
       status: setorHistFormData.status || 'Ativo',
-      regra_necessita_experiencia: setorHistFormData.regra_necessita_experiencia || false,
-      necessita_experiencia: setorHistFormData.regra_necessita_experiencia || false, // mantendo ambos atualizados por segurança
+      necessita_experiencia: setorHistFormData.necessita_experiencia || false,
     }
     if (setorHistFormData.id) {
       payload.id = setorHistFormData.id
@@ -1292,7 +1290,7 @@ export default function ColaboradoresTab() {
                             data_ingresso: '',
                             descritivo_funcao_id: '',
                             status: 'Ativo',
-                            regra_necessita_experiencia: false,
+                            necessita_experiencia: false,
                           })
                           setIsCargoHistDialogOpen(true)
                         }}
@@ -1342,7 +1340,7 @@ export default function ColaboradoresTab() {
                                 </TableCell>
                                 <TableCell>{hist.descritivos_funcao?.nome || '-'}</TableCell>
                                 <TableCell>
-                                  {hist.regra_necessita_experiencia ? (
+                                  {hist.necessita_experiencia ? (
                                     <Badge
                                       variant="outline"
                                       className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
@@ -1376,8 +1374,8 @@ export default function ColaboradoresTab() {
                                       onClick={() => {
                                         setCargoHistFormData({
                                           ...hist,
-                                          regra_necessita_experiencia:
-                                            hist.regra_necessita_experiencia || false,
+                                          necessita_experiencia:
+                                            hist.necessita_experiencia || false,
                                         })
                                         setIsCargoHistDialogOpen(true)
                                       }}
@@ -1432,7 +1430,7 @@ export default function ColaboradoresTab() {
                             data_ingresso: '',
                             setor_id: '',
                             status: 'Ativo',
-                            regra_necessita_experiencia: false,
+                            necessita_experiencia: false,
                           })
                           setIsSetorHistDialogOpen(true)
                         }}
@@ -1482,7 +1480,7 @@ export default function ColaboradoresTab() {
                                 </TableCell>
                                 <TableCell>{hist.setores?.nome || '-'}</TableCell>
                                 <TableCell>
-                                  {hist.regra_necessita_experiencia ? (
+                                  {hist.necessita_experiencia ? (
                                     <Badge
                                       variant="outline"
                                       className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
@@ -1516,8 +1514,8 @@ export default function ColaboradoresTab() {
                                       onClick={() => {
                                         setSetorHistFormData({
                                           ...hist,
-                                          regra_necessita_experiencia:
-                                            hist.regra_necessita_experiencia || false,
+                                          necessita_experiencia:
+                                            hist.necessita_experiencia || false,
                                         })
                                         setIsSetorHistDialogOpen(true)
                                       }}
@@ -1784,9 +1782,9 @@ export default function ColaboradoresTab() {
               <div className="flex items-center space-x-3">
                 <Switch
                   id="nec_exp_cargo"
-                  checked={!!cargoHistFormData.regra_necessita_experiencia}
+                  checked={!!cargoHistFormData.necessita_experiencia}
                   onCheckedChange={(c) =>
-                    setCargoHistFormData({ ...cargoHistFormData, regra_necessita_experiencia: c })
+                    setCargoHistFormData({ ...cargoHistFormData, necessita_experiencia: c })
                   }
                   className="data-[state=checked]:bg-[#ea5543]"
                 />
@@ -1909,9 +1907,9 @@ export default function ColaboradoresTab() {
               <div className="flex items-center space-x-3">
                 <Switch
                   id="nec_exp_setor"
-                  checked={!!setorHistFormData.regra_necessita_experiencia}
+                  checked={!!setorHistFormData.necessita_experiencia}
                   onCheckedChange={(c) =>
-                    setSetorHistFormData({ ...setorHistFormData, regra_necessita_experiencia: c })
+                    setSetorHistFormData({ ...setorHistFormData, necessita_experiencia: c })
                   }
                   className="data-[state=checked]:bg-[#ea5543]"
                 />
