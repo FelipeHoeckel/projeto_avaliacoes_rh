@@ -4,10 +4,6 @@
     "manage-users": 1,
     "notify-deadlines": 4,
     "process-notifications": 2,
-    "manage-history": 1,
-    "process-new-hire": 5,
-    "process-sector-change": 4,
-    "process-function-change": 3,
-    "trigger-evaluations": 1
+    "manage-history": 5
   }
 }

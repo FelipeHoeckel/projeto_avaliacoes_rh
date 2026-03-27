@@ -212,7 +212,7 @@ export default function ColaboradoresTab() {
           *,
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, regra_necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
           historico_setores(id, data_ingresso, setor_id, status, regra_necessita_experiencia, setores(id, nome)),
-          rastreamento_avaliacoes(proxima_data_avaliacao, tipo_ciclo, status)
+          proximas_avaliacoes(proxima_data_avaliacao, status)
         `)
         .order('nome'),
       supabase
@@ -249,7 +249,7 @@ export default function ColaboradoresTab() {
         const activeSetor =
           sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
-        const rastreamentos = (c.rastreamento_avaliacoes || [])
+        const rastreamentos = (c.proximas_avaliacoes || [])
           .filter((r: any) => r.status === 'Pendente' && r.proxima_data_avaliacao)
           .sort((a: any, b: any) =>
             a.proxima_data_avaliacao.localeCompare(b.proxima_data_avaliacao),
@@ -262,7 +262,7 @@ export default function ColaboradoresTab() {
           latestCargo: activeCargo,
           latestSetor: activeSetor,
           nextEvaluationDate: nextEval?.proxima_data_avaliacao || null,
-          nextEvaluationCycle: nextEval?.tipo_ciclo || null,
+          nextEvaluationCycle: null,
         }
       })
       setColaboradores(mapped)

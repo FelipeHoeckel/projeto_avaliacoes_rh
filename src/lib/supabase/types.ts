@@ -100,9 +100,11 @@ export type Database = {
           created_at: string
           data_limite: string
           data_ultima_edicao: string | null
+          data_vencimento: string | null
           gestor_id: string | null
           id: string
           status: string
+          tipo_ciclo: string | null
         }
         Insert: {
           ciclo: string
@@ -111,9 +113,11 @@ export type Database = {
           created_at?: string
           data_limite: string
           data_ultima_edicao?: string | null
+          data_vencimento?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
+          tipo_ciclo?: string | null
         }
         Update: {
           ciclo?: string
@@ -122,9 +126,11 @@ export type Database = {
           created_at?: string
           data_limite?: string
           data_ultima_edicao?: string | null
+          data_vencimento?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
+          tipo_ciclo?: string | null
         }
         Relationships: [
           {
@@ -145,33 +151,36 @@ export type Database = {
       }
       ciclos_avaliacao: {
         Row: {
-          data_atualizacao: string
-          data_criacao: string
-          descricao: string | null
+          ativo: boolean
+          created_at: string
+          data_atualizacao: string | null
+          data_criacao: string | null
           dias: number
           id: string
           nome: string
-          status: string
+          status: string | null
           tipo: string
         }
         Insert: {
-          data_atualizacao?: string
-          data_criacao?: string
-          descricao?: string | null
-          dias: number
+          ativo?: boolean
+          created_at?: string
+          data_atualizacao?: string | null
+          data_criacao?: string | null
+          dias?: number
           id?: string
           nome: string
-          status?: string
+          status?: string | null
           tipo: string
         }
         Update: {
-          data_atualizacao?: string
-          data_criacao?: string
-          descricao?: string | null
+          ativo?: boolean
+          created_at?: string
+          data_atualizacao?: string | null
+          data_criacao?: string | null
           dias?: number
           id?: string
           nome?: string
-          status?: string
+          status?: string | null
           tipo?: string
         }
         Relationships: []
@@ -413,7 +422,6 @@ export type Database = {
           descritivo_funcao_id: string
           id: string
           necessita_experiencia: boolean
-          regra_necessita_experiencia: boolean
           status: string
         }
         Insert: {
@@ -423,7 +431,6 @@ export type Database = {
           descritivo_funcao_id: string
           id?: string
           necessita_experiencia?: boolean
-          regra_necessita_experiencia?: boolean
           status?: string
         }
         Update: {
@@ -433,7 +440,6 @@ export type Database = {
           descritivo_funcao_id?: string
           id?: string
           necessita_experiencia?: boolean
-          regra_necessita_experiencia?: boolean
           status?: string
         }
         Relationships: [
@@ -495,7 +501,6 @@ export type Database = {
           data_ingresso: string
           id: string
           necessita_experiencia: boolean
-          regra_necessita_experiencia: boolean
           setor_id: string
           status: string
         }
@@ -505,7 +510,6 @@ export type Database = {
           data_ingresso: string
           id?: string
           necessita_experiencia?: boolean
-          regra_necessita_experiencia?: boolean
           setor_id: string
           status?: string
         }
@@ -515,7 +519,6 @@ export type Database = {
           data_ingresso?: string
           id?: string
           necessita_experiencia?: boolean
-          regra_necessita_experiencia?: boolean
           setor_id?: string
           status?: string
         }
@@ -762,47 +765,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
-            columns: ['colaborador_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      rastreamento_avaliacoes: {
-        Row: {
-          colaborador_id: string
-          data_atualizacao: string
-          data_criacao: string
-          data_referencia: string
-          id: string
-          proxima_data_avaliacao: string
-          status: string
-          tipo_ciclo: string
-        }
-        Insert: {
-          colaborador_id: string
-          data_atualizacao?: string
-          data_criacao?: string
-          data_referencia: string
-          id?: string
-          proxima_data_avaliacao: string
-          status?: string
-          tipo_ciclo: string
-        }
-        Update: {
-          colaborador_id?: string
-          data_atualizacao?: string
-          data_criacao?: string
-          data_referencia?: string
-          id?: string
-          proxima_data_avaliacao?: string
-          status?: string
-          tipo_ciclo?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'rastreamento_avaliacoes_colaborador_id_fkey'
             columns: ['colaborador_id']
             isOneToOne: false
             referencedRelation: 'colaboradores'
@@ -1119,15 +1081,18 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   data_ultima_edicao: timestamp with time zone (nullable)
 //   ciclo_recorrente: boolean (not null, default: false)
+//   tipo_ciclo: character varying (nullable)
+//   data_vencimento: date (nullable)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
 //   tipo: character varying (not null)
-//   dias: integer (not null)
-//   descricao: text (nullable)
-//   status: character varying (not null, default: 'Ativo'::character varying)
-//   data_criacao: timestamp with time zone (not null, default: now())
-//   data_atualizacao: timestamp with time zone (not null, default: now())
+//   dias: integer (not null, default: 0)
+//   ativo: boolean (not null, default: true)
+//   created_at: timestamp with time zone (not null, default: now())
+//   status: character varying (nullable, default: 'Ativo'::character varying)
+//   data_criacao: timestamp with time zone (nullable, default: now())
+//   data_atualizacao: timestamp with time zone (nullable, default: now())
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1185,7 +1150,6 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
-//   regra_necessita_experiencia: boolean (not null, default: false)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1201,7 +1165,6 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
-//   regra_necessita_experiencia: boolean (not null, default: false)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1247,15 +1210,6 @@ export const Constants = {
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   data_criacao: timestamp with time zone (not null, default: now())
 //   data_atualizacao: timestamp with time zone (not null, default: now())
-// Table: rastreamento_avaliacoes
-//   id: uuid (not null, default: gen_random_uuid())
-//   colaborador_id: uuid (not null)
-//   tipo_ciclo: character varying (not null)
-//   data_referencia: date (not null)
-//   proxima_data_avaliacao: date (not null)
-//   status: character varying (not null, default: 'Pendente'::character varying)
-//   data_criacao: timestamp with time zone (not null, default: now())
-//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1293,6 +1247,7 @@ export const Constants = {
 //   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
 // Table: ciclos_avaliacao
 //   PRIMARY KEY ciclos_avaliacao_pkey: PRIMARY KEY (id)
+//   CHECK ciclos_avaliacao_tipo_check: CHECK (((tipo)::text = ANY ((ARRAY['Início Experiência'::character varying, 'Fim de Experiência'::character varying, 'Normal'::character varying])::text[])))
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
@@ -1343,9 +1298,6 @@ export const Constants = {
 //   CHECK chk_proximas_avaliacoes_status: CHECK (((status)::text = ANY ((ARRAY['Pendente'::character varying, 'Concluído'::character varying, 'Cancelado'::character varying])::text[])))
 //   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
-// Table: rastreamento_avaliacoes
-//   FOREIGN KEY rastreamento_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
-//   PRIMARY KEY rastreamento_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1387,13 +1339,7 @@ export const Constants = {
 //     USING: true
 //     WITH CHECK: true
 // Table: ciclos_avaliacao
-//   Policy "Allow authenticated users to delete ciclos_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert ciclos_avaliacao" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read ciclos_avaliacao" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update ciclos_avaliacao" (UPDATE, PERMISSIVE) roles={authenticated}
+//   Policy "Allow authenticated to manage ciclos_avaliacao" (ALL, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: colaboradores
@@ -1512,16 +1458,6 @@ export const Constants = {
 //   Policy "Allow authenticated users to read proximas_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "Allow authenticated users to update proximas_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
-// Table: rastreamento_avaliacoes
-//   Policy "Allow authenticated users to delete rastreamento_avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert rastreamento_avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read rastreamento_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update rastreamento_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: respostas_avaliacao
@@ -1803,10 +1739,10 @@ export const Constants = {
 //   BEGIN
 //       -- Marca os registros anteriores do mesmo colaborador como 'Inativo'
 //       UPDATE public.historico_setores
-//       SET status_ciclo = 'Inativo'
+//       SET status = 'Inativo'
 //       WHERE colaborador_id = NEW.colaborador_id
 //         AND id != NEW.id
-//         AND status_ciclo = 'Ativo';
+//         AND status = 'Ativo';
 //
 //       RETURN NEW;
 //   END;
@@ -1851,144 +1787,6 @@ export const Constants = {
 //     EXCEPTION WHEN OTHERS THEN
 //       RAISE NOTICE 'Failed to call webhook: %', SQLERRM;
 //     END;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION trigger_process_function_change_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_process_function_change_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//     request_id bigint;
-//   BEGIN
-//     -- Apenas disparar ao inserir um registro com status 'Ativo'
-//     IF TG_OP = 'INSERT' AND NEW.status = 'Ativo' THEN
-//       webhook_url := coalesce(
-//         current_setting('supabase.url', true),
-//         current_setting('app.settings.supabase_url', true),
-//         'http://localhost:54321'
-//       ) || '/functions/v1/process-function-change';
-//
-//       headers_json := jsonb_build_object(
-//         'Content-Type', 'application/json',
-//         'Authorization', 'Bearer ' || coalesce(
-//           current_setting('supabase.service_role_key', true),
-//           current_setting('app.settings.service_role_key', true),
-//           'anon'
-//         )
-//       );
-//
-//       body_json := jsonb_build_object(
-//         'type', TG_OP,
-//         'table', TG_TABLE_NAME,
-//         'record', row_to_json(NEW)
-//       );
-//
-//       BEGIN
-//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
-//       EXCEPTION WHEN OTHERS THEN
-//         RAISE NOTICE 'Failed to call process-function-change webhook: %', SQLERRM;
-//       END;
-//     END IF;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION trigger_process_new_hire_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_process_new_hire_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//     request_id bigint;
-//   BEGIN
-//     -- Apenas disparar ao inserir um registro com status 'Ativo'
-//     IF TG_OP = 'INSERT' AND NEW.status = 'Ativo' THEN
-//       webhook_url := coalesce(
-//         current_setting('supabase.url', true),
-//         current_setting('app.settings.supabase_url', true),
-//         'http://localhost:54321'
-//       ) || '/functions/v1/process-new-hire';
-//
-//       headers_json := jsonb_build_object(
-//         'Content-Type', 'application/json',
-//         'Authorization', 'Bearer ' || coalesce(
-//           current_setting('supabase.service_role_key', true),
-//           current_setting('app.settings.service_role_key', true),
-//           'anon'
-//         )
-//       );
-//
-//       body_json := jsonb_build_object(
-//         'type', TG_OP,
-//         'table', TG_TABLE_NAME,
-//         'record', row_to_json(NEW)
-//       );
-//
-//       BEGIN
-//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
-//       EXCEPTION WHEN OTHERS THEN
-//         RAISE NOTICE 'Failed to call process-new-hire webhook: %', SQLERRM;
-//       END;
-//     END IF;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION trigger_process_sector_change_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_process_sector_change_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//     request_id bigint;
-//   BEGIN
-//     -- Apenas disparar ao inserir um registro de setor com status 'Ativo'
-//     IF TG_OP = 'INSERT' AND NEW.status = 'Ativo' THEN
-//       webhook_url := coalesce(
-//         current_setting('supabase.url', true),
-//         current_setting('app.settings.supabase_url', true),
-//         'http://localhost:54321'
-//       ) || '/functions/v1/process-sector-change';
-//
-//       headers_json := jsonb_build_object(
-//         'Content-Type', 'application/json',
-//         'Authorization', 'Bearer ' || coalesce(
-//           current_setting('supabase.service_role_key', true),
-//           current_setting('app.settings.service_role_key', true),
-//           'anon'
-//         )
-//       );
-//
-//       body_json := jsonb_build_object(
-//         'type', TG_OP,
-//         'table', TG_TABLE_NAME,
-//         'record', row_to_json(NEW)
-//       );
-//
-//       BEGIN
-//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
-//       EXCEPTION WHEN OTHERS THEN
-//         RAISE NOTICE 'Failed to call process-sector-change webhook: %', SQLERRM;
-//       END;
-//     END IF;
 //
 //     RETURN NEW;
 //   END;
@@ -2133,8 +1931,6 @@ export const Constants = {
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
-// Table: ciclos_avaliacao
-//   trg_ciclos_avaliacao_data_atualizacao: CREATE TRIGGER trg_ciclos_avaliacao_data_atualizacao BEFORE UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION update_ciclos_avaliacao_data_atualizacao()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: criterios_avaliacao_colaborador
@@ -2144,21 +1940,16 @@ export const Constants = {
 // Table: dimensoes_avaliacao
 //   trg_audit_dimensoes_avaliacao: CREATE TRIGGER trg_audit_dimensoes_avaliacao AFTER INSERT OR DELETE OR UPDATE ON public.dimensoes_avaliacao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_cargos
-//   on_historico_cargos_insert_process_change: CREATE TRIGGER on_historico_cargos_insert_process_change AFTER INSERT ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION trigger_process_function_change_webhook()
 //   trg_audit_historico_cargos: CREATE TRIGGER trg_audit_historico_cargos AFTER INSERT OR DELETE OR UPDATE ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_contratos
-//   on_historico_contratos_insert_process_hire: CREATE TRIGGER on_historico_contratos_insert_process_hire AFTER INSERT ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION trigger_process_new_hire_webhook()
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
-//   on_historico_setores_insert_process_change: CREATE TRIGGER on_historico_setores_insert_process_change AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_process_sector_change_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: proximas_avaliacoes
 //   trg_proximas_avaliacoes_data_atualizacao: CREATE TRIGGER trg_proximas_avaliacoes_data_atualizacao BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_data_atualizacao()
-// Table: rastreamento_avaliacoes
-//   trg_rastreamento_avaliacoes_atualizacao: CREATE TRIGGER trg_rastreamento_avaliacoes_atualizacao BEFORE UPDATE ON public.rastreamento_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_rastreamento_avaliacoes_atualizacao()
 // Table: respostas_avaliacao
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
@@ -2178,9 +1969,6 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_colaborador ON public.avaliacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_avaliacoes_gestor ON public.avaliacoes USING btree (gestor_id)
 //   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
-// Table: ciclos_avaliacao
-//   CREATE INDEX idx_ciclos_avaliacao_status ON public.ciclos_avaliacao USING btree (status)
-//   CREATE INDEX idx_ciclos_avaliacao_tipo ON public.ciclos_avaliacao USING btree (tipo)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
 //   CREATE INDEX idx_colaboradores_gestor_id ON public.colaboradores USING btree (gestor_id)
