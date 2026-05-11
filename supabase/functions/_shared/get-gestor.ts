@@ -40,6 +40,7 @@ export async function getGestorResponsavel(
             .eq('status', 'Ativo')
             .eq('colaboradores.eh_gestor', true)
             .eq('colaboradores.status', 'Ativo')
+            .neq('colaborador_id', colaboradorId)
             .limit(1)
 
           if (parentManagers && parentManagers.length > 0) {
