@@ -38,9 +38,9 @@ export async function getGestorResponsavel(
             .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
             .eq('setor_id', setorAtual.setor_pai_id)
             .eq('status', 'Ativo')
+            .neq('colaborador_id', colaboradorId)
             .eq('colaboradores.eh_gestor', true)
             .eq('colaboradores.status', 'Ativo')
-            .neq('colaborador_id', colaboradorId)
             .limit(1)
 
           if (parentManagers && parentManagers.length > 0) {
