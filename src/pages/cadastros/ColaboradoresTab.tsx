@@ -659,6 +659,13 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
     } else {
+      if (payload.necessita_experiencia && payload.status === 'Ativo') {
+        const savedRecord = data?.data || payload
+        await supabase.functions.invoke('create-experience-evaluations', {
+          body: { table: 'historico_cargos', record: savedRecord },
+        })
+      }
+
       toast({
         title: 'Sucesso',
         description: cargoHistFormData.id
@@ -750,6 +757,13 @@ export default function ColaboradoresTab() {
         variant: 'destructive',
       })
     } else {
+      if (payload.necessita_experiencia && payload.status === 'Ativo') {
+        const savedRecord = data?.data || payload
+        await supabase.functions.invoke('create-experience-evaluations', {
+          body: { table: 'historico_setores', record: savedRecord },
+        })
+      }
+
       toast({
         title: 'Sucesso',
         description: setorHistFormData.id

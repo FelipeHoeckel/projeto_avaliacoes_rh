@@ -2061,10 +2061,14 @@ export const Constants = {
 //   CREATE INDEX idx_dimensoes_avaliacao_nome ON public.dimensoes_avaliacao USING btree (nome)
 // Table: historico_cargos
 //   CREATE INDEX idx_historico_cargos_colaborador ON public.historico_cargos USING btree (colaborador_id)
+//   CREATE INDEX idx_historico_cargos_necessita_experiencia ON public.historico_cargos USING btree (necessita_experiencia)
+//   CREATE INDEX idx_historico_cargos_proxima_recorrencia ON public.historico_cargos USING btree (proxima_recorrencia)
 // Table: historico_contratos
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
+//   CREATE INDEX idx_historico_setores_necessita_experiencia ON public.historico_setores USING btree (necessita_experiencia)
+//   CREATE INDEX idx_historico_setores_proxima_recorrencia ON public.historico_setores USING btree (proxima_recorrencia)
 // Table: notas_avaliacao
 //   CREATE INDEX idx_notas_avaliacao_avaliacao ON public.notas_avaliacao USING btree (avaliacao_id)
 //   CREATE UNIQUE INDEX notas_avaliacao_avaliacao_id_criterio_id_key ON public.notas_avaliacao USING btree (avaliacao_id, criterio_id)
