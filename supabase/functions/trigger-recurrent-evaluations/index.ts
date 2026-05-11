@@ -1,0 +1,209 @@
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { corsHeaders } from '../_shared/cors.ts'
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Authorization header ausente' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
+
+    // Criar client autenticado com o token de autorização fornecido
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    })
+
+    // 1. Buscar o ciclo recorrente ativo em ciclos_avaliacao com tipo "Recorrente" e status "Ativo"
+    const { data: ciclos, error: ciclosError } = await supabase
+      .from('ciclos_avaliacao')
+      .select('*')
+      .eq('tipo', 'Recorrente')
+      .eq('status', 'Ativo')
+      .limit(1)
+
+    if (ciclosError) throw ciclosError
+
+    if (!ciclos || ciclos.length === 0) {
+      return new Response(
+        JSON.stringify({ data: { message: 'Nenhum ciclo recorrente ativo encontrado.' } }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
+    const ciclo = ciclos[0]
+
+    // 2. Buscar colaboradores com histórico de setor ativo
+    const { data: historicos, error: historicosError } = await supabase
+      .from('historico_setores')
+      .select('colaborador_id, data_ingresso, colaboradores(gestor_id)')
+      .eq('status', 'Ativo')
+
+    if (historicosError) throw historicosError
+
+    if (!historicos || historicos.length === 0) {
+      return new Response(
+        JSON.stringify({ data: { message: 'Nenhum colaborador com setor ativo encontrado.' } }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
+    // Buscar agendamentos recorrentes (rastreamento) para evitar recalcular do zero
+    const { data: agendamentos, error: agendamentosError } = await supabase
+      .from('agendamentos_recorrentes')
+      .select('*')
+      .eq('ciclo_nome', ciclo.nome)
+
+    if (agendamentosError) throw agendamentosError
+
+    const agendamentoMap = new Map()
+    for (const ag of agendamentos || []) {
+      agendamentoMap.set(ag.colaborador_id, ag)
+    }
+
+    // Definir período do mês atual (UTC para evitar fusos)
+    const today = new Date()
+    const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
+    const currentMonthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0))
+
+    let avaliacoesCriadas = 0
+    const processedColaboradores = new Set()
+
+    for (const hs of historicos) {
+      if (!hs.colaborador_id || !hs.data_ingresso) continue
+
+      // Evita duplicidade caso o colaborador tenha múltiplos históricos ativos
+      if (processedColaboradores.has(hs.colaborador_id)) continue
+      processedColaboradores.add(hs.colaborador_id)
+
+      let proximaData: Date
+      let hasAgendamento = false
+      let agendamentoId = null
+
+      const agendamento = agendamentoMap.get(hs.colaborador_id)
+      if (agendamento && agendamento.proxima_data_avaliacao) {
+        hasAgendamento = true
+        agendamentoId = agendamento.id
+        proximaData = new Date(agendamento.proxima_data_avaliacao + 'T12:00:00Z')
+      } else {
+        // Cálculo inicial: data_ingresso + dias do ciclo
+        proximaData = new Date(hs.data_ingresso + 'T12:00:00Z')
+        proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
+
+        // Assumindo ciclo anual, se a data ficar no passado, projeta para o futuro/presente
+        while (proximaData < currentMonthStart) {
+          proximaData.setUTCFullYear(proximaData.getUTCFullYear() + 1)
+        }
+      }
+
+      // 3. Se a próxima data estiver dentro do mês vigente, criar a avaliação
+      if (proximaData >= currentMonthStart && proximaData <= currentMonthEnd) {
+        const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+        // 5. Garantir que não criamos avaliações duplicadas
+        const { data: existingAvaliacoes, error: checkError } = await supabase
+          .from('avaliacoes')
+          .select('id')
+          .eq('colaborador_id', hs.colaborador_id)
+          .eq('tipo_ciclo', 'Recorrente')
+          .eq('data_vencimento', proximaDataStr)
+          .limit(1)
+
+        if (checkError) {
+          console.error(`Erro ao verificar avaliações para ${hs.colaborador_id}:`, checkError)
+          continue
+        }
+
+        if (existingAvaliacoes && existingAvaliacoes.length > 0) {
+          continue
+        }
+
+        const colaboradoresData = hs.colaboradores as any
+        const gestorId = colaboradoresData
+          ? Array.isArray(colaboradoresData)
+            ? colaboradoresData[0]?.gestor_id
+            : colaboradoresData.gestor_id
+          : null
+
+        const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
+          colaborador_id: hs.colaborador_id,
+          gestor_id: gestorId || null,
+          ciclo: ciclo.nome,
+          data_limite: proximaDataStr,
+          data_vencimento: proximaDataStr,
+          status: 'Pendente',
+          ciclo_recorrente: true,
+          tipo_ciclo: 'Recorrente',
+        })
+
+        if (avaliacaoError) {
+          console.error(`Erro ao criar avaliação para ${hs.colaborador_id}:`, avaliacaoError)
+          continue
+        }
+
+        avaliacoesCriadas++
+
+        // 4. Criar registro de rastreamento para a próxima ocorrência (+ 365 dias)
+        const nextOccurrence = new Date(proximaData)
+        nextOccurrence.setUTCFullYear(nextOccurrence.getUTCFullYear() + 1)
+        const nextOccurrenceStr = nextOccurrence.toISOString().split('T')[0]
+
+        if (hasAgendamento) {
+          await supabase
+            .from('agendamentos_recorrentes')
+            .update({
+              proxima_data_avaliacao: nextOccurrenceStr,
+              data_atualizacao: new Date().toISOString(),
+            })
+            .eq('id', agendamentoId)
+        } else {
+          await supabase.from('agendamentos_recorrentes').insert({
+            colaborador_id: hs.colaborador_id,
+            proxima_data_avaliacao: nextOccurrenceStr,
+            frequencia_dias: 365,
+            status: 'Ativo',
+            ciclo_nome: ciclo.nome,
+          })
+        }
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        data: {
+          message: 'Processamento concluído com sucesso.',
+          avaliacoes_criadas: avaliacoesCriadas,
+        },
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
+  } catch (err: any) {
+    console.error('Erro na função trigger-recurrent-evaluations:', err)
+    return new Response(
+      JSON.stringify({ error: err.message || 'Ocorreu um erro interno no servidor.' }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
+  }
+})
