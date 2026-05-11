@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
     const type = rawType || (old_record ? 'UPDATE' : 'INSERT')
 
     // 1. Validação de campos obrigatórios
-    if (!record || !record.colaborador_id || !table) {
+    if (!record || !record.colaborador_id || !record.data_ingresso || !table) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 6. Se "necessita_experiencia" = false ou não está "Ativo", não faz nada a mais
+    // 2. Se "necessita_experiencia" = false ou não está "Ativo", não faz nada a mais
     if (!record.necessita_experiencia || record.status !== 'Ativo') {
       if (responseMessages.length === 0) {
         responseMessages.push('Registro não necessita de avaliações de experiência no momento.')
@@ -86,145 +86,134 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    // 4. Validação de ciclos_experiencia_ids se necessita_experiencia é true
+    if (
+      !record.ciclos_experiencia_ids ||
+      !Array.isArray(record.ciclos_experiencia_ids) ||
+      record.ciclos_experiencia_ids.length === 0
+    ) {
+      return new Response(
+        JSON.stringify({ error: 'Nenhum ciclo de experiência selecionado ou formato inválido.' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
     // Processamento da criação das avaliações
-    if (record.ciclos_experiencia_ids && record.ciclos_experiencia_ids.length > 0) {
-      // 1. Buscar os ciclos selecionados
-      const { data: ciclos } = await supabase
-        .from('ciclos_avaliacao')
-        .select('*')
-        .in('id', record.ciclos_experiencia_ids)
+    // 3a. Buscar os ciclos selecionados
+    const { data: ciclos } = await supabase
+      .from('ciclos_avaliacao')
+      .select('*')
+      .in('id', record.ciclos_experiencia_ids)
 
-      // Novo fluxo para buscar o gestor responsável
-      const { data: setorAtivo } = await supabase
-        .from('historico_setores')
-        .select('setor_id')
-        .eq('colaborador_id', record.colaborador_id)
-        .eq('status', 'Ativo')
-        .order('created_at', { ascending: false })
-        .limit(1)
+    // 3c. Buscar o gestor responsável
+    const { data: setorAtivo } = await supabase
+      .from('historico_setores')
+      .select('setor_id')
+      .eq('colaborador_id', record.colaborador_id)
+      .eq('status', 'Ativo')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single()
+
+    let gestorAtribuidoId = null
+
+    if (setorAtivo && setorAtivo.setor_id) {
+      const { data: setorInfo } = await supabase
+        .from('setores')
+        .select('id, gestor_id, setor_pai_id')
+        .eq('id', setorAtivo.setor_id)
         .single()
 
-      let gestorAtribuidoId = null
-
-      if (setorAtivo && setorAtivo.setor_id) {
-        const { data: setorInfo } = await supabase
-          .from('setores')
-          .select('id, gestor_id, setor_pai_id')
-          .eq('id', setorAtivo.setor_id)
-          .single()
-
-        if (setorInfo) {
-          if (setorInfo.setor_pai_id) {
-            const { data: setorPaiInfo } = await supabase
-              .from('setores')
-              .select('gestor_id')
-              .eq('id', setorInfo.setor_pai_id)
-              .single()
-            gestorAtribuidoId = setorPaiInfo?.gestor_id || null
-          } else {
-            gestorAtribuidoId = setorInfo.gestor_id
-          }
+      if (setorInfo) {
+        if (setorInfo.setor_pai_id) {
+          const { data: setorPaiInfo } = await supabase
+            .from('setores')
+            .select('gestor_id')
+            .eq('id', setorInfo.setor_pai_id)
+            .single()
+          gestorAtribuidoId = setorPaiInfo?.gestor_id || null
+        } else {
+          gestorAtribuidoId = setorInfo.gestor_id
         }
-      }
-
-      if (!gestorAtribuidoId) {
-        return new Response(
-          JSON.stringify({
-            error:
-              'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
-          }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
-
-      const { data: gestorExists } = await supabase
-        .from('colaboradores')
-        .select('id')
-        .eq('id', gestorAtribuidoId)
-        .eq('status', 'Ativo')
-        .single()
-
-      if (!gestorExists) {
-        return new Response(
-          JSON.stringify({
-            error:
-              'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
-          }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
-
-      // 2. Buscar a data_ingresso_contrato do colaborador em historico_contratos (registro ativo)
-      const { data: contrato, error: contratoError } = await supabase
-        .from('historico_contratos')
-        .select('data_contratacao')
-        .eq('colaborador_id', record.colaborador_id)
-        .eq('status', 'Ativo')
-        .order('data_contratacao', { ascending: false })
-        .limit(1)
-        .single()
-
-      if (contratoError || !contrato) {
-        return new Response(
-          JSON.stringify({ error: 'Contrato ativo não encontrado para o colaborador.' }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
-
-      const dataContratacao = new Date(contrato.data_contratacao + 'T12:00:00Z')
-      let criadas = 0
-
-      for (const ciclo of ciclos || []) {
-        // 3. Calcular data_vencimento = data_ingresso_contrato + dias_do_ciclo
-        const proximaData = new Date(dataContratacao)
-        proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
-        const proximaDataStr = proximaData.toISOString().split('T')[0]
-
-        // 5. Garantir que avaliações duplicadas não sejam criadas para a mesma data e ciclo
-        const { data: existingEval } = await supabase
-          .from('avaliacoes')
-          .select('id')
-          .eq('colaborador_id', record.colaborador_id)
-          .eq('ciclo', ciclo.nome)
-          .eq('data_vencimento', proximaDataStr)
-          .eq('tipo_ciclo', 'Experiência')
-          .limit(1)
-
-        if (existingEval && existingEval.length > 0) {
-          continue
-        }
-
-        // 4. Criar avaliação
-        const { error } = await supabase.from('avaliacoes').insert({
-          colaborador_id: record.colaborador_id,
-          gestor_id: gestorAtribuidoId,
-          ciclo: ciclo.nome,
-          data_limite: proximaDataStr,
-          data_vencimento: proximaDataStr,
-          status: 'Pendente',
-          ciclo_recorrente: false,
-          tipo_ciclo: 'Experiência',
-          created_at: new Date().toISOString(),
-        })
-
-        if (!error) criadas++
-      }
-
-      responseMessages.push(`${criadas} avaliações de experiência criadas.`)
-    } else {
-      if (responseMessages.length === 0) {
-        responseMessages.push('Nenhum ciclo selecionado para processar.')
       }
     }
+
+    if (!gestorAtribuidoId) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
+        }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
+    const { data: gestorExists } = await supabase
+      .from('colaboradores')
+      .select('id')
+      .eq('id', gestorAtribuidoId)
+      .eq('status', 'Ativo')
+      .single()
+
+    if (!gestorExists) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
+        }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+
+    const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
+    let criadas = 0
+
+    for (const ciclo of ciclos || []) {
+      // 3b. Calcular data_vencimento = data_ingresso + dias_do_ciclo
+      const proximaData = new Date(dataBase)
+      proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
+      const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+      // 3e. Garantir que avaliações duplicadas não sejam criadas para a mesma data e ciclo
+      const { data: existingEval } = await supabase
+        .from('avaliacoes')
+        .select('id')
+        .eq('colaborador_id', record.colaborador_id)
+        .eq('ciclo', ciclo.nome)
+        .eq('data_vencimento', proximaDataStr)
+        .eq('tipo_ciclo', 'Experiência')
+        .limit(1)
+
+      if (existingEval && existingEval.length > 0) {
+        continue
+      }
+
+      // 3d. Criar avaliação
+      const { error } = await supabase.from('avaliacoes').insert({
+        colaborador_id: record.colaborador_id,
+        gestor_id: gestorAtribuidoId,
+        ciclo: ciclo.nome,
+        data_limite: proximaDataStr,
+        data_vencimento: proximaDataStr,
+        status: 'Pendente',
+        ciclo_recorrente: false,
+        tipo_ciclo: 'Experiência',
+        created_at: new Date().toISOString(),
+      })
+
+      if (!error) criadas++
+    }
+
+    responseMessages.push(`${criadas} avaliações de experiência criadas.`)
 
     return new Response(JSON.stringify({ data: { message: responseMessages.join(' ') } }), {
       status: 200,
