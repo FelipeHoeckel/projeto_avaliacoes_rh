@@ -98,13 +98,13 @@ Deno.serve(async (req: Request) => {
     for (const colaborador_id of colaboradoresIds) {
       const historicosColab = historicos.filter((h) => h.colaborador_id === colaborador_id)
 
-      // a. Buscar a última avaliação recorrente criada com status Pendente ou Concluída
+      // a. Buscar a última avaliação recorrente em "avaliacoes" com tipo_ciclo="Recorrente" e status="Concluída"
       const { data: ultimasAvaliacoes, error: avalError } = await supabase
         .from('avaliacoes')
         .select('data_vencimento, status')
         .eq('colaborador_id', colaborador_id)
         .eq('tipo_ciclo', 'Recorrente')
-        .in('status', ['Pendente', 'Concluído'])
+        .eq('status', 'Concluído')
         .order('data_vencimento', { ascending: false })
         .limit(1)
 
@@ -117,17 +117,13 @@ Deno.serve(async (req: Request) => {
       const ultimaAvaliacao =
         ultimasAvaliacoes && ultimasAvaliacoes.length > 0 ? ultimasAvaliacoes[0] : null
 
-      if (
-        ultimaAvaliacao &&
-        ultimaAvaliacao.status === 'Concluído' &&
-        ultimaAvaliacao.data_vencimento
-      ) {
+      if (ultimaAvaliacao && ultimaAvaliacao.data_vencimento) {
         // b. Se existe última avaliação concluída: proxima_data = data_vencimento_ultima_avaliacao + dias_do_ciclo_recorrente
         const ultimaData = new Date(ultimaAvaliacao.data_vencimento + 'T12:00:00Z')
         ultimaData.setUTCDate(ultimaData.getUTCDate() + diasCiclo)
         proximaDataStr = ultimaData.toISOString().split('T')[0]
       } else {
-        // c. Se não existe ou última está pendente: proxima_data = proxima_recorrencia (valor atual armazenado)
+        // c. Se não existe concluída: proxima_data = proxima_recorrencia (valor atual armazenado)
         let minProximaRecorrencia: string | null = null
         for (const h of historicosColab) {
           if (h.proxima_recorrencia) {
@@ -261,6 +257,7 @@ Deno.serve(async (req: Request) => {
             status: 'Pendente',
             ciclo_recorrente: true,
             tipo_ciclo: 'Recorrente',
+            created_at: new Date().toISOString(),
           })
 
           if (insertError) {
