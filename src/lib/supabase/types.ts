@@ -1780,6 +1780,52 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_assign_gestor_to_setor_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_assign_gestor_to_setor_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
+//   BEGIN
+//     IF NEW.status = 'Ativo' THEN
+//       webhook_url := coalesce(
+//         current_setting('supabase.url', true),
+//         current_setting('app.settings.supabase_url', true),
+//         'http://localhost:54321'
+//       ) || '/functions/v1/assign-gestor-to-setor';
+//
+//       headers_json := jsonb_build_object(
+//         'Content-Type', 'application/json',
+//         'Authorization', 'Bearer ' || coalesce(
+//           current_setting('supabase.service_role_key', true),
+//           current_setting('app.settings.service_role_key', true),
+//           'anon'
+//         )
+//       );
+//
+//       body_json := jsonb_build_object(
+//         'type', TG_OP,
+//         'table', TG_TABLE_NAME,
+//         'record', row_to_json(NEW),
+//         'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
+//       );
+//
+//       BEGIN
+//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//       EXCEPTION WHEN OTHERS THEN
+//         RAISE NOTICE 'Falha ao chamar o webhook assign-gestor-to-setor: %', SQLERRM;
+//       END;
+//     END IF;
+//
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_calculate_next_evaluation_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_calculate_next_evaluation_webhook()
 //    RETURNS trigger
@@ -2029,6 +2075,7 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
+//   trg_assign_gestor_to_setor: CREATE TRIGGER trg_assign_gestor_to_setor AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_assign_gestor_to_setor_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()

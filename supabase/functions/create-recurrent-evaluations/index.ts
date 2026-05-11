@@ -89,16 +89,11 @@ Deno.serve(async (req: Request) => {
         .single()
 
       if (contratoError || !contrato) {
-        return new Response(
-          JSON.stringify({ error: 'Contrato ativo não encontrado para o colaborador.' }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
+        // Fallback to data_ingresso if no contract is found to avoid blocking the flow
+        dataBaseStr = record.data_ingresso
+      } else {
+        dataBaseStr = contrato.data_contratacao
       }
-
-      dataBaseStr = contrato.data_contratacao
     }
 
     // b. Calcular primeira_data_avaliacao = data_base + dias_do_ciclo_recorrente
