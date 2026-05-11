@@ -70,8 +70,15 @@ export default function Avaliacoes() {
   >({})
 
   const [myColabId, setMyColabId] = useState<string | null>(null)
-  const [filters, setFilters] = useState({ colaborador: 'all', gestor: 'all', ciclo: 'all' })
+  const [filters, setFilters] = useState({
+    colaborador: 'all',
+    gestor: 'all',
+    ciclo: 'all',
+    status: 'Pendente',
+  })
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<any>(null)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [editingEvaluation, setEditingEvaluation] = useState<any>(null)
   const [notas, setNotas] = useState<Record<string, { nota: number; observacao: string }>>({})
   const [isReadOnly, setIsReadOnly] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -733,8 +740,45 @@ export default function Avaliacoes() {
 
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
 
+    if (filters.status !== 'all' && av.status !== filters.status) return false
+
     return true
   })
+
+  const openEditModal = (av: any) => {
+    setEditingEvaluation({
+      ...av,
+      dataVencimento: av.data_vencimento || av.data_limite,
+      observacoes: av.descricao || '',
+    })
+    setIsEditModalOpen(true)
+  }
+
+  const handleUpdateEvaluation = async () => {
+    try {
+      const { error } = await supabase
+        .from('avaliacoes')
+        .update({
+          status: editingEvaluation.status,
+          data_vencimento: editingEvaluation.dataVencimento,
+          data_limite: editingEvaluation.dataVencimento,
+          descricao: editingEvaluation.observacoes,
+        })
+        .eq('id', editingEvaluation.id)
+
+      if (error) throw error
+
+      toast({
+        title: 'Avaliação atualizada com sucesso!',
+        className: 'bg-[#2ecc71] text-white border-none',
+      })
+
+      setIsEditModalOpen(false)
+      fetchData()
+    } catch (error) {
+      toast({ title: 'Erro ao atualizar avaliação', variant: 'destructive' })
+    }
+  }
 
   const renderDimensionList = (tipo: string, titulo: string, customCriterios: any[]) => {
     const filteredDims = dimensoes.filter(
@@ -1078,6 +1122,23 @@ export default function Avaliacoes() {
               })()}
             </SelectContent>
           </Select>
+
+          <Select
+            value={filters.status}
+            onValueChange={(v) => setFilters((f) => ({ ...f, status: v }))}
+          >
+            <SelectTrigger className="w-[250px]">
+              <SelectValue placeholder="Filtrar por Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os Status</SelectItem>
+              <SelectItem value="Pendente">Pendente</SelectItem>
+              <SelectItem value="Em Andamento">Em Andamento</SelectItem>
+              <SelectItem value="Concluído">Concluída</SelectItem>
+              <SelectItem value="Cancelado">Cancelada</SelectItem>
+              <SelectItem value="Atrasado">Atrasada</SelectItem>
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 
@@ -1089,7 +1150,8 @@ export default function Avaliacoes() {
                 <TableHead>Colaborador</TableHead>
                 <TableHead>Gestor</TableHead>
                 <TableHead>Ciclo</TableHead>
-                <TableHead>Data Limite</TableHead>
+                <TableHead>Tipo de Ciclo</TableHead>
+                <TableHead>Data de Vencimento</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -1097,13 +1159,13 @@ export default function Avaliacoes() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8">
+                  <TableCell colSpan={7} className="text-center py-8">
                     Carregando avaliações...
                   </TableCell>
                 </TableRow>
               ) : filteredAvaliacoes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     Nenhuma avaliação encontrada.
                   </TableCell>
                 </TableRow>
@@ -1141,7 +1203,29 @@ export default function Avaliacoes() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{new Date(av.data_limite).toLocaleDateString('pt-BR')}</TableCell>
+                      <TableCell>
+                        {av.tipo_ciclo ? (
+                          <Badge
+                            className={cn(
+                              'text-white hover:opacity-90 border-none font-medium',
+                              av.tipo_ciclo === 'Experiência'
+                                ? 'bg-[#ee725f]'
+                                : av.tipo_ciclo === 'Recorrente'
+                                  ? 'bg-[#ea5543]'
+                                  : 'bg-slate-500',
+                            )}
+                          >
+                            {av.tipo_ciclo}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-slate-500">Manual</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {av.data_vencimento
+                          ? new Date(av.data_vencimento + 'T12:00:00Z').toLocaleDateString('pt-BR')
+                          : new Date(av.data_limite + 'T12:00:00Z').toLocaleDateString('pt-BR')}
+                      </TableCell>
                       <TableCell>
                         <Badge
                           className={cn(
@@ -1163,19 +1247,34 @@ export default function Avaliacoes() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEvaluation(av)}
-                          className={cn(
-                            'border-[#ea5543] hover:bg-[#f9c3ad]',
-                            canEditAv
-                              ? 'text-[#ea5543]'
-                              : 'text-muted-foreground border-muted-foreground hover:bg-muted',
+                        <div className="flex justify-end gap-2">
+                          {(profile?.role === 'Admin' || profile?.role === 'RH') && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                openEditModal(av)
+                              }}
+                              className="border-slate-300 text-slate-600 hover:bg-slate-100"
+                            >
+                              Editar
+                            </Button>
                           )}
-                        >
-                          {canEditAv ? 'Visualizar/Editar' : 'Visualizar'}
-                        </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEvaluation(av)}
+                            className={cn(
+                              'border-[#ea5543] hover:bg-[#f9c3ad]',
+                              canEditAv
+                                ? 'text-[#ea5543]'
+                                : 'text-muted-foreground border-muted-foreground hover:bg-muted',
+                            )}
+                          >
+                            {canEditAv ? 'Responder' : 'Visualizar'}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -1295,6 +1394,86 @@ export default function Avaliacoes() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="text-xl text-[#ea5543]">Editar Avaliação</DialogTitle>
+            <DialogDescription>
+              Altere o status, data de vencimento ou adicione observações.
+            </DialogDescription>
+          </DialogHeader>
+          {editingEvaluation && (
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label>Colaborador</Label>
+                <Input
+                  value={editingEvaluation.colaborador?.nome || ''}
+                  disabled
+                  className="bg-slate-50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Tipo de Ciclo</Label>
+                <Input
+                  value={editingEvaluation.tipo_ciclo || 'Manual'}
+                  disabled
+                  className="bg-slate-50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Data de Vencimento</Label>
+                <Input
+                  type="date"
+                  value={editingEvaluation.dataVencimento}
+                  onChange={(e) =>
+                    setEditingEvaluation({ ...editingEvaluation, dataVencimento: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select
+                  value={editingEvaluation.status}
+                  onValueChange={(v) => setEditingEvaluation({ ...editingEvaluation, status: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione o status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Pendente">Pendente</SelectItem>
+                    <SelectItem value="Em Andamento">Em Andamento</SelectItem>
+                    <SelectItem value="Concluído">Concluída</SelectItem>
+                    <SelectItem value="Cancelado">Cancelada</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Observações</Label>
+                <Textarea
+                  placeholder="Adicione observações..."
+                  value={editingEvaluation.observacoes}
+                  onChange={(e) =>
+                    setEditingEvaluation({ ...editingEvaluation, observacoes: e.target.value })
+                  }
+                  className="resize-none h-24"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleUpdateEvaluation}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+            >
+              Salvar Alterações
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={!!selectedAvaliacao}
         onOpenChange={(o) => {
@@ -1335,15 +1514,55 @@ export default function Avaliacoes() {
                     ? 'Você está visualizando os detalhes desta avaliação.'
                     : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva.`}
                 </DialogDescription>
-                <p className="text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5">
-                  Gestor Responsável:{' '}
-                  <strong>{getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}</strong>{' '}
-                  | Ciclo: <strong>{selectedAvaliacao?.ciclo || 'N/A'}</strong> | Data Limite:{' '}
-                  <strong>
-                    {selectedAvaliacao?.data_limite &&
-                      new Date(selectedAvaliacao.data_limite).toLocaleDateString('pt-BR')}
-                  </strong>
-                </p>
+                <div className="text-sm text-muted-foreground mt-2 flex flex-wrap items-center gap-y-2 gap-x-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  <span className="flex items-center gap-1">
+                    Gestor Responsável:{' '}
+                    <strong className="text-slate-700">
+                      {getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline">|</span>
+                  <span className="flex items-center gap-1">
+                    Ciclo:{' '}
+                    <strong className="text-slate-700">{selectedAvaliacao?.ciclo || 'N/A'}</strong>
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline">|</span>
+                  <span className="flex items-center gap-1">
+                    Tipo:{' '}
+                    <strong className="text-slate-700">
+                      {selectedAvaliacao?.tipo_ciclo || 'Manual'}
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline">|</span>
+                  <span className="flex items-center gap-1">
+                    Data Vencimento:{' '}
+                    <strong className="text-slate-700">
+                      {selectedAvaliacao?.data_vencimento
+                        ? new Date(
+                            selectedAvaliacao.data_vencimento + 'T12:00:00Z',
+                          ).toLocaleDateString('pt-BR')
+                        : selectedAvaliacao?.data_limite
+                          ? new Date(
+                              selectedAvaliacao.data_limite + 'T12:00:00Z',
+                            ).toLocaleDateString('pt-BR')
+                          : 'N/A'}
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline">|</span>
+                  <span className="flex items-center gap-1">
+                    Status: <strong className="text-slate-700">{selectedAvaliacao?.status}</strong>
+                  </span>
+                </div>
+                {selectedAvaliacao?.descricao && (
+                  <div className="mt-3 bg-blue-50/50 p-3 rounded-md border border-blue-100">
+                    <span className="text-xs font-semibold text-blue-800 uppercase tracking-wider block mb-1">
+                      Observações:
+                    </span>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {selectedAvaliacao.descricao}
+                    </p>
+                  </div>
+                )}
                 {selectedAvaliacao?.data_ultima_edicao && (
                   <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#ea5543] bg-[#f9c3ad]/10 border border-[#f9c3ad]/50 rounded-md px-2.5 py-1">
                     <Clock className="w-3.5 h-3.5" />
