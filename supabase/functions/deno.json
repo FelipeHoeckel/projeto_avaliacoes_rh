@@ -12,6 +12,7 @@
     "process-function-change": 2,
     "process-sector-change": 2,
     "trigger-evaluations": 3,
-    "process-new-hire": 1
+    "process-new-hire": 1,
+    "assign-gestor-to-setor": 1
   }
 }
