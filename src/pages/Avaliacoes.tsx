@@ -740,7 +740,11 @@ export default function Avaliacoes() {
 
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
 
-    if (filters.status !== 'all' && av.status !== filters.status) return false
+    if (filters.status !== 'all') {
+      const isAtrasado = av.status === 'Pendente' && new Date(av.data_limite) < new Date()
+      const computedStatus = isAtrasado ? 'Atrasado' : av.status
+      if (computedStatus !== filters.status) return false
+    }
 
     return true
   })
@@ -1180,7 +1184,11 @@ export default function Avaliacoes() {
                     av.status !== 'Concluído'
 
                   return (
-                    <TableRow key={av.id}>
+                    <TableRow
+                      key={av.id}
+                      className="cursor-pointer hover:bg-slate-50 transition-colors"
+                      onClick={() => openEvaluation(av)}
+                    >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
                       <TableCell>
                         {gestorNome ? (
@@ -1264,7 +1272,10 @@ export default function Avaliacoes() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openEvaluation(av)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              openEvaluation(av)
+                            }}
                             className={cn(
                               'border-[#ea5543] hover:bg-[#f9c3ad]',
                               canEditAv
