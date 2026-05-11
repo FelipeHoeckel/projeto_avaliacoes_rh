@@ -5,9 +5,9 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "manage-history": 5,
-    "trigger-recurrent-evaluations": 1,
-    "create-recurrent-evaluations": 2,
-    "recalculate-recurrent-triggers": 1,
-    "create-experience-evaluations": 3
+    "trigger-recurrent-evaluations": 2,
+    "create-recurrent-evaluations": 3,
+    "recalculate-recurrent-triggers": 2,
+    "create-experience-evaluations": 4
   }
 }
