@@ -1862,8 +1862,8 @@ export default function ColaboradoresTab() {
                   Registro Ativo
                 </Label>
               </div>
-              <div className="flex flex-col items-start gap-3">
-                <div className="flex items-center space-x-3">
+              <div className="flex flex-col items-start gap-4">
+                <div className="flex items-start space-x-3">
                   <Switch
                     id="atualiza_ciclo_cargo"
                     checked={!!cargoHistFormData.atualiza_data_ciclo_recorrente}
@@ -1873,11 +1873,17 @@ export default function ColaboradoresTab() {
                         atualiza_data_ciclo_recorrente: c,
                       })
                     }
-                    className="data-[state=checked]:bg-[#ea5543]"
+                    className="data-[state=checked]:bg-[#ea5543] mt-0.5"
                   />
-                  <Label htmlFor="atualiza_ciclo_cargo" className="cursor-pointer">
-                    Atualiza data base do ciclo recorrente
-                  </Label>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="atualiza_ciclo_cargo" className="cursor-pointer font-medium">
+                      Atualiza Data de Ciclo Recorrente
+                    </Label>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Quando ativado, usa a data de ingresso neste cargo. Quando desativado, usa a
+                      data de contratação.
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center space-x-3">
                   <Switch
@@ -2078,8 +2084,8 @@ export default function ColaboradoresTab() {
                   Registro Ativo
                 </Label>
               </div>
-              <div className="flex flex-col items-start gap-3">
-                <div className="flex items-center space-x-3">
+              <div className="flex flex-col items-start gap-4">
+                <div className="flex items-start space-x-3">
                   <Switch
                     id="atualiza_ciclo_setor"
                     checked={!!setorHistFormData.atualiza_data_ciclo_recorrente}
@@ -2089,11 +2095,17 @@ export default function ColaboradoresTab() {
                         atualiza_data_ciclo_recorrente: c,
                       })
                     }
-                    className="data-[state=checked]:bg-[#ea5543]"
+                    className="data-[state=checked]:bg-[#ea5543] mt-0.5"
                   />
-                  <Label htmlFor="atualiza_ciclo_setor" className="cursor-pointer">
-                    Atualiza data base do ciclo recorrente
-                  </Label>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="atualiza_ciclo_setor" className="cursor-pointer font-medium">
+                      Atualiza Data de Ciclo Recorrente
+                    </Label>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Quando ativado, usa a data de ingresso neste setor. Quando desativado, usa a
+                      data de contratação.
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center space-x-3">
                   <Switch

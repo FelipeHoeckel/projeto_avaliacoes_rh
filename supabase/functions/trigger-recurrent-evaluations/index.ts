@@ -49,7 +49,9 @@ Deno.serve(async (req: Request) => {
     // 2. Buscar colaboradores com histórico de setor ativo
     const { data: historicos, error: historicosError } = await supabase
       .from('historico_setores')
-      .select('colaborador_id, data_ingresso, colaboradores(gestor_id)')
+      .select(
+        'colaborador_id, data_ingresso, atualiza_data_ciclo_recorrente, colaboradores(gestor_id)',
+      )
       .eq('status', 'Ativo')
 
     if (historicosError) throw historicosError
@@ -77,6 +79,20 @@ Deno.serve(async (req: Request) => {
       agendamentoMap.set(ag.colaborador_id, ag)
     }
 
+    // Buscar contratos ativos para data_contratacao fallback
+    const { data: contratos } = await supabase
+      .from('historico_contratos')
+      .select('colaborador_id, data_contratacao')
+      .eq('status', 'Ativo')
+      .order('data_contratacao', { ascending: false })
+
+    const contratoMap = new Map()
+    for (const c of contratos || []) {
+      if (!contratoMap.has(c.colaborador_id)) {
+        contratoMap.set(c.colaborador_id, c.data_contratacao)
+      }
+    }
+
     // Definir período do mês atual (UTC para evitar fusos)
     const today = new Date()
     const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
@@ -102,8 +118,13 @@ Deno.serve(async (req: Request) => {
         agendamentoId = agendamento.id
         proximaData = new Date(agendamento.proxima_data_avaliacao + 'T12:00:00Z')
       } else {
-        // Cálculo inicial: data_ingresso + dias do ciclo
-        proximaData = new Date(hs.data_ingresso + 'T12:00:00Z')
+        // Cálculo inicial: data_base + dias do ciclo
+        let dataBaseStr = hs.data_ingresso
+        if (!hs.atualiza_data_ciclo_recorrente && contratoMap.has(hs.colaborador_id)) {
+          dataBaseStr = contratoMap.get(hs.colaborador_id)
+        }
+
+        proximaData = new Date(dataBaseStr + 'T12:00:00Z')
         proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
 
         // Assumindo ciclo anual, se a data ficar no passado, projeta para o futuro/presente

@@ -65,28 +65,37 @@ Deno.serve(async (req: Request) => {
     const ciclo = ciclos[0]
     const diasCiclo = ciclo.dias || 0
 
-    // a. Buscar a data_ingresso_contrato do colaborador em "historico_contratos" (registro ativo)
-    const { data: contrato, error: contratoError } = await supabase
-      .from('historico_contratos')
-      .select('data_contratacao')
-      .eq('colaborador_id', record.colaborador_id)
-      .eq('status', 'Ativo')
-      .order('data_contratacao', { ascending: false })
-      .limit(1)
-      .single()
+    // a. Determinar data base do ciclo
+    let dataBaseStr = ''
 
-    if (contratoError || !contrato) {
-      return new Response(
-        JSON.stringify({ error: 'Contrato ativo não encontrado para o colaborador.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
+    if (record.atualiza_data_ciclo_recorrente && record.data_ingresso) {
+      dataBaseStr = record.data_ingresso
+    } else {
+      // Buscar a data_contratacao do colaborador em "historico_contratos" (registro ativo)
+      const { data: contrato, error: contratoError } = await supabase
+        .from('historico_contratos')
+        .select('data_contratacao')
+        .eq('colaborador_id', record.colaborador_id)
+        .eq('status', 'Ativo')
+        .order('data_contratacao', { ascending: false })
+        .limit(1)
+        .single()
+
+      if (contratoError || !contrato) {
+        return new Response(
+          JSON.stringify({ error: 'Contrato ativo não encontrado para o colaborador.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
+      }
+
+      dataBaseStr = contrato.data_contratacao
     }
 
-    // b. Calcular primeira_data_avaliacao = data_ingresso_contrato + dias_do_ciclo_recorrente
-    const d = new Date(contrato.data_contratacao + 'T12:00:00Z')
+    // b. Calcular primeira_data_avaliacao = data_base + dias_do_ciclo_recorrente
+    const d = new Date(dataBaseStr + 'T12:00:00Z')
     d.setUTCDate(d.getUTCDate() + diasCiclo)
     const proximaDataStr = d.toISOString().split('T')[0]
 

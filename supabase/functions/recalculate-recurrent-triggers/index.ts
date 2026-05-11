@@ -49,14 +49,18 @@ Deno.serve(async (req: Request) => {
     // 2. Para cada colaborador com historico_setores/historico_cargos ativo
     const { data: setores, error: setoresError } = await supabase
       .from('historico_setores')
-      .select('id, colaborador_id, data_ingresso, proxima_recorrencia')
+      .select(
+        'id, colaborador_id, data_ingresso, proxima_recorrencia, atualiza_data_ciclo_recorrente',
+      )
       .eq('status', 'Ativo')
 
     if (setoresError) throw setoresError
 
     const { data: cargos, error: cargosError } = await supabase
       .from('historico_cargos')
-      .select('id, colaborador_id, data_ingresso, proxima_recorrencia')
+      .select(
+        'id, colaborador_id, data_ingresso, proxima_recorrencia, atualiza_data_ciclo_recorrente',
+      )
       .eq('status', 'Ativo')
 
     if (cargosError) throw cargosError
@@ -65,6 +69,20 @@ Deno.serve(async (req: Request) => {
       ...(setores || []).map((s) => ({ ...s, table: 'historico_setores' })),
       ...(cargos || []).map((c) => ({ ...c, table: 'historico_cargos' })),
     ]
+
+    // Buscar contratos ativos para data_contratacao fallback
+    const { data: contratos } = await supabase
+      .from('historico_contratos')
+      .select('colaborador_id, data_contratacao')
+      .eq('status', 'Ativo')
+      .order('data_contratacao', { ascending: false })
+
+    const contratoMap = new Map()
+    for (const c of contratos || []) {
+      if (!contratoMap.has(c.colaborador_id)) {
+        contratoMap.set(c.colaborador_id, c.data_contratacao)
+      }
+    }
 
     const today = new Date()
     const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
@@ -122,16 +140,34 @@ Deno.serve(async (req: Request) => {
         if (minProximaRecorrencia) {
           proximaDataStr = minProximaRecorrencia
         } else {
-          // Fallback caso proxima_recorrencia não esteja preenchida: data_ingresso + dias_do_ciclo_recorrente
-          let dataIngressoMaisAntiga: string | null = null
+          // Fallback caso proxima_recorrencia não esteja preenchida: data_base + dias_do_ciclo_recorrente
+          let dataBaseStr: string | null = null
+
+          // Primeiro verifica se algum tem atualiza_data_ciclo_recorrente = true
+          let dataIngressoMaisRecente: string | null = null
           for (const h of historicosColab) {
-            if (!dataIngressoMaisAntiga || h.data_ingresso < dataIngressoMaisAntiga) {
-              dataIngressoMaisAntiga = h.data_ingresso
+            if (h.atualiza_data_ciclo_recorrente) {
+              if (!dataIngressoMaisRecente || h.data_ingresso > dataIngressoMaisRecente) {
+                dataIngressoMaisRecente = h.data_ingresso
+              }
             }
           }
 
-          if (dataIngressoMaisAntiga) {
-            const primeiraData = new Date(dataIngressoMaisAntiga + 'T12:00:00Z')
+          if (dataIngressoMaisRecente) {
+            dataBaseStr = dataIngressoMaisRecente
+          } else if (contratoMap.has(colaborador_id)) {
+            dataBaseStr = contratoMap.get(colaborador_id)
+          } else {
+            // Último fallback: data_ingresso mais antiga
+            for (const h of historicosColab) {
+              if (!dataBaseStr || h.data_ingresso < dataBaseStr) {
+                dataBaseStr = h.data_ingresso
+              }
+            }
+          }
+
+          if (dataBaseStr) {
+            const primeiraData = new Date(dataBaseStr + 'T12:00:00Z')
             primeiraData.setUTCDate(primeiraData.getUTCDate() + diasCiclo)
             proximaDataStr = primeiraData.toISOString().split('T')[0]
           }

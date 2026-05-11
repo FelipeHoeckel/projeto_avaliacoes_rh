@@ -422,6 +422,7 @@ export type Database = {
       }
       historico_cargos: {
         Row: {
+          atualiza_data_ciclo_recorrente: boolean
           ciclos_experiencia_ids: Json | null
           colaborador_id: string
           created_at: string
@@ -433,6 +434,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          atualiza_data_ciclo_recorrente?: boolean
           ciclos_experiencia_ids?: Json | null
           colaborador_id: string
           created_at?: string
@@ -444,6 +446,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          atualiza_data_ciclo_recorrente?: boolean
           ciclos_experiencia_ids?: Json | null
           colaborador_id?: string
           created_at?: string
@@ -508,6 +511,7 @@ export type Database = {
       }
       historico_setores: {
         Row: {
+          atualiza_data_ciclo_recorrente: boolean
           ciclos_experiencia_ids: Json | null
           colaborador_id: string
           created_at: string
@@ -519,6 +523,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          atualiza_data_ciclo_recorrente?: boolean
           ciclos_experiencia_ids?: Json | null
           colaborador_id: string
           created_at?: string
@@ -530,6 +535,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          atualiza_data_ciclo_recorrente?: boolean
           ciclos_experiencia_ids?: Json | null
           colaborador_id?: string
           created_at?: string
@@ -1172,6 +1178,7 @@ export const Constants = {
 //   necessita_experiencia: boolean (not null, default: false)
 //   ciclos_experiencia_ids: jsonb (nullable, default: '[]'::jsonb)
 //   proxima_recorrencia: date (nullable)
+//   atualiza_data_ciclo_recorrente: boolean (not null, default: false)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1189,6 +1196,7 @@ export const Constants = {
 //   necessita_experiencia: boolean (not null, default: false)
 //   ciclos_experiencia_ids: jsonb (nullable, default: '[]'::jsonb)
 //   proxima_recorrencia: date (nullable)
+//   atualiza_data_ciclo_recorrente: boolean (not null, default: false)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -2060,12 +2068,14 @@ export const Constants = {
 // Table: dimensoes_avaliacao
 //   CREATE INDEX idx_dimensoes_avaliacao_nome ON public.dimensoes_avaliacao USING btree (nome)
 // Table: historico_cargos
+//   CREATE INDEX idx_historico_cargos_atualiza_data_ciclo_recorrente ON public.historico_cargos USING btree (atualiza_data_ciclo_recorrente)
 //   CREATE INDEX idx_historico_cargos_colaborador ON public.historico_cargos USING btree (colaborador_id)
 //   CREATE INDEX idx_historico_cargos_necessita_experiencia ON public.historico_cargos USING btree (necessita_experiencia)
 //   CREATE INDEX idx_historico_cargos_proxima_recorrencia ON public.historico_cargos USING btree (proxima_recorrencia)
 // Table: historico_contratos
 //   CREATE INDEX idx_historico_contratos_colaborador ON public.historico_contratos USING btree (colaborador_id)
 // Table: historico_setores
+//   CREATE INDEX idx_historico_setores_atualiza_data_ciclo_recorrente ON public.historico_setores USING btree (atualiza_data_ciclo_recorrente)
 //   CREATE INDEX idx_historico_setores_colaborador ON public.historico_setores USING btree (colaborador_id)
 //   CREATE INDEX idx_historico_setores_necessita_experiencia ON public.historico_setores USING btree (necessita_experiencia)
 //   CREATE INDEX idx_historico_setores_proxima_recorrencia ON public.historico_setores USING btree (proxima_recorrencia)
