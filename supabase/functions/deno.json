@@ -13,6 +13,7 @@
     "process-sector-change": 2,
     "trigger-evaluations": 4,
     "process-new-hire": 1,
-    "assign-gestor-to-setor": 1
+    "assign-gestor-to-setor": 1,
+    "update-proxima-avaliacao": 1
   }
 }
