@@ -7,7 +7,7 @@
     "manage-history": 5,
     "trigger-recurrent-evaluations": 2,
     "create-recurrent-evaluations": 3,
-    "recalculate-recurrent-triggers": 2,
+    "recalculate-recurrent-triggers": 3,
     "create-experience-evaluations": 4
   }
 }
