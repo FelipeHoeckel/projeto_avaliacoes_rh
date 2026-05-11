@@ -54,7 +54,7 @@ import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/types'
 
-type Ciclo = Database['public']['Tables']['ciclos_avaliacao']['Row']
+type Ciclo = Database['public']['Tables']['ciclos_avaliacao']['Row'] & { descricao?: string | null }
 
 export default function GerenciarCiclos() {
   const { toast } = useToast()
@@ -130,7 +130,7 @@ export default function GerenciarCiclos() {
   }, [ciclos, filterStatus, sortConfig])
 
   const handleNew = () => {
-    setEditing({ nome: '', dias: 30, status: 'Ativo', descricao: '', tipo: 'Normal' })
+    setEditing({ nome: '', dias: 30, status: 'Ativo', descricao: '' })
     setIsEditingOpen(true)
   }
 
@@ -168,12 +168,11 @@ export default function GerenciarCiclos() {
 
     setSaving(true)
     try {
-      const payload = {
+      const payload: any = {
         nome: editing.nome,
         dias: editing.dias,
         status: editing.status || 'Ativo',
         descricao: editing.descricao || null,
-        tipo: editing.tipo || 'Normal',
       }
 
       if (editing.id) {
