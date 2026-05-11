@@ -121,57 +121,34 @@ Deno.serve(async (req: Request) => {
     let gestorAtribuidoId = null
 
     if (setorAtivo && setorAtivo.setor_id) {
-      const { data: setorInfo } = await supabase
-        .from('setores')
-        .select('id, gestor_id, setor_pai_id')
-        .eq('id', setorAtivo.setor_id)
-        .single()
+      let currentSetorId = setorAtivo.setor_id
 
-      if (setorInfo) {
-        if (setorInfo.setor_pai_id) {
-          const { data: setorPaiInfo } = await supabase
-            .from('setores')
-            .select('gestor_id')
-            .eq('id', setorInfo.setor_pai_id)
-            .single()
-          gestorAtribuidoId = setorPaiInfo?.gestor_id || null
+      while (currentSetorId && !gestorAtribuidoId) {
+        const { data: setorInfo } = await supabase
+          .from('setores')
+          .select('id, gestor_id, setor_pai_id')
+          .eq('id', currentSetorId)
+          .single()
+
+        if (setorInfo) {
+          if (setorInfo.gestor_id && setorInfo.gestor_id !== record.colaborador_id) {
+            const { data: gestorExists } = await supabase
+              .from('colaboradores')
+              .select('id')
+              .eq('id', setorInfo.gestor_id)
+              .eq('status', 'Ativo')
+              .single()
+
+            if (gestorExists) {
+              gestorAtribuidoId = setorInfo.gestor_id
+              break
+            }
+          }
+          currentSetorId = setorInfo.setor_pai_id
         } else {
-          gestorAtribuidoId = setorInfo.gestor_id
+          break
         }
       }
-    }
-
-    if (!gestorAtribuidoId) {
-      return new Response(
-        JSON.stringify({
-          error:
-            'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
-        }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    const { data: gestorExists } = await supabase
-      .from('colaboradores')
-      .select('id')
-      .eq('id', gestorAtribuidoId)
-      .eq('status', 'Ativo')
-      .single()
-
-    if (!gestorExists) {
-      return new Response(
-        JSON.stringify({
-          error:
-            'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
-        }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
     }
 
     const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
