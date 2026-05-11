@@ -1,6 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { corsHeaders } from './cors.ts'
+import { corsHeaders } from '../_shared/cors.ts'
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -10,7 +10,7 @@ Deno.serve(async (req: Request) => {
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Authorization header ausente.' }), {
+      return new Response(JSON.stringify({ error: 'Cabeçalho de autorização ausente.' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
@@ -24,10 +24,11 @@ Deno.serve(async (req: Request) => {
     })
 
     const payload = await req.json()
-    const { table, record, old_record } = payload
-    const type = payload.type || (old_record ? 'UPDATE' : 'INSERT')
+    const { table, record, old_record, type: rawType } = payload
+    const type = rawType || (old_record ? 'UPDATE' : 'INSERT')
 
-    if (!record || !record.colaborador_id || !record.data_ingresso || !table) {
+    // 1. Validação de campos obrigatórios
+    if (!record || !record.colaborador_id || !table) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -36,13 +37,14 @@ Deno.serve(async (req: Request) => {
 
     let responseMessages: string[] = []
 
+    // Verificações para caso de UPDATE (alterações em flags ou ciclos)
     if (type === 'UPDATE' && old_record) {
       const expChanged = old_record.necessita_experiencia !== record.necessita_experiencia
       const ciclosChanged =
         JSON.stringify(old_record.ciclos_experiencia_ids || []) !==
         JSON.stringify(record.ciclos_experiencia_ids || [])
-      const dataIngressoChanged = old_record.data_ingresso !== record.data_ingresso
 
+      // Se necessita_experiencia mudou para false, cancela as avaliações pendentes
       if (expChanged && !record.necessita_experiencia) {
         await supabase
           .from('avaliacoes')
@@ -50,95 +52,98 @@ Deno.serve(async (req: Request) => {
           .eq('colaborador_id', record.colaborador_id)
           .eq('tipo_ciclo', 'Experiência')
           .eq('status', 'Pendente')
-        responseMessages.push('Avaliações de experiência pendentes canceladas.')
+
+        responseMessages.push('Avaliações de experiência pendentes foram canceladas.')
         return new Response(JSON.stringify({ data: { message: responseMessages.join(' ') } }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
 
-      if (record.necessita_experiencia && dataIngressoChanged && !ciclosChanged) {
-        const { data: pendentes } = await supabase
-          .from('avaliacoes')
-          .select('id, ciclo')
-          .eq('colaborador_id', record.colaborador_id)
-          .eq('tipo_ciclo', 'Experiência')
-          .eq('status', 'Pendente')
-
-        if (pendentes && pendentes.length > 0) {
-          const { data: ciclos } = await supabase
-            .from('ciclos_avaliacao')
-            .select('nome, dias')
-            .in('id', record.ciclos_experiencia_ids || [])
-          const cicloMap = new Map(ciclos?.map((c) => [c.nome, c.dias]))
-
-          const dataIngresso = new Date(record.data_ingresso + 'T12:00:00Z')
-          for (const p of pendentes) {
-            const dias = cicloMap.get(p.ciclo) || 0
-            const proximaData = new Date(dataIngresso)
-            proximaData.setUTCDate(proximaData.getUTCDate() + dias)
-            const proximaDataStr = proximaData.toISOString().split('T')[0]
-
-            await supabase
-              .from('avaliacoes')
-              .update({
-                data_limite: proximaDataStr,
-                data_vencimento: proximaDataStr,
-              })
-              .eq('id', p.id)
-          }
-          responseMessages.push('Datas de avaliações de experiência pendentes recalculadas.')
-        }
-      }
-
+      // Se os ciclos de experiência mudaram, remove as antigas pendentes para criar as novas
       if (record.necessita_experiencia && ciclosChanged) {
         await supabase
           .from('avaliacoes')
-          .update({ status: 'Cancelado' })
+          .delete()
           .eq('colaborador_id', record.colaborador_id)
           .eq('tipo_ciclo', 'Experiência')
           .eq('status', 'Pendente')
-        responseMessages.push('Avaliações pendentes antigas canceladas para recriação.')
+
+        responseMessages.push(
+          'Avaliações de experiência pendentes antigas deletadas para recriação.',
+        )
       }
     }
 
-    if (
-      record.status === 'Ativo' &&
-      record.necessita_experiencia &&
-      record.ciclos_experiencia_ids &&
-      record.ciclos_experiencia_ids.length > 0
-    ) {
+    // 6. Se "necessita_experiencia" = false ou não está "Ativo", não faz nada a mais
+    if (!record.necessita_experiencia || record.status !== 'Ativo') {
+      if (responseMessages.length === 0) {
+        responseMessages.push('Registro não necessita de avaliações de experiência no momento.')
+      }
+      return new Response(JSON.stringify({ data: { message: responseMessages.join(' ') } }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Processamento da criação das avaliações
+    if (record.ciclos_experiencia_ids && record.ciclos_experiencia_ids.length > 0) {
+      // 1. Buscar os ciclos selecionados
       const { data: ciclos } = await supabase
         .from('ciclos_avaliacao')
         .select('*')
         .in('id', record.ciclos_experiencia_ids)
+
       const { data: colab } = await supabase
         .from('colaboradores')
         .select('gestor_id')
         .eq('id', record.colaborador_id)
         .single()
 
-      const dataIngresso = new Date(record.data_ingresso + 'T12:00:00Z')
+      // 2. Buscar a data_ingresso_contrato do colaborador em historico_contratos (registro ativo)
+      const { data: contrato, error: contratoError } = await supabase
+        .from('historico_contratos')
+        .select('data_contratacao')
+        .eq('colaborador_id', record.colaborador_id)
+        .eq('status', 'Ativo')
+        .order('data_contratacao', { ascending: false })
+        .limit(1)
+        .single()
+
+      if (contratoError || !contrato) {
+        return new Response(
+          JSON.stringify({ error: 'Contrato ativo não encontrado para o colaborador.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
+      }
+
+      const dataContratacao = new Date(contrato.data_contratacao + 'T12:00:00Z')
       let criadas = 0
 
       for (const ciclo of ciclos || []) {
-        const proximaData = new Date(dataIngresso)
+        // 3. Calcular data_vencimento = data_ingresso_contrato + dias_do_ciclo
+        const proximaData = new Date(dataContratacao)
         proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
         const proximaDataStr = proximaData.toISOString().split('T')[0]
 
+        // 5. Garantir que avaliações duplicadas não sejam criadas para a mesma data e ciclo
         const { data: existingEval } = await supabase
           .from('avaliacoes')
           .select('id')
           .eq('colaborador_id', record.colaborador_id)
           .eq('ciclo', ciclo.nome)
+          .eq('data_vencimento', proximaDataStr)
           .eq('tipo_ciclo', 'Experiência')
-          .neq('status', 'Cancelado')
           .limit(1)
 
         if (existingEval && existingEval.length > 0) {
           continue
         }
 
+        // 4. Criar avaliação
         const { error } = await supabase.from('avaliacoes').insert({
           colaborador_id: record.colaborador_id,
           gestor_id: colab?.gestor_id || null,
@@ -148,6 +153,7 @@ Deno.serve(async (req: Request) => {
           status: 'Pendente',
           ciclo_recorrente: false,
           tipo_ciclo: 'Experiência',
+          created_at: new Date().toISOString(),
         })
 
         if (!error) criadas++
@@ -156,7 +162,7 @@ Deno.serve(async (req: Request) => {
       responseMessages.push(`${criadas} avaliações de experiência criadas.`)
     } else {
       if (responseMessages.length === 0) {
-        responseMessages.push('Condições não atendidas para criar avaliações de experiência.')
+        responseMessages.push('Nenhum ciclo selecionado para processar.')
       }
     }
 
@@ -167,8 +173,11 @@ Deno.serve(async (req: Request) => {
   } catch (err: any) {
     console.error('Erro na função create-experience-evaluations:', err)
     return new Response(
-      JSON.stringify({ error: err.message || 'Ocorreu um erro interno no servidor.' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      JSON.stringify({ error: 'Ocorreu um erro interno no servidor ao tentar gerar avaliações.' }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
     )
   }
 })

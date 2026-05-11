@@ -8,6 +8,6 @@
     "trigger-recurrent-evaluations": 1,
     "create-recurrent-evaluations": 2,
     "recalculate-recurrent-triggers": 1,
-    "create-experience-evaluations": 2
+    "create-experience-evaluations": 3
   }
 }

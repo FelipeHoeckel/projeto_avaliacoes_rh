@@ -422,7 +422,7 @@ export type Database = {
       }
       historico_cargos: {
         Row: {
-          ciclos_experiencia_ids: string[] | null
+          ciclos_experiencia_ids: Json | null
           colaborador_id: string
           created_at: string
           data_ingresso: string
@@ -433,7 +433,7 @@ export type Database = {
           status: string
         }
         Insert: {
-          ciclos_experiencia_ids?: string[] | null
+          ciclos_experiencia_ids?: Json | null
           colaborador_id: string
           created_at?: string
           data_ingresso: string
@@ -444,7 +444,7 @@ export type Database = {
           status?: string
         }
         Update: {
-          ciclos_experiencia_ids?: string[] | null
+          ciclos_experiencia_ids?: Json | null
           colaborador_id?: string
           created_at?: string
           data_ingresso?: string
@@ -508,7 +508,7 @@ export type Database = {
       }
       historico_setores: {
         Row: {
-          ciclos_experiencia_ids: string[] | null
+          ciclos_experiencia_ids: Json | null
           colaborador_id: string
           created_at: string
           data_ingresso: string
@@ -519,7 +519,7 @@ export type Database = {
           status: string
         }
         Insert: {
-          ciclos_experiencia_ids?: string[] | null
+          ciclos_experiencia_ids?: Json | null
           colaborador_id: string
           created_at?: string
           data_ingresso: string
@@ -530,7 +530,7 @@ export type Database = {
           status?: string
         }
         Update: {
-          ciclos_experiencia_ids?: string[] | null
+          ciclos_experiencia_ids?: Json | null
           colaborador_id?: string
           created_at?: string
           data_ingresso?: string
@@ -1170,7 +1170,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
-//   ciclos_experiencia_ids: _uuid (nullable, default: '{}'::uuid[])
+//   ciclos_experiencia_ids: jsonb (nullable, default: '[]'::jsonb)
 //   proxima_recorrencia: date (nullable)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
@@ -1187,7 +1187,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
-//   ciclos_experiencia_ids: _uuid (nullable, default: '{}'::uuid[])
+//   ciclos_experiencia_ids: jsonb (nullable, default: '[]'::jsonb)
 //   proxima_recorrencia: date (nullable)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
