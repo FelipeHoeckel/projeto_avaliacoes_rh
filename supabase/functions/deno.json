@@ -4,6 +4,7 @@
     "manage-users": 1,
     "notify-deadlines": 4,
     "process-notifications": 2,
-    "manage-history": 5
+    "manage-history": 5,
+    "trigger-recurrent-evaluations": 1
   }
 }
