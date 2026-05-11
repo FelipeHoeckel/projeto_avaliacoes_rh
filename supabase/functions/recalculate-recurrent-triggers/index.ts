@@ -197,44 +197,98 @@ Deno.serve(async (req: Request) => {
           )
         } else if (!existing || existing.length === 0) {
           // Novo fluxo para buscar o gestor responsável
-          const { data: setorAtivo } = await supabase
-            .from('historico_setores')
-            .select('setor_id')
-            .eq('colaborador_id', colaborador_id)
-            .eq('status', 'Ativo')
-            .order('created_at', { ascending: false })
-            .limit(1)
+          let gestorAtribuidoId = null
+          let errorMsg = null
+
+          const { data: colaboradorInfo } = await supabase
+            .from('colaboradores')
+            .select('eh_gestor')
+            .eq('id', colaborador_id)
             .single()
 
-          let gestorAtribuidoId = null
+          if (colaboradorInfo?.eh_gestor) {
+            const { data: setorGerenciado } = await supabase
+              .from('setores')
+              .select('id, setor_pai_id')
+              .eq('gestor_id', colaborador_id)
+              .eq('ativo', true)
+              .limit(1)
+              .single()
 
-          if (setorAtivo && setorAtivo.setor_id) {
-            let currentSetorId = setorAtivo.setor_id
+            if (setorGerenciado) {
+              if (!setorGerenciado.setor_pai_id) {
+                errorMsg =
+                  'Este gestor é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.'
+              } else {
+                const { data: setorPai } = await supabase
+                  .from('setores')
+                  .select('gestor_id')
+                  .eq('id', setorGerenciado.setor_pai_id)
+                  .single()
 
-            while (currentSetorId && !gestorAtribuidoId) {
-              const { data: setorInfo } = await supabase
-                .from('setores')
-                .select('id, gestor_id, setor_pai_id')
-                .eq('id', currentSetorId)
-                .single()
-
-              if (setorInfo) {
-                if (setorInfo.gestor_id && setorInfo.gestor_id !== colaborador_id) {
+                if (!setorPai || !setorPai.gestor_id) {
+                  errorMsg = 'O setor pai não possui um gestor designado para realizar a avaliação.'
+                } else {
                   const { data: gestorExists } = await supabase
                     .from('colaboradores')
                     .select('id')
-                    .eq('id', setorInfo.gestor_id)
+                    .eq('id', setorPai.gestor_id)
                     .eq('status', 'Ativo')
                     .single()
 
-                  if (gestorExists) {
-                    gestorAtribuidoId = setorInfo.gestor_id
-                    break
+                  if (!gestorExists) {
+                    errorMsg = 'O gestor designado do setor pai não está ativo ou não existe.'
+                  } else {
+                    gestorAtribuidoId = setorPai.gestor_id
                   }
                 }
-                currentSetorId = setorInfo.setor_pai_id
-              } else {
-                break
+              }
+            }
+          }
+
+          if (errorMsg) {
+            console.error(`Erro ao atribuir gestor para ${colaborador_id}: ${errorMsg}`)
+            continue
+          }
+
+          if (!gestorAtribuidoId) {
+            const { data: setorAtivo } = await supabase
+              .from('historico_setores')
+              .select('setor_id')
+              .eq('colaborador_id', colaborador_id)
+              .eq('status', 'Ativo')
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .single()
+
+            if (setorAtivo && setorAtivo.setor_id) {
+              let currentSetorId = setorAtivo.setor_id
+
+              while (currentSetorId && !gestorAtribuidoId) {
+                const { data: setorInfo } = await supabase
+                  .from('setores')
+                  .select('id, gestor_id, setor_pai_id')
+                  .eq('id', currentSetorId)
+                  .single()
+
+                if (setorInfo) {
+                  if (setorInfo.gestor_id && setorInfo.gestor_id !== colaborador_id) {
+                    const { data: gestorExists } = await supabase
+                      .from('colaboradores')
+                      .select('id')
+                      .eq('id', setorInfo.gestor_id)
+                      .eq('status', 'Ativo')
+                      .single()
+
+                    if (gestorExists) {
+                      gestorAtribuidoId = setorInfo.gestor_id
+                      break
+                    }
+                  }
+                  currentSetorId = setorInfo.setor_pai_id
+                } else {
+                  break
+                }
               }
             }
           }
