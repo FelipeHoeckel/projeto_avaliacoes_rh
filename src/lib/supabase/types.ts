@@ -429,6 +429,7 @@ export type Database = {
           descritivo_funcao_id: string
           id: string
           necessita_experiencia: boolean
+          proxima_recorrencia: string | null
           status: string
         }
         Insert: {
@@ -439,6 +440,7 @@ export type Database = {
           descritivo_funcao_id: string
           id?: string
           necessita_experiencia?: boolean
+          proxima_recorrencia?: string | null
           status?: string
         }
         Update: {
@@ -449,6 +451,7 @@ export type Database = {
           descritivo_funcao_id?: string
           id?: string
           necessita_experiencia?: boolean
+          proxima_recorrencia?: string | null
           status?: string
         }
         Relationships: [
@@ -511,6 +514,7 @@ export type Database = {
           data_ingresso: string
           id: string
           necessita_experiencia: boolean
+          proxima_recorrencia: string | null
           setor_id: string
           status: string
         }
@@ -521,6 +525,7 @@ export type Database = {
           data_ingresso: string
           id?: string
           necessita_experiencia?: boolean
+          proxima_recorrencia?: string | null
           setor_id: string
           status?: string
         }
@@ -531,6 +536,7 @@ export type Database = {
           data_ingresso?: string
           id?: string
           necessita_experiencia?: boolean
+          proxima_recorrencia?: string | null
           setor_id?: string
           status?: string
         }
@@ -1165,6 +1171,7 @@ export const Constants = {
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
 //   ciclos_experiencia_ids: _uuid (nullable, default: '{}'::uuid[])
+//   proxima_recorrencia: date (nullable)
 // Table: historico_contratos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1181,6 +1188,7 @@ export const Constants = {
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   necessita_experiencia: boolean (not null, default: false)
 //   ciclos_experiencia_ids: _uuid (nullable, default: '{}'::uuid[])
+//   proxima_recorrencia: date (nullable)
 // Table: notas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1808,6 +1816,58 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_create_recurrent_evaluations_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_create_recurrent_evaluations_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
+//   BEGIN
+//     -- Dispara apenas quando o status for 'Ativo' e se for uma inserção ou se dados relevantes (status, data_ingresso) sofrerem alteração.
+//     -- Isso evita loops infinitos quando a própria Edge Function atualiza a coluna 'proxima_recorrencia'.
+//     IF NEW.status = 'Ativo' THEN
+//       IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND (OLD.status <> 'Ativo' OR OLD.data_ingresso IS DISTINCT FROM NEW.data_ingresso)) THEN
+//
+//         webhook_url := coalesce(
+//           current_setting('supabase.url', true),
+//           current_setting('app.settings.supabase_url', true),
+//           'http://localhost:54321'
+//         ) || '/functions/v1/create-recurrent-evaluations';
+//
+//         headers_json := jsonb_build_object(
+//           'Content-Type', 'application/json',
+//           'Authorization', 'Bearer ' || coalesce(
+//             current_setting('supabase.service_role_key', true),
+//             current_setting('app.settings.service_role_key', true),
+//             'anon'
+//           )
+//         );
+//
+//         body_json := jsonb_build_object(
+//           'type', TG_OP,
+//           'table', TG_TABLE_NAME,
+//           'record', row_to_json(NEW),
+//           'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
+//         );
+//
+//         BEGIN
+//           SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//         EXCEPTION WHEN OTHERS THEN
+//           RAISE NOTICE 'Falha ao chamar o webhook create-recurrent-evaluations: %', SQLERRM;
+//         END;
+//
+//       END IF;
+//     END IF;
+//
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION update_agendamentos_recorrentes_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
 //    RETURNS trigger
@@ -1957,10 +2017,12 @@ export const Constants = {
 //   trg_audit_dimensoes_avaliacao: CREATE TRIGGER trg_audit_dimensoes_avaliacao AFTER INSERT OR DELETE OR UPDATE ON public.dimensoes_avaliacao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_cargos
 //   trg_audit_historico_cargos: CREATE TRIGGER trg_audit_historico_cargos AFTER INSERT OR DELETE OR UPDATE ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+//   trg_create_recurrent_evals_cargos: CREATE TRIGGER trg_create_recurrent_evals_cargos AFTER INSERT OR UPDATE ON public.historico_cargos FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+//   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
