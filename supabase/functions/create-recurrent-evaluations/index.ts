@@ -26,7 +26,13 @@ Deno.serve(async (req: Request) => {
     const payload = await req.json()
     const { table, record } = payload
 
-    if (!record || !record.colaborador_id || !table) {
+    if (
+      !record ||
+      !record.colaborador_id ||
+      !record.data_ingresso ||
+      !('atualiza_data_ciclo_recorrente' in record) ||
+      !table
+    ) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -51,15 +57,10 @@ Deno.serve(async (req: Request) => {
       .limit(1)
 
     if (!ciclos || ciclos.length === 0) {
-      return new Response(
-        JSON.stringify({
-          data: { message: 'Nenhum ciclo recorrente ativo encontrado no momento.' },
-        }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
+      return new Response(JSON.stringify({ error: 'Nenhum ciclo recorrente ativo encontrado.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     const ciclo = ciclos[0]
@@ -189,6 +190,7 @@ Deno.serve(async (req: Request) => {
         status: 'Pendente',
         ciclo_recorrente: true,
         tipo_ciclo: 'Recorrente',
+        created_at: new Date().toISOString(),
       })
       if (insertError) throw insertError
       message = 'Avaliação recorrente criada com sucesso.'
