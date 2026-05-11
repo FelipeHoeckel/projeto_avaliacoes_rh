@@ -6,7 +6,6 @@ import {
   Trash2,
   Filter,
   Clock,
-  LayoutList,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -67,7 +66,6 @@ export default function GerenciarCiclos() {
   const [isEditingOpen, setIsEditingOpen] = useState(false)
 
   const [filterStatus, setFilterStatus] = useState<string>('Todos')
-  const [filterTipo, setFilterTipo] = useState<string>('Todos')
   const [sortConfig, setSortConfig] = useState<{
     key: keyof Ciclo
     direction: 'asc' | 'desc'
@@ -115,9 +113,7 @@ export default function GerenciarCiclos() {
 
   const filteredAndSortedCiclos = useMemo(() => {
     let result = ciclos.filter((c) => {
-      const matchStatus = filterStatus === 'Todos' || c.status === filterStatus
-      const matchTipo = filterTipo === 'Todos' || c.tipo === filterTipo
-      return matchStatus && matchTipo
+      return filterStatus === 'Todos' || c.status === filterStatus
     })
 
     if (sortConfig) {
@@ -131,10 +127,10 @@ export default function GerenciarCiclos() {
     }
 
     return result
-  }, [ciclos, filterStatus, filterTipo, sortConfig])
+  }, [ciclos, filterStatus, sortConfig])
 
   const handleNew = () => {
-    setEditing({ nome: '', tipo: 'Normal', dias: 30, status: 'Ativo', descricao: '' })
+    setEditing({ nome: '', dias: 30, status: 'Ativo', descricao: '', tipo: 'Normal' })
     setIsEditingOpen(true)
   }
 
@@ -165,16 +161,7 @@ export default function GerenciarCiclos() {
     if (!editing.nome?.trim() || !editing.dias || editing.dias <= 0) {
       return toast({
         title: 'Campos inválidos',
-        description: 'Preencha o nome e certifique-se que os dias são maiores que 0.',
-        variant: 'destructive',
-      })
-    }
-
-    const allowedTipos = ['Início Experiência', 'Fim de Experiência', 'Normal']
-    if (!editing.tipo || !allowedTipos.includes(editing.tipo)) {
-      return toast({
-        title: 'Tipo inválido',
-        description: 'O tipo deve ser "Início Experiência", "Fim de Experiência" ou "Normal".',
+        description: 'Preencha o nome do ciclo e informe uma duração maior que 0.',
         variant: 'destructive',
       })
     }
@@ -183,10 +170,10 @@ export default function GerenciarCiclos() {
     try {
       const payload = {
         nome: editing.nome,
-        tipo: editing.tipo,
         dias: editing.dias,
         status: editing.status || 'Ativo',
         descricao: editing.descricao || null,
+        tipo: editing.tipo || 'Normal',
       }
 
       if (editing.id) {
@@ -195,11 +182,11 @@ export default function GerenciarCiclos() {
           .update(payload)
           .eq('id', editing.id)
         if (error) throw error
-        toast({ title: 'Ciclo atualizado', description: 'O ciclo foi salvo com sucesso.' })
+        toast({ title: 'Ciclo atualizado', description: 'O ciclo foi atualizado com sucesso.' })
       } else {
         const { error } = await supabase.from('ciclos_avaliacao').insert([payload])
         if (error) throw error
-        toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado no banco de dados.' })
+        toast({ title: 'Ciclo criado', description: 'O novo ciclo foi criado com sucesso.' })
       }
       setIsEditingOpen(false)
       fetchData()
@@ -215,7 +202,7 @@ export default function GerenciarCiclos() {
     try {
       const { error } = await supabase.from('ciclos_avaliacao').delete().eq('id', deletingId)
       if (error) throw error
-      toast({ title: 'Ciclo removido', description: 'O ciclo foi excluído definitivamente.' })
+      toast({ title: 'Ciclo removido', description: 'O ciclo foi deletado com sucesso.' })
       setDeleteOpen(false)
       fetchData()
     } catch (e: any) {
@@ -240,22 +227,9 @@ export default function GerenciarCiclos() {
         </Button>
       </CardHeader>
       <CardContent className="px-0 md:px-6 space-y-4">
-        <div className="flex flex-col sm:flex-row items-center gap-3 px-4 md:px-0">
+        <div className="flex items-center gap-3 px-4 md:px-0">
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
-            <Select value={filterTipo} onValueChange={setFilterTipo}>
-              <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[200px]">
-                <SelectValue placeholder="Tipo de Ciclo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Todos">Todos os Tipos</SelectItem>
-                <SelectItem value="Início Experiência">Início Experiência</SelectItem>
-                <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
-                <SelectItem value="Normal">Normal</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="w-full sm:w-auto">
             <Select value={filterStatus} onValueChange={setFilterStatus}>
               <SelectTrigger className="focus:ring-[#ea5543] w-full sm:w-[200px]">
                 <SelectValue placeholder="Status" />
@@ -277,20 +251,15 @@ export default function GerenciarCiclos() {
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() => requestSort('nome')}
                 >
-                  <div className="flex items-center">Nome e Descrição {getSortIcon('nome')}</div>
-                </TableHead>
-                <TableHead
-                  className="cursor-pointer hover:bg-muted/50 transition-colors"
-                  onClick={() => requestSort('tipo')}
-                >
-                  <div className="flex items-center">Tipo {getSortIcon('tipo')}</div>
+                  <div className="flex items-center">Nome {getSortIcon('nome')}</div>
                 </TableHead>
                 <TableHead
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() => requestSort('dias')}
                 >
-                  <div className="flex items-center">Duração {getSortIcon('dias')}</div>
+                  <div className="flex items-center">Duração (dias) {getSortIcon('dias')}</div>
                 </TableHead>
+                <TableHead>Descrição</TableHead>
                 <TableHead
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() => requestSort('status')}
@@ -317,29 +286,22 @@ export default function GerenciarCiclos() {
                 filteredAndSortedCiclos.map((c) => (
                   <TableRow key={c.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium text-foreground">{c.nome}</span>
-                        {c.descricao && (
-                          <span
-                            className="text-xs text-muted-foreground line-clamp-1 max-w-[250px]"
-                            title={c.descricao}
-                          >
-                            {c.descricao}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 text-sm text-foreground whitespace-nowrap">
-                        <LayoutList className="w-4 h-4 text-muted-foreground" />
-                        {c.tipo}
-                      </div>
+                      <span className="font-medium text-foreground">{c.nome}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-foreground font-medium whitespace-nowrap">
                         <Clock className="w-4 h-4 text-[#ea5543]" />
                         {c.dias} dias
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-muted-foreground" title={c.descricao || ''}>
+                        {c.descricao
+                          ? c.descricao.length > 50
+                            ? c.descricao.substring(0, 50) + '...'
+                            : c.descricao
+                          : '-'}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -394,40 +356,22 @@ export default function GerenciarCiclos() {
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
-            <div className="space-y-2">
-              <Label>
-                Nome do Ciclo <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                value={editing.nome || ''}
-                onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
-                className="focus-visible:ring-[#ea5543]"
-                placeholder="Ex: 30 Dias"
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>
-                  Tipo <span className="text-destructive">*</span>
+                  Nome do Ciclo <span className="text-destructive">*</span>
                 </Label>
-                <Select
-                  value={editing.tipo || 'Normal'}
-                  onValueChange={(v: any) => setEditing({ ...editing, tipo: v })}
-                >
-                  <SelectTrigger className="focus:ring-[#ea5543]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Início Experiência">Início Experiência</SelectItem>
-                    <SelectItem value="Fim de Experiência">Fim de Experiência</SelectItem>
-                    <SelectItem value="Normal">Normal</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  value={editing.nome || ''}
+                  onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                  className="focus-visible:ring-[#ea5543]"
+                  placeholder="Ex: 30 Dias"
+                />
               </div>
+
               <div className="space-y-2">
                 <Label>
-                  Duração em Dias <span className="text-destructive">*</span>
+                  Duração (Dias) <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   type="number"
@@ -444,9 +388,20 @@ export default function GerenciarCiclos() {
               </div>
             </div>
 
+            <div className="space-y-2">
+              <Label>Descrição (Opcional)</Label>
+              <Textarea
+                value={editing.descricao || ''}
+                onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
+                className="focus-visible:ring-[#ea5543] resize-none"
+                rows={3}
+                placeholder="Insira uma descrição para o ciclo..."
+              />
+            </div>
+
             <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
               <div className="space-y-0.5">
-                <Label>Status do Ciclo</Label>
+                <Label>Status</Label>
                 <p className="text-sm text-muted-foreground">
                   {editing.status === 'Ativo' ? 'Ativo no sistema' : 'Inativo no sistema'}
                 </p>
@@ -455,16 +410,6 @@ export default function GerenciarCiclos() {
                 checked={editing.status === 'Ativo'}
                 onCheckedChange={(c) => setEditing({ ...editing, status: c ? 'Ativo' : 'Inativo' })}
                 className="data-[state=checked]:bg-[#ea5543]"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Descrição (Opcional)</Label>
-              <Textarea
-                value={editing.descricao || ''}
-                onChange={(e) => setEditing({ ...editing, descricao: e.target.value })}
-                className="focus-visible:ring-[#ea5543] resize-none"
-                rows={3}
               />
             </div>
           </div>
