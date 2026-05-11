@@ -194,17 +194,67 @@ Deno.serve(async (req: Request) => {
             checkError,
           )
         } else if (!existing || existing.length === 0) {
-          // Buscar gestor_id para a avaliação
-          const { data: colabData } = await supabase
-            .from('colaboradores')
-            .select('gestor_id')
-            .eq('id', colaborador_id)
+          // Novo fluxo para buscar o gestor responsável
+          const { data: setorAtivo } = await supabase
+            .from('historico_setores')
+            .select('setor_id')
+            .eq('colaborador_id', colaborador_id)
+            .eq('status', 'Ativo')
+            .order('created_at', { ascending: false })
+            .limit(1)
             .single()
+
+          let gestorAtribuidoId = null
+
+          if (setorAtivo && setorAtivo.setor_id) {
+            const { data: setorInfo } = await supabase
+              .from('setores')
+              .select('id, gestor_id, setor_pai_id')
+              .eq('id', setorAtivo.setor_id)
+              .single()
+
+            if (setorInfo) {
+              if (setorInfo.setor_pai_id) {
+                const { data: setorPaiInfo } = await supabase
+                  .from('setores')
+                  .select('gestor_id')
+                  .eq('id', setorInfo.setor_pai_id)
+                  .single()
+                gestorAtribuidoId = setorPaiInfo?.gestor_id || null
+              } else {
+                gestorAtribuidoId = setorInfo.gestor_id
+              }
+            }
+          }
+
+          let isValidGestor = false
+          if (gestorAtribuidoId) {
+            const { data: gestorExists } = await supabase
+              .from('colaboradores')
+              .select('id')
+              .eq('id', gestorAtribuidoId)
+              .eq('status', 'Ativo')
+              .single()
+            if (gestorExists) isValidGestor = true
+          }
+
+          if (!isValidGestor) {
+            return new Response(
+              JSON.stringify({
+                error:
+                  'Não foi possível atribuir um gestor responsável. Verifique se o setor pai possui um gestor designado.',
+              }),
+              {
+                status: 400,
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              },
+            )
+          }
 
           // Criar avaliação
           const { error: insertError } = await supabase.from('avaliacoes').insert({
             colaborador_id: colaborador_id,
-            gestor_id: colabData?.gestor_id || null,
+            gestor_id: gestorAtribuidoId,
             ciclo: ciclo.nome,
             data_limite: proximaDataStr,
             data_vencimento: proximaDataStr,
