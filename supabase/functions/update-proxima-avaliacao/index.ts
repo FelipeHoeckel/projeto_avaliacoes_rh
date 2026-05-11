@@ -17,10 +17,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-    const supabaseKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    // Usa Service Role para garantir permissão de atualização nos colaboradores
+    const supabase = createClient(supabaseUrl, supabaseKey)
 
     let specificColaboradorId = null
     try {
@@ -98,24 +97,39 @@ Deno.serve(async (req: Request) => {
 
         let proximaData: string | null = null
 
-        // 2. Identificar a avaliação com a data_vencimento mais próxima (>= hoje)
+        // 2. Identificar a avaliação com a data_vencimento mais próxima
         if (avs.length > 0) {
           let menorDiferenca = Infinity
+          let menorDiferencaAtrasada = Infinity
+          let proximaDataAtrasada: string | null = null
 
           for (const av of avs) {
             if (!av.data_vencimento) continue
-
-            if (av.data_vencimento < hojeStr) continue
 
             const dataVencimento = new Date(av.data_vencimento + 'T00:00:00Z')
             if (isNaN(dataVencimento.getTime())) continue
 
             const diff = dataVencimento.getTime() - hojeTime
 
-            if (diff >= 0 && diff < menorDiferenca) {
-              menorDiferenca = diff
-              proximaData = av.data_vencimento
+            if (diff >= 0) {
+              // Datas no futuro ou hoje
+              if (diff < menorDiferenca) {
+                menorDiferenca = diff
+                proximaData = av.data_vencimento
+              }
+            } else {
+              // Datas no passado (atrasadas) - pega a mais próxima de hoje
+              const absDiff = Math.abs(diff)
+              if (absDiff < menorDiferencaAtrasada) {
+                menorDiferencaAtrasada = absDiff
+                proximaDataAtrasada = av.data_vencimento
+              }
             }
+          }
+
+          // Se não houver data futura, mostramos a atrasada mais recente
+          if (!proximaData && proximaDataAtrasada) {
+            proximaData = proximaDataAtrasada
           }
         }
 
@@ -125,7 +139,12 @@ Deno.serve(async (req: Request) => {
             supabase
               .from('colaboradores')
               .update({ proxima_avaliacao: proximaData })
-              .eq('id', colabId),
+              .eq('id', colabId)
+              .then(({ error }) => {
+                if (error) {
+                  console.error(`Erro ao atualizar colab ${colabId}:`, error.message)
+                }
+              }),
           )
         }
       }
