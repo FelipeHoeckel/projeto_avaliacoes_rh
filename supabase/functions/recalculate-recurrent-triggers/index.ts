@@ -46,18 +46,17 @@ Deno.serve(async (req: Request) => {
     const ciclo = ciclos[0]
     const diasCiclo = ciclo.dias || 0
 
-    // Buscar historicos de setores ativos
+    // 2. Para cada colaborador com historico_setores/historico_cargos ativo
     const { data: setores, error: setoresError } = await supabase
       .from('historico_setores')
-      .select('id, colaborador_id, data_ingresso')
+      .select('id, colaborador_id, data_ingresso, proxima_recorrencia')
       .eq('status', 'Ativo')
 
     if (setoresError) throw setoresError
 
-    // Buscar historicos de cargos ativos
     const { data: cargos, error: cargosError } = await supabase
       .from('historico_cargos')
-      .select('id, colaborador_id, data_ingresso')
+      .select('id, colaborador_id, data_ingresso, proxima_recorrencia')
       .eq('status', 'Ativo')
 
     if (cargosError) throw cargosError
@@ -69,7 +68,9 @@ Deno.serve(async (req: Request) => {
 
     const today = new Date()
     const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
-    const currentMonthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0))
+    const currentMonthEnd = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0, 23, 59, 59, 999),
+    )
 
     let processedCount = 0
 
@@ -79,12 +80,13 @@ Deno.serve(async (req: Request) => {
     for (const colaborador_id of colaboradoresIds) {
       const historicosColab = historicos.filter((h) => h.colaborador_id === colaborador_id)
 
-      // a. Buscar a última avaliação recorrente criada
+      // a. Buscar a última avaliação recorrente criada com status Pendente ou Concluída
       const { data: ultimasAvaliacoes, error: avalError } = await supabase
         .from('avaliacoes')
-        .select('data_vencimento')
+        .select('data_vencimento, status')
         .eq('colaborador_id', colaborador_id)
         .eq('tipo_ciclo', 'Recorrente')
+        .in('status', ['Pendente', 'Concluído'])
         .order('data_vencimento', { ascending: false })
         .limit(1)
 
@@ -94,32 +96,49 @@ Deno.serve(async (req: Request) => {
       }
 
       let proximaDataStr = ''
+      const ultimaAvaliacao =
+        ultimasAvaliacoes && ultimasAvaliacoes.length > 0 ? ultimasAvaliacoes[0] : null
 
       if (
-        ultimasAvaliacoes &&
-        ultimasAvaliacoes.length > 0 &&
-        ultimasAvaliacoes[0].data_vencimento
+        ultimaAvaliacao &&
+        ultimaAvaliacao.status === 'Concluído' &&
+        ultimaAvaliacao.data_vencimento
       ) {
-        // b. Se existe última avaliação: proxima_data = data_vencimento_ultima_avaliacao + dias_do_ciclo_recorrente
-        const ultimaData = new Date(ultimasAvaliacoes[0].data_vencimento + 'T12:00:00Z')
+        // b. Se existe última avaliação concluída: proxima_data = data_vencimento_ultima_avaliacao + dias_do_ciclo_recorrente
+        const ultimaData = new Date(ultimaAvaliacao.data_vencimento + 'T12:00:00Z')
         ultimaData.setUTCDate(ultimaData.getUTCDate() + diasCiclo)
         proximaDataStr = ultimaData.toISOString().split('T')[0]
       } else {
-        // c. Se não existe: proxima_data = data_ingresso + dias_do_ciclo_recorrente
-        // Usa a data de ingresso mais antiga dentre os históricos ativos
-        let dataIngressoMaisAntiga: string | null = null
+        // c. Se não existe ou última está pendente: proxima_data = proxima_recorrencia (valor atual armazenado)
+        let minProximaRecorrencia: string | null = null
         for (const h of historicosColab) {
-          if (!dataIngressoMaisAntiga || h.data_ingresso < dataIngressoMaisAntiga) {
-            dataIngressoMaisAntiga = h.data_ingresso
+          if (h.proxima_recorrencia) {
+            if (!minProximaRecorrencia || h.proxima_recorrencia < minProximaRecorrencia) {
+              minProximaRecorrencia = h.proxima_recorrencia
+            }
           }
         }
 
-        if (!dataIngressoMaisAntiga) continue
+        if (minProximaRecorrencia) {
+          proximaDataStr = minProximaRecorrencia
+        } else {
+          // Fallback caso proxima_recorrencia não esteja preenchida: data_ingresso + dias_do_ciclo_recorrente
+          let dataIngressoMaisAntiga: string | null = null
+          for (const h of historicosColab) {
+            if (!dataIngressoMaisAntiga || h.data_ingresso < dataIngressoMaisAntiga) {
+              dataIngressoMaisAntiga = h.data_ingresso
+            }
+          }
 
-        const primeiraData = new Date(dataIngressoMaisAntiga + 'T12:00:00Z')
-        primeiraData.setUTCDate(primeiraData.getUTCDate() + diasCiclo)
-        proximaDataStr = primeiraData.toISOString().split('T')[0]
+          if (dataIngressoMaisAntiga) {
+            const primeiraData = new Date(dataIngressoMaisAntiga + 'T12:00:00Z')
+            primeiraData.setUTCDate(primeiraData.getUTCDate() + diasCiclo)
+            proximaDataStr = primeiraData.toISOString().split('T')[0]
+          }
+        }
       }
+
+      if (!proximaDataStr) continue
 
       // d. Se proxima_data estiver no mês vigente
       const proximaDataObj = new Date(proximaDataStr + 'T12:00:00Z')
@@ -164,17 +183,21 @@ Deno.serve(async (req: Request) => {
             processedCount++
           }
         }
-      }
 
-      // e. Atualizar campo "proxima_recorrencia" no historico_setores/historico_cargos com a próxima data
-      for (const h of historicosColab) {
-        const { error: updateError } = await supabase
-          .from(h.table)
-          .update({ proxima_recorrencia: proximaDataStr })
-          .eq('id', h.id)
+        // e. Atualizar campo "proxima_recorrencia" com a próxima data calculada (proxima_data + dias_do_ciclo_recorrente)
+        const proximaRecorrenciaObj = new Date(proximaDataStr + 'T12:00:00Z')
+        proximaRecorrenciaObj.setUTCDate(proximaRecorrenciaObj.getUTCDate() + diasCiclo)
+        const proximaRecorrenciaStr = proximaRecorrenciaObj.toISOString().split('T')[0]
 
-        if (updateError) {
-          console.error(`Erro ao atualizar ${h.table} (id: ${h.id}):`, updateError)
+        for (const h of historicosColab) {
+          const { error: updateError } = await supabase
+            .from(h.table)
+            .update({ proxima_recorrencia: proximaRecorrenciaStr })
+            .eq('id', h.id)
+
+          if (updateError) {
+            console.error(`Erro ao atualizar ${h.table} (id: ${h.id}):`, updateError)
+          }
         }
       }
     }
