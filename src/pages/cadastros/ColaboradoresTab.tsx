@@ -153,6 +153,7 @@ type CargoHistory = {
   data_ingresso: string
   status?: string
   necessita_experiencia?: boolean
+  atualiza_data_ciclo_recorrente?: boolean
   ciclos_experiencia_ids?: string[]
   descritivos_funcao?: { id: string; nome: string; eh_cargo_gestao: boolean }
 }
@@ -164,6 +165,7 @@ type SetorHistory = {
   data_ingresso: string
   status?: string
   necessita_experiencia?: boolean
+  atualiza_data_ciclo_recorrente?: boolean
   ciclos_experiencia_ids?: string[]
   setores?: { id: string; nome: string }
 }
@@ -640,6 +642,7 @@ export default function ColaboradoresTab() {
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
       status: cargoHistFormData.status || 'Ativo',
       necessita_experiencia: cargoHistFormData.necessita_experiencia || false,
+      atualiza_data_ciclo_recorrente: cargoHistFormData.atualiza_data_ciclo_recorrente || false,
       ciclos_experiencia_ids: cargoHistFormData.necessita_experiencia
         ? cargoHistFormData.ciclos_experiencia_ids || []
         : [],
@@ -743,6 +746,7 @@ export default function ColaboradoresTab() {
       setor_id: setorHistFormData.setor_id,
       status: setorHistFormData.status || 'Ativo',
       necessita_experiencia: setorHistFormData.necessita_experiencia || false,
+      atualiza_data_ciclo_recorrente: setorHistFormData.atualiza_data_ciclo_recorrente || false,
       ciclos_experiencia_ids: setorHistFormData.necessita_experiencia
         ? setorHistFormData.ciclos_experiencia_ids || []
         : [],
@@ -1360,6 +1364,7 @@ export default function ColaboradoresTab() {
                             descritivo_funcao_id: '',
                             status: 'Ativo',
                             necessita_experiencia: false,
+                            atualiza_data_ciclo_recorrente: false,
                             ciclos_experiencia_ids: [],
                           })
                           setIsCargoHistDialogOpen(true)
@@ -1446,6 +1451,8 @@ export default function ColaboradoresTab() {
                                           ...hist,
                                           necessita_experiencia:
                                             hist.necessita_experiencia || false,
+                                          atualiza_data_ciclo_recorrente:
+                                            hist.atualiza_data_ciclo_recorrente || false,
                                           ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
                                         })
                                         setIsCargoHistDialogOpen(true)
@@ -1502,6 +1509,7 @@ export default function ColaboradoresTab() {
                             setor_id: '',
                             status: 'Ativo',
                             necessita_experiencia: false,
+                            atualiza_data_ciclo_recorrente: false,
                             ciclos_experiencia_ids: [],
                           })
                           setIsSetorHistDialogOpen(true)
@@ -1588,6 +1596,8 @@ export default function ColaboradoresTab() {
                                           ...hist,
                                           necessita_experiencia:
                                             hist.necessita_experiencia || false,
+                                          atualiza_data_ciclo_recorrente:
+                                            hist.atualiza_data_ciclo_recorrente || false,
                                           ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
                                         })
                                         setIsSetorHistDialogOpen(true)
@@ -1855,6 +1865,22 @@ export default function ColaboradoresTab() {
               <div className="flex flex-col items-start gap-3">
                 <div className="flex items-center space-x-3">
                   <Switch
+                    id="atualiza_ciclo_cargo"
+                    checked={!!cargoHistFormData.atualiza_data_ciclo_recorrente}
+                    onCheckedChange={(c) =>
+                      setCargoHistFormData({
+                        ...cargoHistFormData,
+                        atualiza_data_ciclo_recorrente: c,
+                      })
+                    }
+                    className="data-[state=checked]:bg-[#ea5543]"
+                  />
+                  <Label htmlFor="atualiza_ciclo_cargo" className="cursor-pointer">
+                    Atualiza data base do ciclo recorrente
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <Switch
                     id="nec_exp_cargo"
                     checked={!!cargoHistFormData.necessita_experiencia}
                     onCheckedChange={(c) =>
@@ -2053,6 +2079,22 @@ export default function ColaboradoresTab() {
                 </Label>
               </div>
               <div className="flex flex-col items-start gap-3">
+                <div className="flex items-center space-x-3">
+                  <Switch
+                    id="atualiza_ciclo_setor"
+                    checked={!!setorHistFormData.atualiza_data_ciclo_recorrente}
+                    onCheckedChange={(c) =>
+                      setSetorHistFormData({
+                        ...setorHistFormData,
+                        atualiza_data_ciclo_recorrente: c,
+                      })
+                    }
+                    className="data-[state=checked]:bg-[#ea5543]"
+                  />
+                  <Label htmlFor="atualiza_ciclo_setor" className="cursor-pointer">
+                    Atualiza data base do ciclo recorrente
+                  </Label>
+                </div>
                 <div className="flex items-center space-x-3">
                   <Switch
                     id="nec_exp_setor"
