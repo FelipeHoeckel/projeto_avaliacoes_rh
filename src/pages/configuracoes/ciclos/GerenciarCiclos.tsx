@@ -130,7 +130,7 @@ export default function GerenciarCiclos() {
   }, [ciclos, filterStatus, sortConfig])
 
   const handleNew = () => {
-    setEditing({ nome: '', dias: 30, status: 'Ativo', descricao: '' })
+    setEditing({ nome: '', tipo: '', dias: 30, status: 'Ativo', descricao: '' })
     setIsEditingOpen(true)
   }
 
@@ -158,18 +158,33 @@ export default function GerenciarCiclos() {
   }
 
   const handleSave = async () => {
-    if (!editing.nome?.trim() || !editing.dias || editing.dias <= 0) {
+    if (!editing.nome?.trim() || !editing.tipo || !editing.dias || editing.dias <= 0) {
       return toast({
         title: 'Campos inválidos',
-        description: 'Preencha o nome do ciclo e informe uma duração maior que 0.',
+        description: 'Preencha o nome, tipo e informe uma duração maior que 0.',
         variant: 'destructive',
       })
+    }
+
+    if (editing.tipo === 'Recorrente' && editing.status === 'Ativo') {
+      const hasActiveRecorrente = ciclos.some(
+        (c) => c.tipo === 'Recorrente' && c.status === 'Ativo' && c.id !== editing.id,
+      )
+      if (hasActiveRecorrente) {
+        return toast({
+          title: 'Ação não permitida',
+          description:
+            'Apenas um ciclo recorrente pode estar ativo. Desative o ciclo recorrente atual antes de ativar outro.',
+          variant: 'destructive',
+        })
+      }
     }
 
     setSaving(true)
     try {
       const payload: any = {
         nome: editing.nome,
+        tipo: editing.tipo,
         dias: editing.dias,
         status: editing.status || 'Ativo',
         descricao: editing.descricao || null,
@@ -254,11 +269,16 @@ export default function GerenciarCiclos() {
                 </TableHead>
                 <TableHead
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => requestSort('tipo')}
+                >
+                  <div className="flex items-center">Tipo {getSortIcon('tipo')}</div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() => requestSort('dias')}
                 >
                   <div className="flex items-center">Duração (dias) {getSortIcon('dias')}</div>
                 </TableHead>
-                <TableHead>Descrição</TableHead>
                 <TableHead
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() => requestSort('status')}
@@ -288,19 +308,23 @@ export default function GerenciarCiclos() {
                       <span className="font-medium text-foreground">{c.nome}</span>
                     </TableCell>
                     <TableCell>
+                      {c.tipo === 'Experiência' ? (
+                        <Badge className="bg-[#ee725f] hover:bg-[#ee725f]/90 text-white border-none">
+                          Experiência
+                        </Badge>
+                      ) : c.tipo === 'Recorrente' ? (
+                        <Badge className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white border-none">
+                          Recorrente
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">{c.tipo || '-'}</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-1.5 text-foreground font-medium whitespace-nowrap">
                         <Clock className="w-4 h-4 text-[#ea5543]" />
                         {c.dias} dias
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm text-muted-foreground" title={c.descricao || ''}>
-                        {c.descricao
-                          ? c.descricao.length > 50
-                            ? c.descricao.substring(0, 50) + '...'
-                            : c.descricao
-                          : '-'}
-                      </span>
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -355,17 +379,35 @@ export default function GerenciarCiclos() {
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Nome do Ciclo <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                value={editing.nome || ''}
+                onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
+                className="focus-visible:ring-[#ea5543]"
+                placeholder="Ex: Ciclo Trimestral"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>
-                  Nome do Ciclo <span className="text-destructive">*</span>
+                  Tipo <span className="text-destructive">*</span>
                 </Label>
-                <Input
-                  value={editing.nome || ''}
-                  onChange={(e) => setEditing({ ...editing, nome: e.target.value })}
-                  className="focus-visible:ring-[#ea5543]"
-                  placeholder="Ex: 30 Dias"
-                />
+                <Select
+                  value={editing.tipo || ''}
+                  onValueChange={(val) => setEditing({ ...editing, tipo: val })}
+                >
+                  <SelectTrigger className="focus:ring-[#ea5543]">
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Experiência">Experiência</SelectItem>
+                    <SelectItem value="Recorrente">Recorrente</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">

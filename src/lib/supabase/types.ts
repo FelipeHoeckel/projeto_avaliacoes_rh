@@ -158,6 +158,7 @@ export type Database = {
           created_at: string
           data_atualizacao: string | null
           data_criacao: string | null
+          descricao: string | null
           dias: number
           id: string
           nome: string
@@ -169,17 +170,19 @@ export type Database = {
           created_at?: string
           data_atualizacao?: string | null
           data_criacao?: string | null
+          descricao?: string | null
           dias?: number
           id?: string
           nome: string
           status?: string | null
-          tipo: string
+          tipo?: string
         }
         Update: {
           ativo?: boolean
           created_at?: string
           data_atualizacao?: string | null
           data_criacao?: string | null
+          descricao?: string | null
           dias?: number
           id?: string
           nome?: string
@@ -1096,13 +1099,14 @@ export const Constants = {
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
-//   tipo: character varying (not null)
+//   tipo: character varying (not null, default: 'Normal'::character varying)
 //   dias: integer (not null, default: 0)
 //   ativo: boolean (not null, default: true)
 //   created_at: timestamp with time zone (not null, default: now())
 //   status: character varying (nullable, default: 'Ativo'::character varying)
 //   data_criacao: timestamp with time zone (nullable, default: now())
 //   data_atualizacao: timestamp with time zone (nullable, default: now())
+//   descricao: text (nullable)
 // Table: colaboradores
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
