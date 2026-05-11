@@ -24,7 +24,8 @@ Deno.serve(async (req: Request) => {
     })
 
     const payload = await req.json()
-    const { table, record } = payload
+    const { table, record, old_record } = payload
+    const type = payload.type || (old_record ? 'UPDATE' : 'INSERT')
 
     if (!record || !record.colaborador_id || !record.data_ingresso || !table) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
@@ -33,108 +34,141 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    if (
-      record.status !== 'Ativo' ||
-      !record.necessita_experiencia ||
-      !record.ciclos_experiencia_ids ||
-      record.ciclos_experiencia_ids.length === 0
-    ) {
-      return new Response(
-        JSON.stringify({
-          data: { message: 'Condições não atendidas para criar avaliações de experiência.' },
-        }),
-        {
+    let responseMessages: string[] = []
+
+    if (type === 'UPDATE' && old_record) {
+      const expChanged = old_record.necessita_experiencia !== record.necessita_experiencia
+      const ciclosChanged =
+        JSON.stringify(old_record.ciclos_experiencia_ids || []) !==
+        JSON.stringify(record.ciclos_experiencia_ids || [])
+      const dataIngressoChanged = old_record.data_ingresso !== record.data_ingresso
+
+      if (expChanged && !record.necessita_experiencia) {
+        await supabase
+          .from('avaliacoes')
+          .update({ status: 'Cancelado' })
+          .eq('colaborador_id', record.colaborador_id)
+          .eq('tipo_ciclo', 'Experiência')
+          .eq('status', 'Pendente')
+        responseMessages.push('Avaliações de experiência pendentes canceladas.')
+        return new Response(JSON.stringify({ data: { message: responseMessages.join(' ') } }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    const { data: ciclos, error: ciclosError } = await supabase
-      .from('ciclos_avaliacao')
-      .select('*')
-      .in('id', record.ciclos_experiencia_ids)
-
-    if (ciclosError) throw ciclosError
-
-    if (!ciclos || ciclos.length === 0) {
-      return new Response(JSON.stringify({ data: { message: 'Nenhum ciclo encontrado.' } }), {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const { data: colab, error: colabError } = await supabase
-      .from('colaboradores')
-      .select('gestor_id')
-      .eq('id', record.colaborador_id)
-      .single()
-
-    if (colabError && colabError.code !== 'PGRST116') {
-      throw colabError
-    }
-
-    const dataIngresso = new Date(record.data_ingresso + 'T12:00:00Z')
-
-    let criadas = 0
-
-    for (const ciclo of ciclos) {
-      const proximaData = new Date(dataIngresso)
-      proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
-      const proximaDataStr = proximaData.toISOString().split('T')[0]
-
-      const { data: existingEval, error: checkError } = await supabase
-        .from('avaliacoes')
-        .select('id')
-        .eq('colaborador_id', record.colaborador_id)
-        .eq('ciclo', ciclo.nome)
-        .eq('tipo_ciclo', 'Experiência')
-        .limit(1)
-
-      if (checkError) {
-        console.error('Erro ao verificar avaliação existente:', checkError)
-        continue
+        })
       }
 
-      if (existingEval && existingEval.length > 0) {
-        continue
+      if (record.necessita_experiencia && dataIngressoChanged && !ciclosChanged) {
+        const { data: pendentes } = await supabase
+          .from('avaliacoes')
+          .select('id, ciclo')
+          .eq('colaborador_id', record.colaborador_id)
+          .eq('tipo_ciclo', 'Experiência')
+          .eq('status', 'Pendente')
+
+        if (pendentes && pendentes.length > 0) {
+          const { data: ciclos } = await supabase
+            .from('ciclos_avaliacao')
+            .select('nome, dias')
+            .in('id', record.ciclos_experiencia_ids || [])
+          const cicloMap = new Map(ciclos?.map((c) => [c.nome, c.dias]))
+
+          const dataIngresso = new Date(record.data_ingresso + 'T12:00:00Z')
+          for (const p of pendentes) {
+            const dias = cicloMap.get(p.ciclo) || 0
+            const proximaData = new Date(dataIngresso)
+            proximaData.setUTCDate(proximaData.getUTCDate() + dias)
+            const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+            await supabase
+              .from('avaliacoes')
+              .update({
+                data_limite: proximaDataStr,
+                data_vencimento: proximaDataStr,
+              })
+              .eq('id', p.id)
+          }
+          responseMessages.push('Datas de avaliações de experiência pendentes recalculadas.')
+        }
       }
 
-      const { error: insertError } = await supabase.from('avaliacoes').insert({
-        colaborador_id: record.colaborador_id,
-        gestor_id: colab?.gestor_id || null,
-        ciclo: ciclo.nome,
-        data_limite: proximaDataStr,
-        data_vencimento: proximaDataStr,
-        status: 'Pendente',
-        ciclo_recorrente: false,
-        tipo_ciclo: 'Experiência',
-      })
-
-      if (insertError) {
-        console.error('Erro ao inserir avaliação:', insertError)
-      } else {
-        criadas++
+      if (record.necessita_experiencia && ciclosChanged) {
+        await supabase
+          .from('avaliacoes')
+          .update({ status: 'Cancelado' })
+          .eq('colaborador_id', record.colaborador_id)
+          .eq('tipo_ciclo', 'Experiência')
+          .eq('status', 'Pendente')
+        responseMessages.push('Avaliações pendentes antigas canceladas para recriação.')
       }
     }
 
-    return new Response(
-      JSON.stringify({
-        data: { message: `${criadas} avaliações de experiência criadas com sucesso.` },
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
-    )
+    if (
+      record.status === 'Ativo' &&
+      record.necessita_experiencia &&
+      record.ciclos_experiencia_ids &&
+      record.ciclos_experiencia_ids.length > 0
+    ) {
+      const { data: ciclos } = await supabase
+        .from('ciclos_avaliacao')
+        .select('*')
+        .in('id', record.ciclos_experiencia_ids)
+      const { data: colab } = await supabase
+        .from('colaboradores')
+        .select('gestor_id')
+        .eq('id', record.colaborador_id)
+        .single()
+
+      const dataIngresso = new Date(record.data_ingresso + 'T12:00:00Z')
+      let criadas = 0
+
+      for (const ciclo of ciclos || []) {
+        const proximaData = new Date(dataIngresso)
+        proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
+        const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+        const { data: existingEval } = await supabase
+          .from('avaliacoes')
+          .select('id')
+          .eq('colaborador_id', record.colaborador_id)
+          .eq('ciclo', ciclo.nome)
+          .eq('tipo_ciclo', 'Experiência')
+          .neq('status', 'Cancelado')
+          .limit(1)
+
+        if (existingEval && existingEval.length > 0) {
+          continue
+        }
+
+        const { error } = await supabase.from('avaliacoes').insert({
+          colaborador_id: record.colaborador_id,
+          gestor_id: colab?.gestor_id || null,
+          ciclo: ciclo.nome,
+          data_limite: proximaDataStr,
+          data_vencimento: proximaDataStr,
+          status: 'Pendente',
+          ciclo_recorrente: false,
+          tipo_ciclo: 'Experiência',
+        })
+
+        if (!error) criadas++
+      }
+
+      responseMessages.push(`${criadas} avaliações de experiência criadas.`)
+    } else {
+      if (responseMessages.length === 0) {
+        responseMessages.push('Condições não atendidas para criar avaliações de experiência.')
+      }
+    }
+
+    return new Response(JSON.stringify({ data: { message: responseMessages.join(' ') } }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (err: any) {
     console.error('Erro na função create-experience-evaluations:', err)
     return new Response(
       JSON.stringify({ error: err.message || 'Ocorreu um erro interno no servidor.' }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   }
 })
