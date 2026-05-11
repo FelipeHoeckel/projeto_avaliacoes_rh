@@ -30,6 +30,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -150,6 +153,7 @@ type CargoHistory = {
   data_ingresso: string
   status?: string
   necessita_experiencia?: boolean
+  ciclos_experiencia_ids?: string[]
   descritivos_funcao?: { id: string; nome: string; eh_cargo_gestao: boolean }
 }
 
@@ -160,6 +164,7 @@ type SetorHistory = {
   data_ingresso: string
   status?: string
   necessita_experiencia?: boolean
+  ciclos_experiencia_ids?: string[]
   setores?: { id: string; nome: string }
 }
 
@@ -168,6 +173,7 @@ export default function ColaboradoresTab() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
+  const [ciclosExperiencia, setCiclosExperiencia] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -205,13 +211,13 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [resColab, resCargos, resSetores] = await Promise.all([
+    const [resColab, resCargos, resSetores, resCiclos] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
           *,
-          historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, descritivos_funcao(id, nome, eh_cargo_gestao)),
-          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, setores(id, nome)),
+          historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, ciclos_experiencia_ids, descritivos_funcao(id, nome, eh_cargo_gestao)),
+          historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, ciclos_experiencia_ids, setores(id, nome)),
           proximas_avaliacoes(proxima_data_avaliacao, status)
         `)
         .order('nome'),
@@ -221,6 +227,12 @@ export default function ColaboradoresTab() {
         .eq('ativo', true)
         .order('nome'),
       supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
+      supabase
+        .from('ciclos_avaliacao')
+        .select('id, nome, tipo')
+        .in('tipo', ['Início Experiência', 'Fim de Experiência'])
+        .eq('status', 'Ativo')
+        .order('nome'),
     ])
 
     if (resColab.error) {
@@ -269,6 +281,7 @@ export default function ColaboradoresTab() {
     }
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
+    if (resCiclos.data) setCiclosExperiencia(resCiclos.data)
 
     setLoading(false)
   }
@@ -405,7 +418,7 @@ export default function ColaboradoresTab() {
       setFormData({ ...emptyForm })
       setContracts([])
       setCargoHistories([])
-      setSetores([])
+      setSetorHistories([])
     }
     setIsDialogOpen(true)
   }
@@ -606,6 +619,19 @@ export default function ColaboradoresTab() {
       return
     }
 
+    if (
+      cargoHistFormData.necessita_experiencia &&
+      (!cargoHistFormData.ciclos_experiencia_ids ||
+        cargoHistFormData.ciclos_experiencia_ids.length === 0)
+    ) {
+      toast({
+        title: 'Atenção',
+        description: 'Selecione pelo menos um ciclo de experiência.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setSaving(true)
 
     const payload: any = {
@@ -614,6 +640,9 @@ export default function ColaboradoresTab() {
       descritivo_funcao_id: cargoHistFormData.descritivo_funcao_id,
       status: cargoHistFormData.status || 'Ativo',
       necessita_experiencia: cargoHistFormData.necessita_experiencia || false,
+      ciclos_experiencia_ids: cargoHistFormData.necessita_experiencia
+        ? cargoHistFormData.ciclos_experiencia_ids || []
+        : [],
     }
     if (cargoHistFormData.id) {
       payload.id = cargoHistFormData.id
@@ -681,6 +710,19 @@ export default function ColaboradoresTab() {
       }
     }
 
+    if (
+      setorHistFormData.necessita_experiencia &&
+      (!setorHistFormData.ciclos_experiencia_ids ||
+        setorHistFormData.ciclos_experiencia_ids.length === 0)
+    ) {
+      toast({
+        title: 'Atenção',
+        description: 'Selecione pelo menos um ciclo de experiência.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setSaving(true)
 
     const payload: any = {
@@ -689,6 +731,9 @@ export default function ColaboradoresTab() {
       setor_id: setorHistFormData.setor_id,
       status: setorHistFormData.status || 'Ativo',
       necessita_experiencia: setorHistFormData.necessita_experiencia || false,
+      ciclos_experiencia_ids: setorHistFormData.necessita_experiencia
+        ? setorHistFormData.ciclos_experiencia_ids || []
+        : [],
     }
     if (setorHistFormData.id) {
       payload.id = setorHistFormData.id
@@ -1291,6 +1336,7 @@ export default function ColaboradoresTab() {
                             descritivo_funcao_id: '',
                             status: 'Ativo',
                             necessita_experiencia: false,
+                            ciclos_experiencia_ids: [],
                           })
                           setIsCargoHistDialogOpen(true)
                         }}
@@ -1376,6 +1422,7 @@ export default function ColaboradoresTab() {
                                           ...hist,
                                           necessita_experiencia:
                                             hist.necessita_experiencia || false,
+                                          ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
                                         })
                                         setIsCargoHistDialogOpen(true)
                                       }}
@@ -1431,6 +1478,7 @@ export default function ColaboradoresTab() {
                             setor_id: '',
                             status: 'Ativo',
                             necessita_experiencia: false,
+                            ciclos_experiencia_ids: [],
                           })
                           setIsSetorHistDialogOpen(true)
                         }}
@@ -1516,6 +1564,7 @@ export default function ColaboradoresTab() {
                                           ...hist,
                                           necessita_experiencia:
                                             hist.necessita_experiencia || false,
+                                          ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
                                         })
                                         setIsSetorHistDialogOpen(true)
                                       }}
@@ -1779,18 +1828,93 @@ export default function ColaboradoresTab() {
                   Registro Ativo
                 </Label>
               </div>
-              <div className="flex items-center space-x-3">
-                <Switch
-                  id="nec_exp_cargo"
-                  checked={!!cargoHistFormData.necessita_experiencia}
-                  onCheckedChange={(c) =>
-                    setCargoHistFormData({ ...cargoHistFormData, necessita_experiencia: c })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543]"
-                />
-                <Label htmlFor="nec_exp_cargo" className="cursor-pointer">
-                  Necessita Experiência
-                </Label>
+              <div className="flex flex-col items-start gap-3">
+                <div className="flex items-center space-x-3">
+                  <Switch
+                    id="nec_exp_cargo"
+                    checked={!!cargoHistFormData.necessita_experiencia}
+                    onCheckedChange={(c) =>
+                      setCargoHistFormData({
+                        ...cargoHistFormData,
+                        necessita_experiencia: c,
+                        ciclos_experiencia_ids: c ? cargoHistFormData.ciclos_experiencia_ids : [],
+                      })
+                    }
+                    className="data-[state=checked]:bg-[#ea5543]"
+                  />
+                  <Label htmlFor="nec_exp_cargo" className="cursor-pointer">
+                    Necessita Experiência
+                  </Label>
+                </div>
+
+                {cargoHistFormData.necessita_experiencia && (
+                  <div className="w-full space-y-2 pl-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <Label>
+                      Ciclos de Experiência <span className="text-[#ea5543]">*</span>
+                    </Label>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="w-full justify-between font-normal text-muted-foreground focus:ring-[#ea5543]"
+                        >
+                          Selecionar Ciclos
+                          <ChevronDown className="h-4 w-4 opacity-50" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="w-[375px] p-2 max-h-60 overflow-y-auto">
+                        <DropdownMenuLabel>Ciclos Disponíveis</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {ciclosExperiencia.map((ciclo) => {
+                          const isSelected = cargoHistFormData.ciclos_experiencia_ids?.includes(
+                            ciclo.id,
+                          )
+                          return (
+                            <DropdownMenuCheckboxItem
+                              key={ciclo.id}
+                              checked={isSelected}
+                              onCheckedChange={(checked) => {
+                                const current = cargoHistFormData.ciclos_experiencia_ids || []
+                                const next = checked
+                                  ? [...current, ciclo.id]
+                                  : current.filter((id) => id !== ciclo.id)
+                                setCargoHistFormData({
+                                  ...cargoHistFormData,
+                                  ciclos_experiencia_ids: next,
+                                })
+                              }}
+                            >
+                              {ciclo.nome}
+                            </DropdownMenuCheckboxItem>
+                          )
+                        })}
+                        {ciclosExperiencia.length === 0 && (
+                          <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                            Nenhum ciclo disponível.
+                          </div>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    {cargoHistFormData.ciclos_experiencia_ids &&
+                      cargoHistFormData.ciclos_experiencia_ids.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {cargoHistFormData.ciclos_experiencia_ids.map((id) => {
+                            const c = ciclosExperiencia.find((x) => x.id === id)
+                            return c ? (
+                              <Badge
+                                key={id}
+                                variant="secondary"
+                                className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium"
+                              >
+                                {c.nome}
+                              </Badge>
+                            ) : null
+                          })}
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1904,18 +2028,93 @@ export default function ColaboradoresTab() {
                   Registro Ativo
                 </Label>
               </div>
-              <div className="flex items-center space-x-3">
-                <Switch
-                  id="nec_exp_setor"
-                  checked={!!setorHistFormData.necessita_experiencia}
-                  onCheckedChange={(c) =>
-                    setSetorHistFormData({ ...setorHistFormData, necessita_experiencia: c })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543]"
-                />
-                <Label htmlFor="nec_exp_setor" className="cursor-pointer">
-                  Necessita Experiência
-                </Label>
+              <div className="flex flex-col items-start gap-3">
+                <div className="flex items-center space-x-3">
+                  <Switch
+                    id="nec_exp_setor"
+                    checked={!!setorHistFormData.necessita_experiencia}
+                    onCheckedChange={(c) =>
+                      setSetorHistFormData({
+                        ...setorHistFormData,
+                        necessita_experiencia: c,
+                        ciclos_experiencia_ids: c ? setorHistFormData.ciclos_experiencia_ids : [],
+                      })
+                    }
+                    className="data-[state=checked]:bg-[#ea5543]"
+                  />
+                  <Label htmlFor="nec_exp_setor" className="cursor-pointer">
+                    Necessita Experiência
+                  </Label>
+                </div>
+
+                {setorHistFormData.necessita_experiencia && (
+                  <div className="w-full space-y-2 pl-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <Label>
+                      Ciclos de Experiência <span className="text-[#ea5543]">*</span>
+                    </Label>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="w-full justify-between font-normal text-muted-foreground focus:ring-[#ea5543]"
+                        >
+                          Selecionar Ciclos
+                          <ChevronDown className="h-4 w-4 opacity-50" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="w-[375px] p-2 max-h-60 overflow-y-auto">
+                        <DropdownMenuLabel>Ciclos Disponíveis</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {ciclosExperiencia.map((ciclo) => {
+                          const isSelected = setorHistFormData.ciclos_experiencia_ids?.includes(
+                            ciclo.id,
+                          )
+                          return (
+                            <DropdownMenuCheckboxItem
+                              key={ciclo.id}
+                              checked={isSelected}
+                              onCheckedChange={(checked) => {
+                                const current = setorHistFormData.ciclos_experiencia_ids || []
+                                const next = checked
+                                  ? [...current, ciclo.id]
+                                  : current.filter((id) => id !== ciclo.id)
+                                setSetorHistFormData({
+                                  ...setorHistFormData,
+                                  ciclos_experiencia_ids: next,
+                                })
+                              }}
+                            >
+                              {ciclo.nome}
+                            </DropdownMenuCheckboxItem>
+                          )
+                        })}
+                        {ciclosExperiencia.length === 0 && (
+                          <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                            Nenhum ciclo disponível.
+                          </div>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    {setorHistFormData.ciclos_experiencia_ids &&
+                      setorHistFormData.ciclos_experiencia_ids.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {setorHistFormData.ciclos_experiencia_ids.map((id) => {
+                            const c = ciclosExperiencia.find((x) => x.id === id)
+                            return c ? (
+                              <Badge
+                                key={id}
+                                variant="secondary"
+                                className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium"
+                              >
+                                {c.nome}
+                              </Badge>
+                            ) : null
+                          })}
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

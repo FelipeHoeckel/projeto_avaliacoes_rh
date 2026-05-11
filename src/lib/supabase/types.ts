@@ -101,6 +101,7 @@ export type Database = {
           data_limite: string
           data_ultima_edicao: string | null
           data_vencimento: string | null
+          descricao: string | null
           gestor_id: string | null
           id: string
           status: string
@@ -114,6 +115,7 @@ export type Database = {
           data_limite: string
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
+          descricao?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
@@ -127,6 +129,7 @@ export type Database = {
           data_limite?: string
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
+          descricao?: string | null
           gestor_id?: string | null
           id?: string
           status?: string
@@ -1083,6 +1086,7 @@ export const Constants = {
 //   ciclo_recorrente: boolean (not null, default: false)
 //   tipo_ciclo: character varying (nullable)
 //   data_vencimento: date (nullable)
+//   descricao: text (nullable)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
