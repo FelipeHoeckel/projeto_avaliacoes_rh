@@ -62,7 +62,6 @@ export default function Avaliacoes() {
   const [dimensoes, setDimensoes] = useState<any[]>([])
   const [criterios, setCriterios] = useState<any[]>([])
   const [notificacoes, setNotificacoes] = useState<any[]>([])
-  const [ciclos, setCiclos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
@@ -81,7 +80,13 @@ export default function Avaliacoes() {
   const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [newEvaluation, setNewEvaluation] = useState({ colaboradorId: '', cicloId: '' })
+  const [newEvaluation, setNewEvaluation] = useState({
+    colaboradorId: '',
+    gestorId: '',
+    dataLimite: '',
+    status: 'Pendente',
+    descricao: '',
+  })
 
   useEffect(() => {
     if (profile) {
@@ -108,14 +113,6 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: ciclosData } = await supabase
-        .from('ciclos_avaliacao')
-        .select('*')
-        .eq('status', 'Ativo')
-        .order('nome')
-
-      if (ciclosData) setCiclos(ciclosData)
-
       const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
 
       if (setoresData) setSetores(setoresData)
@@ -286,6 +283,15 @@ export default function Avaliacoes() {
     } else {
       return activeManagersMap[sectorId] || null
     }
+  }
+
+  const handleColaboradorChange = (v: string) => {
+    const gestor = getGestorForCreation(v)
+    setNewEvaluation((prev) => ({
+      ...prev,
+      colaboradorId: v,
+      gestorId: gestor ? gestor.id : prev.gestorId,
+    }))
   }
 
   const getActiveCargoId = (colabId: string) => {
@@ -512,37 +518,22 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.cicloId) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.gestorId || !newEvaluation.dataLimite) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
 
-    const gestor = getGestorForCreation(newEvaluation.colaboradorId)
-    if (!gestor) {
-      toast({
-        description:
-          'Não é possível criar avaliação: nenhum gestor responsável disponível para este colaborador.',
-        className: 'bg-[#ea5543] text-white border-none',
-      })
-      return
-    }
-
-    const selectedCiclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
-    if (!selectedCiclo) return
-
     try {
-      const days = selectedCiclo.dias || 30
-      const dataLimite = new Date()
-      dataLimite.setDate(dataLimite.getDate() + days)
-
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
-        gestor_id: gestor.id,
-        ciclo: selectedCiclo.nome,
-        data_limite: dataLimite.toISOString().split('T')[0],
-        status: 'Pendente',
+        gestor_id: newEvaluation.gestorId,
+        ciclo: 'Avaliação Manual',
+        tipo_ciclo: null,
+        data_limite: newEvaluation.dataLimite,
+        status: newEvaluation.status,
+        descricao: newEvaluation.descricao || null,
         created_at: new Date().toISOString(),
-      })
+      } as any)
 
       if (error) throw error
 
@@ -552,7 +543,13 @@ export default function Avaliacoes() {
       })
 
       setIsCreateModalOpen(false)
-      setNewEvaluation({ colaboradorId: '', cicloId: '' })
+      setNewEvaluation({
+        colaboradorId: '',
+        gestorId: '',
+        dataLimite: '',
+        status: 'Pendente',
+        descricao: '',
+      })
       fetchData()
     } catch (error) {
       toast({ title: 'Erro ao criar avaliação', variant: 'destructive' })
@@ -971,8 +968,6 @@ export default function Avaliacoes() {
     )
   }
 
-  const gestorForCreation = getGestorForCreation(newEvaluation.colaboradorId)
-
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -1196,7 +1191,7 @@ export default function Avaliacoes() {
           <DialogHeader>
             <DialogTitle className="text-xl text-[#ea5543]">Criar Nova Avaliação</DialogTitle>
             <DialogDescription>
-              Preencha os dados para iniciar um novo ciclo de avaliação baseado em um ciclo ativo.
+              Preencha os dados abaixo para criar uma avaliação manual.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -1204,10 +1199,7 @@ export default function Avaliacoes() {
               <Label>
                 Colaborador <span className="text-[#ea5543]">*</span>
               </Label>
-              <Select
-                value={newEvaluation.colaboradorId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, colaboradorId: v })}
-              >
+              <Select value={newEvaluation.colaboradorId} onValueChange={handleColaboradorChange}>
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione um colaborador" />
                 </SelectTrigger>
@@ -1225,80 +1217,64 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
-                Ciclo <span className="text-[#ea5543]">*</span>
+                Gestor Responsável <span className="text-[#ea5543]">*</span>
               </Label>
               <Select
-                value={newEvaluation.cicloId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, cicloId: v })}
+                value={newEvaluation.gestorId}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, gestorId: v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione o ciclo" />
+                  <SelectValue placeholder="Selecione o gestor" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Ciclos Ativos</SelectLabel>
-                    {ciclos.map((c) => (
+                  {colaboradores
+                    .filter((c) => c.eh_gestor && c.status === 'Ativo')
+                    .map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.nome} ({c.dias} dias)
+                        {c.nome}
                       </SelectItem>
                     ))}
-                    {ciclos.length === 0 && (
-                      <div className="p-2 text-sm text-muted-foreground text-center">
-                        Nenhum ciclo ativo.
-                      </div>
-                    )}
-                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Gestor Responsável</Label>
+              <Label>
+                Data Limite <span className="text-[#ea5543]">*</span>
+              </Label>
               <Input
-                disabled
-                value={
-                  !newEvaluation.colaboradorId
-                    ? 'Selecione um colaborador'
-                    : gestorForCreation
-                      ? gestorForCreation.nome
-                      : 'Nenhum gestor encontrado'
-                }
-                className="bg-slate-50"
-              />
-              {newEvaluation.colaboradorId && !gestorForCreation && (
-                <div className="flex items-start gap-2 p-3 bg-[#f9c3ad]/20 border border-[#ea5543]/30 rounded-md text-[#ea5543] text-sm mt-2">
-                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-                  <span className="font-medium leading-tight">
-                    Não é possível criar avaliação: nenhum gestor responsável disponível para este
-                    colaborador.
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label>Data Limite Inicial</Label>
-              <Input
-                disabled
-                value={(() => {
-                  if (!newEvaluation.cicloId) return 'Selecione o ciclo'
-                  const ciclo = ciclos.find((c) => c.id === newEvaluation.cicloId)
-                  if (!ciclo) return '-'
-
-                  const dt = new Date()
-                  dt.setDate(dt.getDate() + (ciclo.dias || 30))
-                  return dt.toLocaleDateString('pt-BR')
-                })()}
-                className="bg-slate-50"
+                type="date"
+                value={newEvaluation.dataLimite}
+                onChange={(e) => setNewEvaluation({ ...newEvaluation, dataLimite: e.target.value })}
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Data de Criação</Label>
-              <Input
-                disabled
-                value={new Date().toLocaleDateString('pt-BR')}
-                className="bg-slate-50"
+              <Label>
+                Status <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={newEvaluation.status}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, status: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Pendente">Pendente</SelectItem>
+                  <SelectItem value="Concluído">Concluída</SelectItem>
+                  <SelectItem value="Cancelado">Cancelada</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Descrição (Opcional)</Label>
+              <Textarea
+                placeholder="Adicione uma descrição..."
+                value={newEvaluation.descricao}
+                onChange={(e) => setNewEvaluation({ ...newEvaluation, descricao: e.target.value })}
+                className="resize-none"
               />
             </div>
           </div>
@@ -1309,7 +1285,7 @@ export default function Avaliacoes() {
             <Button
               onClick={handleCreateEvaluation}
               disabled={
-                !newEvaluation.colaboradorId || !newEvaluation.cicloId || !gestorForCreation
+                !newEvaluation.colaboradorId || !newEvaluation.gestorId || !newEvaluation.dataLimite
               }
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
