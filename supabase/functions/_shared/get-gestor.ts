@@ -30,23 +30,45 @@ export async function getGestorResponsavel(
 
       if (setorAtual) {
         if (!setorAtual.setor_pai_id) {
-          errorMsg =
-            'Este gestor é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.'
+          return {
+            gestorId: null,
+            errorMsg:
+              'Este gestor é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.',
+          }
         } else {
           const { data: parentManagers } = await supabase
             .from('historico_setores')
-            .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+            .select('colaborador_id')
             .eq('setor_id', setorAtual.setor_pai_id)
             .eq('status', 'Ativo')
-            .neq('colaborador_id', colaboradorId)
-            .eq('colaboradores.eh_gestor', true)
-            .eq('colaboradores.status', 'Ativo')
-            .limit(1)
+
+          let foundManagerId = null
 
           if (parentManagers && parentManagers.length > 0) {
-            gestorAtribuidoId = parentManagers[0].colaborador_id
+            for (const parentManager of parentManagers) {
+              if (parentManager.colaborador_id === colaboradorId) {
+                continue
+              }
+
+              const { data: managerInfo } = await supabase
+                .from('colaboradores')
+                .select('id, eh_gestor, status')
+                .eq('id', parentManager.colaborador_id)
+                .eq('eh_gestor', true)
+                .eq('status', 'Ativo')
+                .single()
+
+              if (managerInfo) {
+                foundManagerId = managerInfo.id
+                break
+              }
+            }
+          }
+
+          if (foundManagerId) {
+            return { gestorId: foundManagerId, errorMsg: null }
           } else {
-            errorMsg = 'Não há gestor ativo designado para o setor pai.'
+            return { gestorId: null, errorMsg: 'Não há gestor ativo designado para o setor pai.' }
           }
         }
       }
