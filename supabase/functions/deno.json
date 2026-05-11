@@ -5,13 +5,13 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "manage-history": 6,
-    "trigger-recurrent-evaluations": 7,
-    "create-recurrent-evaluations": 11,
-    "recalculate-recurrent-triggers": 10,
-    "create-experience-evaluations": 8,
+    "trigger-recurrent-evaluations": 8,
+    "create-recurrent-evaluations": 12,
+    "recalculate-recurrent-triggers": 11,
+    "create-experience-evaluations": 9,
     "process-function-change": 2,
     "process-sector-change": 2,
-    "trigger-evaluations": 3,
+    "trigger-evaluations": 4,
     "process-new-hire": 1,
     "assign-gestor-to-setor": 1
   }
