@@ -1904,7 +1904,7 @@ export default function ColaboradoresTab() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center space-x-3">
+                <div className="flex items-start space-x-3">
                   <Switch
                     id="nec_exp_cargo"
                     checked={!!cargoHistFormData.necessita_experiencia}
@@ -1915,11 +1915,17 @@ export default function ColaboradoresTab() {
                         ciclos_experiencia_ids: c ? cargoHistFormData.ciclos_experiencia_ids : [],
                       })
                     }
-                    className="data-[state=checked]:bg-[#ea5543]"
+                    className="data-[state=checked]:bg-[#ea5543] mt-0.5"
                   />
-                  <Label htmlFor="nec_exp_cargo" className="cursor-pointer">
-                    Necessita Experiência
-                  </Label>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="nec_exp_cargo" className="cursor-pointer font-medium">
+                      Necessita Experiência
+                    </Label>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Quando ativado, permite selecionar os ciclos de experiência para o
+                      colaborador.
+                    </p>
+                  </div>
                 </div>
 
                 {cargoHistFormData.necessita_experiencia && (
@@ -2126,7 +2132,7 @@ export default function ColaboradoresTab() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center space-x-3">
+                <div className="flex items-start space-x-3">
                   <Switch
                     id="nec_exp_setor"
                     checked={!!setorHistFormData.necessita_experiencia}
@@ -2137,11 +2143,17 @@ export default function ColaboradoresTab() {
                         ciclos_experiencia_ids: c ? setorHistFormData.ciclos_experiencia_ids : [],
                       })
                     }
-                    className="data-[state=checked]:bg-[#ea5543]"
+                    className="data-[state=checked]:bg-[#ea5543] mt-0.5"
                   />
-                  <Label htmlFor="nec_exp_setor" className="cursor-pointer">
-                    Necessita Experiência
-                  </Label>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="nec_exp_setor" className="cursor-pointer font-medium">
+                      Necessita Experiência
+                    </Label>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Quando ativado, permite selecionar os ciclos de experiência para o
+                      colaborador.
+                    </p>
+                  </div>
                 </div>
 
                 {setorHistFormData.necessita_experiencia && (
