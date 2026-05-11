@@ -6,8 +6,8 @@
     "process-notifications": 2,
     "manage-history": 5,
     "trigger-recurrent-evaluations": 1,
-    "create-recurrent-evaluations": 1,
+    "create-recurrent-evaluations": 2,
     "recalculate-recurrent-triggers": 1,
-    "create-experience-evaluations": 1
+    "create-experience-evaluations": 2
   }
 }
