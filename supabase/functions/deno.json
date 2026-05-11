@@ -8,7 +8,7 @@
     "trigger-recurrent-evaluations": 5,
     "create-recurrent-evaluations": 7,
     "recalculate-recurrent-triggers": 7,
-    "create-experience-evaluations": 5,
+    "create-experience-evaluations": 6,
     "process-function-change": 2,
     "process-sector-change": 2,
     "trigger-evaluations": 1,
