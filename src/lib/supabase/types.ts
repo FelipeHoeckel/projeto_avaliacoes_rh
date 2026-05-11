@@ -1263,7 +1263,7 @@ export const Constants = {
 //   PRIMARY KEY avaliacoes_pkey: PRIMARY KEY (id)
 // Table: ciclos_avaliacao
 //   PRIMARY KEY ciclos_avaliacao_pkey: PRIMARY KEY (id)
-//   CHECK ciclos_avaliacao_tipo_check: CHECK (((tipo)::text = ANY ((ARRAY['Início Experiência'::character varying, 'Fim de Experiência'::character varying, 'Normal'::character varying])::text[])))
+//   CHECK ciclos_avaliacao_tipo_check: CHECK (((tipo)::text = ANY ((ARRAY['Início Experiência'::character varying, 'Fim de Experiência'::character varying, 'Normal'::character varying, 'Experiência'::character varying, 'Recorrente'::character varying])::text[])))
 // Table: colaboradores
 //   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)

@@ -230,7 +230,7 @@ export default function ColaboradoresTab() {
       supabase
         .from('ciclos_avaliacao')
         .select('id, nome, tipo')
-        .in('tipo', ['Início Experiência', 'Fim de Experiência'])
+        .eq('tipo', 'Experiência')
         .eq('status', 'Ativo')
         .order('nome'),
     ])
