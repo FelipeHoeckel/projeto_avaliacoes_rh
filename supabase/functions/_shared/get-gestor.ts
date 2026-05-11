@@ -33,23 +33,45 @@ export async function getGestorResponsavel(
           errorMsg =
             'Este gestor é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.'
         } else {
-          const { data: parentManagers } = await supabase
+          const { data: historicosPai } = await supabase
             .from('historico_setores')
-            .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+            .select('colaborador_id')
             .eq('setor_id', setorAtual.setor_pai_id)
             .eq('status', 'Ativo')
-            .eq('colaboradores.eh_gestor', true)
-            .eq('colaboradores.status', 'Ativo')
-            .limit(1)
+            .order('created_at', { ascending: false })
 
-          if (parentManagers && parentManagers.length > 0) {
-            gestorAtribuidoId = parentManagers[0].colaborador_id
+          if (historicosPai && historicosPai.length > 0) {
+            let foundManager = false
+            for (const hist of historicosPai) {
+              const { data: gestorPai } = await supabase
+                .from('colaboradores')
+                .select('id')
+                .eq('id', hist.colaborador_id)
+                .eq('eh_gestor', true)
+                .eq('status', 'Ativo')
+                .single()
+
+              if (gestorPai) {
+                gestorAtribuidoId = gestorPai.id
+                foundManager = true
+                break
+              }
+            }
+
+            if (!foundManager) {
+              errorMsg = 'Não há gestor ativo designado para o setor pai.'
+            }
           } else {
             errorMsg = 'Não há gestor ativo designado para o setor pai.'
           }
         }
       }
     }
+  }
+
+  if (gestorAtribuidoId && gestorAtribuidoId === colaboradorId) {
+    errorMsg = 'O gestor atribuído não pode ser o mesmo colaborador sendo avaliado.'
+    gestorAtribuidoId = null
   }
 
   if (!gestorAtribuidoId && !errorMsg) {
