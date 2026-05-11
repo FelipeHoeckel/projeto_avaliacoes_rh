@@ -84,16 +84,14 @@ BEGIN
     PERFORM cron.schedule(
       'daily_update_proxima_avaliacao',
       '0 0 * * *',
-      $$
-        SELECT net.http_post(
-          url := coalesce(current_setting('supabase.url', true), current_setting('app.settings.supabase_url', true), 'http://localhost:54321') || '/functions/v1/update-proxima-avaliacao',
+      'SELECT net.http_post(
+          url := coalesce(current_setting(''supabase.url'', true), current_setting(''app.settings.supabase_url'', true), ''http://localhost:54321'') || ''/functions/v1/update-proxima-avaliacao'',
           headers := jsonb_build_object(
-            'Content-Type', 'application/json',
-            'Authorization', 'Bearer ' || coalesce(current_setting('supabase.service_role_key', true), current_setting('app.settings.service_role_key', true), 'anon')
+            ''Content-Type'', ''application/json'',
+            ''Authorization'', ''Bearer '' || coalesce(current_setting(''supabase.service_role_key'', true), current_setting(''app.settings.service_role_key'', true), ''anon'')
           ),
-          body := '{"cron": true}'::jsonb
-        );
-      $$
+          body := ''{"cron": true}''::jsonb
+        );'
     );
   END IF;
 EXCEPTION WHEN OTHERS THEN
