@@ -859,160 +859,179 @@ export default function ColaboradoresTab() {
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto min-h-[400px]">
-          <Table className="min-w-[900px]">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-[#6b7280]">Nome</TableHead>
-                <TableHead className="text-[#6b7280]">CPF</TableHead>
-                <TableHead className="text-[#6b7280]">E-mail</TableHead>
-                <TableHead className="text-[#6b7280]">Telefone</TableHead>
-                <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
-                <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
-                <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
-                <TableHead
-                  className="text-[#6b7280] cursor-pointer hover:text-foreground select-none"
-                  onClick={() => handleSort('nextEvaluationDate')}
-                >
-                  <div className="flex items-center gap-1">
-                    Próxima Avaliação
-                    {sortConfig?.key === 'nextEvaluationDate' ? (
-                      sortConfig.direction === 'asc' ? (
-                        <ChevronUp className="w-4 h-4" />
+        {loading ? (
+          <div className="min-h-[400px] flex flex-col items-center justify-center text-muted-foreground gap-2">
+            <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
+            <span>Carregando colaboradores...</span>
+          </div>
+        ) : colaboradores.length === 0 ? (
+          <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 animate-fade-in">
+            <div className="w-16 h-16 bg-[#f9c3ad]/20 text-[#ea5543] rounded-full flex items-center justify-center mb-4">
+              <User className="w-8 h-8" />
+            </div>
+            <h3 className="text-lg font-medium text-foreground mb-2">
+              Nenhum colaborador cadastrado
+            </h3>
+            <p className="text-muted-foreground mb-6 max-w-md">
+              Você ainda não possui colaboradores no sistema. Comece adicionando o primeiro
+              colaborador para gerenciar contratos, cargos e avaliações.
+            </p>
+            <Button
+              onClick={() => openDialog()}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+            >
+              <Plus className="mr-2 h-4 w-4" /> Adicionar Colaborador
+            </Button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto min-h-[400px]">
+            <Table className="min-w-[900px]">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="text-[#6b7280]">Nome</TableHead>
+                  <TableHead className="text-[#6b7280]">CPF</TableHead>
+                  <TableHead className="text-[#6b7280]">E-mail</TableHead>
+                  <TableHead className="text-[#6b7280]">Telefone</TableHead>
+                  <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
+                  <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
+                  <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
+                  <TableHead
+                    className="text-[#6b7280] cursor-pointer hover:text-foreground select-none"
+                    onClick={() => handleSort('nextEvaluationDate')}
+                  >
+                    <div className="flex items-center gap-1">
+                      Próxima Avaliação
+                      {sortConfig?.key === 'nextEvaluationDate' ? (
+                        sortConfig.direction === 'asc' ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )
                       ) : (
-                        <ChevronDown className="w-4 h-4" />
-                      )
-                    ) : (
-                      <ArrowUpDown className="w-4 h-4 opacity-50" />
-                    )}
-                  </div>
-                </TableHead>
-                <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-48 text-center">
-                    <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
-                      <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
-                      <span>Carregando colaboradores...</span>
+                        <ArrowUpDown className="w-4 h-4 opacity-50" />
+                      )}
                     </div>
-                  </TableCell>
+                  </TableHead>
+                  <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
                 </TableRow>
-              ) : sortedAndFiltered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
-                    Nenhum colaborador encontrado com os filtros atuais.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                sortedAndFiltered.map((emp) => (
-                  <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9 border border-muted">
-                          <AvatarImage
-                            src={`https://img.usecurling.com/ppl/thumbnail?seed=${getAvatarSeed(emp.id, emp.nome)}`}
-                            alt={emp.nome}
-                          />
-                          <AvatarFallback>{emp.nome.substring(0, 2).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium text-foreground">{emp.nome}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-[#6b7280]">
-                      {emp.cpf ? applyCPFMask(emp.cpf) : '-'}
-                    </TableCell>
-                    <TableCell className="text-[#6b7280]">{emp.email || '-'}</TableCell>
-                    <TableCell className="text-[#6b7280]">
-                      {emp.telefone ? applyPhoneMask(emp.telefone) : '-'}
-                    </TableCell>
-                    <TableCell>
-                      {emp.latestCargo?.descritivos_funcao?.nome ? (
-                        <Badge
-                          variant="outline"
-                          className="font-normal text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
-                        >
-                          {emp.latestCargo.descritivos_funcao.nome}
-                        </Badge>
-                      ) : (
-                        <span className="text-[#6b7280] text-sm">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm font-medium text-foreground">
-                        {emp.latestSetor?.setores?.nome || '-'}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {emp.eh_gestor ? (
-                        <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
-                          <ShieldCheck className="w-4 h-4" /> Sim
-                        </div>
-                      ) : (
-                        <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
-                          <User className="w-4 h-4" /> Não
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {emp.nextEvaluationDate ? (
-                        <div className="flex flex-col">
-                          <span
-                            className={cn(
-                              'font-medium whitespace-nowrap',
-                              isPastOrToday(emp.nextEvaluationDate)
-                                ? 'text-[#ea5543]'
-                                : 'text-foreground',
-                            )}
-                          >
-                            {formatDate(emp.nextEvaluationDate)}
-                          </span>
-                          {emp.nextEvaluationCycle && (
-                            <span className="text-xs text-muted-foreground whitespace-nowrap">
-                              {emp.nextEvaluationCycle}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-sm italic whitespace-nowrap">
-                          Sem avaliação agendada
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
-                          >
-                            <MoreVertical className="h-4 w-4 text-[#6b7280]" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={() => openDialog(emp)}
-                          >
-                            <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                            onClick={() => requestDelete(emp)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+              </TableHeader>
+              <TableBody>
+                {sortedAndFiltered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
+                      Nenhum colaborador encontrado com os filtros atuais.
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                ) : (
+                  sortedAndFiltered.map((emp) => (
+                    <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9 border border-muted">
+                            <AvatarImage
+                              src={`https://img.usecurling.com/ppl/thumbnail?seed=${getAvatarSeed(emp.id, emp.nome)}`}
+                              alt={emp.nome}
+                            />
+                            <AvatarFallback>
+                              {emp.nome.substring(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium text-foreground">{emp.nome}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-[#6b7280]">
+                        {emp.cpf ? applyCPFMask(emp.cpf) : '-'}
+                      </TableCell>
+                      <TableCell className="text-[#6b7280]">{emp.email || '-'}</TableCell>
+                      <TableCell className="text-[#6b7280]">
+                        {emp.telefone ? applyPhoneMask(emp.telefone) : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {emp.latestCargo?.descritivos_funcao?.nome ? (
+                          <Badge
+                            variant="outline"
+                            className="font-normal text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                          >
+                            {emp.latestCargo.descritivos_funcao.nome}
+                          </Badge>
+                        ) : (
+                          <span className="text-[#6b7280] text-sm">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm font-medium text-foreground">
+                          {emp.latestSetor?.setores?.nome || '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {emp.eh_gestor ? (
+                          <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
+                            <ShieldCheck className="w-4 h-4" /> Sim
+                          </div>
+                        ) : (
+                          <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                            <User className="w-4 h-4" /> Não
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {emp.nextEvaluationDate ? (
+                          <div className="flex flex-col">
+                            <span
+                              className={cn(
+                                'font-medium whitespace-nowrap',
+                                isPastOrToday(emp.nextEvaluationDate)
+                                  ? 'text-[#ea5543]'
+                                  : 'text-foreground',
+                              )}
+                            >
+                              {formatDate(emp.nextEvaluationDate)}
+                            </span>
+                            {emp.nextEvaluationCycle && (
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                                {emp.nextEvaluationCycle}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-sm italic whitespace-nowrap">
+                            Sem avaliação agendada
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                            >
+                              <MoreVertical className="h-4 w-4 text-[#6b7280]" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={() => openDialog(emp)}
+                            >
+                              <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                              onClick={() => requestDelete(emp)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={(open) => !saving && setIsDialogOpen(open)}>
