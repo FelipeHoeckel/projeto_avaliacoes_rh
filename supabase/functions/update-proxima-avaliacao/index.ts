@@ -25,18 +25,41 @@ Deno.serve(async (req: Request) => {
     let specificColaboradorId = null
     try {
       const body = await req.json()
-      if (body?.record?.colaborador_id) {
+      if (body?.colaborador_id) {
+        specificColaboradorId = body.colaborador_id
+      } else if (body?.record?.colaborador_id) {
         specificColaboradorId = body.record.colaborador_id
       }
     } catch (e) {
       // Ignora erro de parse de JSON caso venha vazio
     }
 
-    // 1. Buscar TODAS as avaliações (ou de um específico)
+    // 5. Validar que colaborador_id existe antes de atualizar
+    let colabQuery = supabase.from('colaboradores').select('id, proxima_avaliacao')
+    if (specificColaboradorId) {
+      colabQuery = colabQuery.eq('id', specificColaboradorId)
+    }
+
+    const { data: colaboradores, error: colabError } = await colabQuery
+    if (colabError) {
+      throw new Error(`Erro ao buscar colaboradores: ${colabError.message}`)
+    }
+
+    if (specificColaboradorId && (!colaboradores || colaboradores.length === 0)) {
+      return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    // 1. Buscar TODAS as avaliações (ou de um específico) não concluídas/canceladas
     let query = supabase
       .from('avaliacoes')
       .select('id, colaborador_id, data_vencimento, status')
-      .in('status', ['Pendente', 'Em Andamento'])
+      .neq('status', 'Concluído')
+      .neq('status', 'Concluída')
+      .neq('status', 'Cancelado')
+      .neq('status', 'Cancelada')
 
     if (specificColaboradorId) {
       query = query.eq('colaborador_id', specificColaboradorId)
@@ -59,19 +82,14 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 5. Buscar colaboradores validando que existem
-    let colabQuery = supabase.from('colaboradores').select('id, proxima_avaliacao')
-    if (specificColaboradorId) {
-      colabQuery = colabQuery.eq('id', specificColaboradorId)
-    }
-
-    const { data: colaboradores, error: colabError } = await colabQuery
-    if (colabError) {
-      throw new Error(`Erro ao buscar colaboradores: ${colabError.message}`)
-    }
-
     const updates = []
-    const hoje = new Date()
+
+    // Configura "hoje" considerando a data local (ex: string YYYY-MM-DD)
+    const hojeObj = new Date()
+    const hojeStr = new Date(hojeObj.getTime() - hojeObj.getTimezoneOffset() * 60000)
+      .toISOString()
+      .split('T')[0]
+    const hojeTime = new Date(hojeStr + 'T00:00:00Z').getTime()
 
     if (colaboradores) {
       for (const colab of colaboradores) {
@@ -80,19 +98,21 @@ Deno.serve(async (req: Request) => {
 
         let proximaData: string | null = null
 
-        // 2. Identificar a avaliação com a data_vencimento mais próxima
+        // 2. Identificar a avaliação com a data_vencimento mais próxima (>= hoje)
         if (avs.length > 0) {
           let menorDiferenca = Infinity
 
           for (const av of avs) {
             if (!av.data_vencimento) continue
 
-            const dataVencimento = new Date(av.data_vencimento)
+            if (av.data_vencimento < hojeStr) continue
+
+            const dataVencimento = new Date(av.data_vencimento + 'T00:00:00Z')
             if (isNaN(dataVencimento.getTime())) continue
 
-            const diff = Math.abs(dataVencimento.getTime() - hoje.getTime())
+            const diff = dataVencimento.getTime() - hojeTime
 
-            if (diff < menorDiferenca) {
+            if (diff >= 0 && diff < menorDiferenca) {
               menorDiferenca = diff
               proximaData = av.data_vencimento
             }
