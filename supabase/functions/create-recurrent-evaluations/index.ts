@@ -8,23 +8,13 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Cabeçalho de autorização ausente.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
+    const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     const payload = await req.json()
-    const { table, record } = payload
+    const { type = 'INSERT', table, record, old_record } = payload
 
     if (!table || !record || !record.colaborador_id || !record.data_ingresso) {
       return new Response(
@@ -37,7 +27,7 @@ Deno.serve(async (req: Request) => {
     }
 
     console.log(
-      `Iniciando create-recurrent-evaluations com table=${table} colaborador_id=${record.colaborador_id}`,
+      `Iniciando create-recurrent-evaluations com type=${type} colaborador_id=${record.colaborador_id}`,
     )
 
     const { data: ciclo, error: errCiclo } = await supabase
