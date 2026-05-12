@@ -149,6 +149,8 @@ function ErrorMsg({ message }: { message?: string }) {
   )
 }
 
+const SelectSkeleton = () => <Skeleton className="h-10 w-full rounded-md" />
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -607,7 +609,7 @@ export default function ColaboradoresTab() {
         toast({
           title: 'Validação',
           description: 'Este setor já possui um gestor responsável.',
-          className: 'bg-[#ea5543] text-white border-[#ee725f]',
+          variant: 'destructive',
         })
         return
       }
@@ -718,16 +720,16 @@ export default function ColaboradoresTab() {
       <div className="flex flex-col lg:flex-row justify-between gap-4">
         <div className="flex flex-col sm:flex-row flex-1 gap-4">
           <div className="relative max-w-xs w-full">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#6b7280]" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar por nome, e-mail ou CPF..."
-              className="pl-9 focus-visible:ring-[#ea5543]"
+              className="pl-9 focus-visible:ring-primary"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <Select value={filterSetor} onValueChange={setFilterSetor}>
-            <SelectTrigger className="w-full sm:w-[180px] focus:ring-[#ea5543]">
+            <SelectTrigger className="w-full sm:w-[180px] focus:ring-primary">
               <SelectValue placeholder="Setor Atual" />
             </SelectTrigger>
             <SelectContent>
@@ -740,7 +742,7 @@ export default function ColaboradoresTab() {
             </SelectContent>
           </Select>
           <Select value={filterCargo} onValueChange={setFilterCargo}>
-            <SelectTrigger className="w-full sm:w-[220px] focus:ring-[#ea5543]">
+            <SelectTrigger className="w-full sm:w-[220px] focus:ring-primary">
               <SelectValue placeholder="Cargo Atual" />
             </SelectTrigger>
             <SelectContent>
@@ -755,7 +757,7 @@ export default function ColaboradoresTab() {
         </div>
         <Button
           onClick={() => openDialog()}
-          className="bg-[#ea5543] hover:bg-[#ee725f] text-white w-full lg:w-auto transition-transform active:scale-[0.98]"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground w-full lg:w-auto transition-transform active:scale-[0.98]"
         >
           <Plus className="mr-2 h-4 w-4" /> Novo Colaborador
         </Button>
@@ -764,12 +766,12 @@ export default function ColaboradoresTab() {
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         {loading ? (
           <div className="min-h-[400px] flex flex-col items-center justify-center text-muted-foreground gap-2">
-            <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
             <span>Carregando colaboradores...</span>
           </div>
         ) : colaboradores.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 animate-fade-in">
-            <div className="w-16 h-16 bg-[#f9c3ad]/20 text-[#ea5543] rounded-full flex items-center justify-center mb-4">
+            <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-4">
               <User className="w-8 h-8" />
             </div>
             <h3 className="text-lg font-medium text-foreground mb-2">
@@ -781,7 +783,7 @@ export default function ColaboradoresTab() {
             </p>
             <Button
               onClick={() => openDialog()}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
             >
               <Plus className="mr-2 h-4 w-4" /> Adicionar Colaborador
             </Button>
@@ -791,15 +793,15 @@ export default function ColaboradoresTab() {
             <Table className="min-w-[900px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-[#6b7280]">Nome</TableHead>
-                  <TableHead className="text-[#6b7280]">CPF</TableHead>
-                  <TableHead className="text-[#6b7280]">E-mail</TableHead>
-                  <TableHead className="text-[#6b7280]">Telefone</TableHead>
-                  <TableHead className="text-[#6b7280]">Cargo Atual</TableHead>
-                  <TableHead className="text-[#6b7280]">Setor Atual</TableHead>
-                  <TableHead className="text-[#6b7280]">É Gestor?</TableHead>
+                  <TableHead className="text-muted-foreground">Nome</TableHead>
+                  <TableHead className="text-muted-foreground">CPF</TableHead>
+                  <TableHead className="text-muted-foreground">E-mail</TableHead>
+                  <TableHead className="text-muted-foreground">Telefone</TableHead>
+                  <TableHead className="text-muted-foreground">Cargo Atual</TableHead>
+                  <TableHead className="text-muted-foreground">Setor Atual</TableHead>
+                  <TableHead className="text-muted-foreground">É Gestor?</TableHead>
                   <TableHead
-                    className="text-[#6b7280] cursor-pointer hover:text-foreground select-none"
+                    className="text-muted-foreground cursor-pointer hover:text-foreground select-none"
                     onClick={() => handleSort('nextEvaluationDate')}
                   >
                     <div className="flex items-center gap-1">
@@ -815,13 +817,13 @@ export default function ColaboradoresTab() {
                       )}
                     </div>
                   </TableHead>
-                  <TableHead className="text-right text-[#6b7280]">Ações</TableHead>
+                  <TableHead className="text-right text-muted-foreground">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sortedAndFiltered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-[#6b7280]">
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       Nenhum colaborador encontrado com os filtros atuais.
                     </TableCell>
                   </TableRow>
@@ -842,23 +844,23 @@ export default function ColaboradoresTab() {
                           <span className="font-medium text-foreground">{emp.nome}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-[#6b7280]">
+                      <TableCell className="text-muted-foreground">
                         {emp.cpf ? applyCPFMask(emp.cpf) : '-'}
                       </TableCell>
-                      <TableCell className="text-[#6b7280]">{emp.email || '-'}</TableCell>
-                      <TableCell className="text-[#6b7280]">
+                      <TableCell className="text-muted-foreground">{emp.email || '-'}</TableCell>
+                      <TableCell className="text-muted-foreground">
                         {emp.telefone ? applyPhoneMask(emp.telefone) : '-'}
                       </TableCell>
                       <TableCell>
                         {emp.latestCargo?.descritivos_funcao?.nome ? (
                           <Badge
                             variant="outline"
-                            className="font-normal text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                            className="font-normal text-primary border-primary/20 bg-primary/10"
                           >
                             {emp.latestCargo.descritivos_funcao.nome}
                           </Badge>
                         ) : (
-                          <span className="text-[#6b7280] text-sm">-</span>
+                          <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -868,11 +870,11 @@ export default function ColaboradoresTab() {
                       </TableCell>
                       <TableCell>
                         {emp.eh_gestor ? (
-                          <div className="flex items-center text-[#ea5543] gap-1.5 text-sm font-medium">
+                          <div className="flex items-center text-primary gap-1.5 text-sm font-medium">
                             <ShieldCheck className="w-4 h-4" /> Sim
                           </div>
                         ) : (
-                          <div className="flex items-center text-[#6b7280] gap-1.5 text-sm">
+                          <div className="flex items-center text-muted-foreground gap-1.5 text-sm">
                             <User className="w-4 h-4" /> Não
                           </div>
                         )}
@@ -884,7 +886,7 @@ export default function ColaboradoresTab() {
                               className={cn(
                                 'font-medium whitespace-nowrap',
                                 isPastOrToday(emp.nextEvaluationDate)
-                                  ? 'text-[#ea5543]'
+                                  ? 'text-destructive'
                                   : 'text-foreground',
                               )}
                             >
@@ -907,9 +909,9 @@ export default function ColaboradoresTab() {
                           <DropdownMenuTrigger asChild>
                             <Button
                               variant="ghost"
-                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10 hover:text-primary"
                             >
-                              <MoreVertical className="h-4 w-4 text-[#6b7280]" />
+                              <MoreVertical className="h-4 w-4 text-muted-foreground" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -938,10 +940,10 @@ export default function ColaboradoresTab() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={(open) => !saving && setIsDialogOpen(open)}>
-        <DialogContent className="sm:max-w-[750px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-[#ea5543]/20 shadow-lg">
-          <DialogHeader className="p-6 pb-4 border-b border-[#f9c3ad]/30 bg-background shrink-0">
+        <DialogContent className="sm:max-w-[750px] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden border-border shadow-lg">
+          <DialogHeader className="p-6 pb-4 border-b border-border bg-background shrink-0">
             <DialogTitle className="text-xl flex items-center gap-2 text-foreground">
-              <div className="w-1.5 h-6 bg-[#ea5543] rounded-sm" />
+              <div className="w-1.5 h-6 bg-primary rounded-sm" />
               {wizardData.id ? 'Editar Colaborador' : 'Novo Colaborador'}
             </DialogTitle>
           </DialogHeader>
@@ -976,12 +978,13 @@ export default function ColaboradoresTab() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="wiz_nome" className="text-[14px]">
+                        <Label htmlFor="wiz_nome" className="text-sm">
                           Nome Completo <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id="wiz_nome"
-                          className={cn('text-[16px]', wizardErrors.nome && 'border-destructive')}
+                          aria-label="Nome Completo"
+                          className={cn('text-base', wizardErrors.nome && 'border-destructive')}
                           value={wizardData.nome}
                           onChange={(e) => {
                             setWizardData({ ...wizardData, nome: e.target.value })
@@ -992,16 +995,16 @@ export default function ColaboradoresTab() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_cpf" className="text-[14px]">
+                        <Label htmlFor="wiz_cpf" className="text-sm">
                           CPF <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id="wiz_cpf"
+                          aria-label="CPF"
                           disabled={!!wizardData.id}
                           className={cn(
-                            'text-[16px]',
+                            'text-base disabled:bg-muted disabled:cursor-not-allowed',
                             wizardErrors.cpf && 'border-destructive',
-                            wizardData.id && 'bg-muted cursor-not-allowed',
                           )}
                           value={wizardData.cpf}
                           onChange={(e) => {
@@ -1014,15 +1017,13 @@ export default function ColaboradoresTab() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_telefone" className="text-[14px]">
+                        <Label htmlFor="wiz_telefone" className="text-sm">
                           Telefone <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id="wiz_telefone"
-                          className={cn(
-                            'text-[16px]',
-                            wizardErrors.telefone && 'border-destructive',
-                          )}
+                          aria-label="Telefone"
+                          className={cn('text-base', wizardErrors.telefone && 'border-destructive')}
                           value={wizardData.telefone}
                           onChange={(e) => {
                             setWizardData({
@@ -1038,13 +1039,14 @@ export default function ColaboradoresTab() {
                       </div>
 
                       <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="wiz_email" className="text-[14px]">
+                        <Label htmlFor="wiz_email" className="text-sm">
                           E-mail <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id="wiz_email"
                           type="email"
-                          className={cn('text-[16px]', wizardErrors.email && 'border-destructive')}
+                          aria-label="E-mail"
+                          className={cn('text-base', wizardErrors.email && 'border-destructive')}
                           value={wizardData.email}
                           onChange={(e) => {
                             setWizardData({ ...wizardData, email: e.target.value })
@@ -1061,11 +1063,12 @@ export default function ColaboradoresTab() {
                           onCheckedChange={(checked) =>
                             setWizardData({ ...wizardData, eh_gestor: checked })
                           }
+                          aria-label="É Gestor?"
                           className="data-[state=checked]:bg-primary"
                         />
                         <Label
                           htmlFor="wiz_eh_gestor"
-                          className="cursor-pointer font-medium text-foreground text-[14px]"
+                          className="cursor-pointer font-medium text-foreground text-sm"
                         >
                           É Gestor?
                         </Label>
@@ -1086,17 +1089,17 @@ export default function ColaboradoresTab() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_data_inicio" className="text-[14px]">
+                        <Label htmlFor="wiz_data_inicio" className="text-sm">
                           Data de Início <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id="wiz_data_inicio"
                           type="date"
+                          aria-label="Data de Início"
                           disabled={!!wizardData.id}
                           className={cn(
-                            'text-[16px]',
+                            'text-base disabled:bg-muted disabled:cursor-not-allowed',
                             wizardErrors.data_contratacao && 'border-destructive',
-                            wizardData.id && 'bg-muted cursor-not-allowed',
                           )}
                           value={wizardData.data_contratacao}
                           onChange={(e) => {
@@ -1108,13 +1111,14 @@ export default function ColaboradoresTab() {
                         <ErrorMsg message={wizardErrors.data_contratacao} />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_data_fim" className="text-[14px]">
+                        <Label htmlFor="wiz_data_fim" className="text-sm">
                           Data de Fim (Opcional)
                         </Label>
                         <Input
                           id="wiz_data_fim"
                           type="date"
-                          className="text-[16px]"
+                          aria-label="Data de Fim"
+                          className="text-base"
                           value={wizardData.data_desligamento}
                           onChange={(e) =>
                             setWizardData({ ...wizardData, data_desligamento: e.target.value })
@@ -1122,7 +1126,7 @@ export default function ColaboradoresTab() {
                         />
                       </div>
                       <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="wiz_status" className="text-[14px]">
+                        <Label htmlFor="wiz_status" className="text-sm">
                           Status <span className="text-destructive">*</span>
                         </Label>
                         <Select
@@ -1131,7 +1135,7 @@ export default function ColaboradoresTab() {
                             setWizardData({ ...wizardData, status_contrato: v })
                           }
                         >
-                          <SelectTrigger id="wiz_status" className="text-[16px]">
+                          <SelectTrigger id="wiz_status" aria-label="Status" className="text-base">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1157,24 +1161,28 @@ export default function ColaboradoresTab() {
                     {wizardData.id ? (
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <Label className="text-[14px]">Setor Atual</Label>
+                          <Label className="text-sm">Setor Atual</Label>
                           <Input
                             disabled
-                            className="bg-muted text-[16px]"
+                            aria-label="Setor Atual"
+                            className="bg-muted cursor-not-allowed text-base"
                             value={
                               setores.find((s) => s.id === wizardData.setor_id)?.nome || 'Sem setor'
                             }
                           />
                         </div>
                         <div className="space-y-2 pt-2 border-t border-border">
-                          <Label className="text-[14px]">Novo Setor (Opcional)</Label>
+                          <Label className="text-sm">Novo Setor (Opcional)</Label>
                           <Select
                             value={wizardData.novo_setor_id}
                             onValueChange={(v) =>
                               setWizardData({ ...wizardData, novo_setor_id: v })
                             }
                           >
-                            <SelectTrigger className="text-[16px] focus:ring-[#ea5543]">
+                            <SelectTrigger
+                              aria-label="Novo Setor"
+                              className="text-base focus:ring-primary"
+                            >
                               <SelectValue placeholder="Selecione um novo setor para transferir" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1192,7 +1200,7 @@ export default function ColaboradoresTab() {
                           <Button
                             type="button"
                             onClick={handleOpenMudarSetor}
-                            className="w-full bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
                           >
                             Confirmar Mudança de Setor
                           </Button>
@@ -1200,34 +1208,39 @@ export default function ColaboradoresTab() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_setor" className="text-[14px]">
+                        <Label htmlFor="wiz_setor" className="text-sm">
                           Selecionar Setor <span className="text-destructive">*</span>
                         </Label>
-                        <Select
-                          value={wizardData.setor_id}
-                          onValueChange={(v) => {
-                            setWizardData({ ...wizardData, setor_id: v })
-                            if (wizardErrors.setor_id)
-                              setWizardErrors({ ...wizardErrors, setor_id: '' })
-                          }}
-                        >
-                          <SelectTrigger
-                            id="wiz_setor"
-                            className={cn(
-                              'text-[16px]',
-                              wizardErrors.setor_id && 'border-destructive',
-                            )}
+                        {loading || setores.length === 0 ? (
+                          <SelectSkeleton />
+                        ) : (
+                          <Select
+                            value={wizardData.setor_id}
+                            onValueChange={(v) => {
+                              setWizardData({ ...wizardData, setor_id: v })
+                              if (wizardErrors.setor_id)
+                                setWizardErrors({ ...wizardErrors, setor_id: '' })
+                            }}
                           >
-                            <SelectValue placeholder="Selecione um setor" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {setores.map((s) => (
-                              <SelectItem key={s.id} value={s.id}>
-                                {s.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                            <SelectTrigger
+                              id="wiz_setor"
+                              aria-label="Selecionar Setor"
+                              className={cn(
+                                'text-base',
+                                wizardErrors.setor_id && 'border-destructive',
+                              )}
+                            >
+                              <SelectValue placeholder="Selecione um setor" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {setores.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.nome}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                         <ErrorMsg message={wizardErrors.setor_id} />
                       </div>
                     )}
@@ -1247,17 +1260,18 @@ export default function ColaboradoresTab() {
                     {wizardData.id ? (
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <Label className="text-[14px]">Cargo Atual</Label>
+                          <Label className="text-sm">Cargo Atual</Label>
                           <Input
                             disabled
-                            className="bg-muted text-[16px]"
+                            aria-label="Cargo Atual"
+                            className="bg-muted cursor-not-allowed text-base"
                             value={
                               cargos.find((c) => c.id === wizardData.cargo_id)?.nome || 'Sem cargo'
                             }
                           />
                         </div>
                         <div className="space-y-2 pt-2 border-t border-border">
-                          <Label className="text-[14px]">Novo Cargo (Opcional)</Label>
+                          <Label className="text-sm">Novo Cargo (Opcional)</Label>
                           <Select
                             value={wizardData.novo_cargo_id}
                             onValueChange={(v) => {
@@ -1267,8 +1281,9 @@ export default function ColaboradoresTab() {
                             }}
                           >
                             <SelectTrigger
+                              aria-label="Novo Cargo"
                               className={cn(
-                                'text-[16px] focus:ring-[#ea5543]',
+                                'text-base focus:ring-primary',
                                 wizardErrors.novo_cargo_id && 'border-destructive',
                               )}
                             >
@@ -1303,7 +1318,7 @@ export default function ColaboradoresTab() {
                           <Button
                             type="button"
                             onClick={handleOpenMudarCargo}
-                            className="w-full bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
                           >
                             Confirmar Mudança de Cargo
                           </Button>
@@ -1311,42 +1326,47 @@ export default function ColaboradoresTab() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <Label htmlFor="wiz_cargo" className="text-[14px]">
+                        <Label htmlFor="wiz_cargo" className="text-sm">
                           Selecionar Cargo <span className="text-destructive">*</span>
                         </Label>
-                        <Select
-                          value={wizardData.cargo_id}
-                          onValueChange={(v) => {
-                            setWizardData({ ...wizardData, cargo_id: v })
-                            if (wizardErrors.cargo_id)
-                              setWizardErrors({ ...wizardErrors, cargo_id: '' })
-                          }}
-                        >
-                          <SelectTrigger
-                            id="wiz_cargo"
-                            className={cn(
-                              'text-[16px]',
-                              wizardErrors.cargo_id && 'border-destructive',
-                            )}
+                        {loading || cargos.length === 0 ? (
+                          <SelectSkeleton />
+                        ) : (
+                          <Select
+                            value={wizardData.cargo_id}
+                            onValueChange={(v) => {
+                              setWizardData({ ...wizardData, cargo_id: v })
+                              if (wizardErrors.cargo_id)
+                                setWizardErrors({ ...wizardErrors, cargo_id: '' })
+                            }}
                           >
-                            <SelectValue placeholder="Selecione um cargo" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {cargos
-                              .filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
-                              .map((c) => (
-                                <SelectItem key={c.id} value={c.id}>
-                                  {c.nome}
-                                </SelectItem>
-                              ))}
-                            {cargos.filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
-                              .length === 0 && (
-                              <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                                Nenhum cargo disponível.
-                              </div>
-                            )}
-                          </SelectContent>
-                        </Select>
+                            <SelectTrigger
+                              id="wiz_cargo"
+                              aria-label="Selecionar Cargo"
+                              className={cn(
+                                'text-base',
+                                wizardErrors.cargo_id && 'border-destructive',
+                              )}
+                            >
+                              <SelectValue placeholder="Selecione um cargo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {cargos
+                                .filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                                .map((c) => (
+                                  <SelectItem key={c.id} value={c.id}>
+                                    {c.nome}
+                                  </SelectItem>
+                                ))}
+                              {cargos.filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                                .length === 0 && (
+                                <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                                  Nenhum cargo disponível.
+                                </div>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        )}
                         <ErrorMsg message={wizardErrors.cargo_id} />
                       </div>
                     )}
@@ -1377,11 +1397,12 @@ export default function ColaboradoresTab() {
                             if (!checked && wizardErrors.ciclos)
                               setWizardErrors({ ...wizardErrors, ciclos: '' })
                           }}
+                          aria-label="Necessidade de Experiência"
                           className="data-[state=checked]:bg-primary"
                         />
                         <Label
                           htmlFor="wiz_nec_exp"
-                          className="cursor-pointer font-medium text-foreground text-[14px]"
+                          className="cursor-pointer font-medium text-foreground text-sm"
                         >
                           Necessidade de Experiência
                         </Label>
@@ -1394,15 +1415,16 @@ export default function ColaboradoresTab() {
                             'opacity-50 pointer-events-none grayscale',
                         )}
                       >
-                        <Label className="text-[14px]">
+                        <Label className="text-sm">
                           Ciclos <span className="text-destructive">*</span>
                         </Label>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild disabled={!wizardData.necessita_experiencia}>
                             <Button
                               variant="outline"
+                              aria-label="Selecionar Ciclos"
                               className={cn(
-                                'w-full justify-between font-normal text-[16px]',
+                                'w-full justify-between font-normal text-base',
                                 wizardErrors.ciclos && 'border-destructive',
                               )}
                             >
@@ -1458,12 +1480,12 @@ export default function ColaboradoresTab() {
             <DialogFooter className="p-6 pt-4 border-t border-border bg-muted/10 shrink-0 flex justify-between items-center">
               <div>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() =>
                     wizardStep > 1 ? setWizardStep((s) => s - 1) : setIsDialogOpen(false)
                   }
                   disabled={saving}
-                  className="text-secondary-foreground border-border hover:bg-secondary/50 disabled:opacity-50 disabled:bg-muted"
+                  className="bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50 disabled:bg-muted"
                 >
                   {wizardStep > 1 ? 'Voltar' : 'Cancelar'}
                 </Button>
@@ -1494,7 +1516,7 @@ export default function ColaboradoresTab() {
       </Dialog>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent className="border-[#ea5543]/20">
+        <AlertDialogContent className="border-border shadow-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Colaborador</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1504,7 +1526,7 @@ export default function ColaboradoresTab() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="hover:text-[#ea5543] hover:bg-[#f9c3ad]/10 border-transparent">
+            <AlertDialogCancel className="hover:text-primary hover:bg-primary/10 border-transparent">
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction
@@ -1521,10 +1543,10 @@ export default function ColaboradoresTab() {
 
       {/* Modal Mudar Setor */}
       <Dialog open={isMudarSetorOpen} onOpenChange={(open) => !saving && setIsMudarSetorOpen(open)}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+        <DialogContent className="sm:max-w-[425px] p-6 bg-card border border-border shadow-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+            <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
+              <div className="w-1.5 h-5 bg-primary rounded-sm" />
               Confirmar Mudança de Setor
             </DialogTitle>
           </DialogHeader>
@@ -1543,11 +1565,11 @@ export default function ColaboradoresTab() {
               </div>
               <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
               <div className="flex-1 text-center overflow-hidden">
-                <p className="text-[11px] text-[#ea5543] uppercase font-semibold tracking-wider">
+                <p className="text-[11px] text-primary uppercase font-semibold tracking-wider">
                   Novo Setor
                 </p>
                 <p
-                  className="font-medium text-sm truncate text-[#ea5543]"
+                  className="font-medium text-sm truncate text-primary"
                   title={setores.find((s) => s.id === mudarSetorData.setor_id)?.nome || ''}
                 >
                   {setores.find((s) => s.id === mudarSetorData.setor_id)?.nome}
@@ -1555,7 +1577,7 @@ export default function ColaboradoresTab() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-4 py-2 border-t mt-2">
+            <div className="flex flex-col gap-4 py-2 border-t border-border mt-2">
               <div className="flex items-start space-x-3">
                 <Switch
                   id="mud_setor_nec_exp"
@@ -1567,10 +1589,11 @@ export default function ColaboradoresTab() {
                       ciclos_experiencia_ids: c ? mudarSetorData.ciclos_experiencia_ids : [],
                     })
                   }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                  aria-label="Necessidade de Experiência"
+                  className="data-[state=checked]:bg-primary mt-0.5"
                 />
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_setor_nec_exp" className="cursor-pointer font-medium">
+                  <Label htmlFor="mud_setor_nec_exp" className="cursor-pointer font-medium text-sm">
                     Necessidade de Experiência
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -1581,14 +1604,15 @@ export default function ColaboradoresTab() {
 
               {mudarSetorData.necessita_experiencia && (
                 <div className="w-full space-y-2 pl-1">
-                  <Label>
+                  <Label className="text-sm">
                     Ciclos de Experiência <span className="text-destructive">*</span>
                   </Label>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
-                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
+                        aria-label="Selecionar Ciclos"
+                        className="w-full justify-between font-normal focus:ring-primary text-base"
                       >
                         Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
                       </Button>
@@ -1622,7 +1646,7 @@ export default function ColaboradoresTab() {
                           <Badge
                             key={id}
                             variant="secondary"
-                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
+                            className="bg-primary/20 text-primary border-none font-medium text-sm"
                           >
                             {c.nome}
                           </Badge>
@@ -1640,10 +1664,14 @@ export default function ColaboradoresTab() {
                   onCheckedChange={(c) =>
                     setMudarSetorData({ ...mudarSetorData, atualiza_data_ciclo_recorrente: c })
                   }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                  aria-label="Atualizar Data Base Recorrente"
+                  className="data-[state=checked]:bg-primary mt-0.5"
                 />
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_setor_data_base" className="cursor-pointer font-medium">
+                  <Label
+                    htmlFor="mud_setor_data_base"
+                    className="cursor-pointer font-medium text-sm"
+                  >
                     Atualizar Data Base Recorrente
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -1658,14 +1686,14 @@ export default function ColaboradoresTab() {
               variant="outline"
               onClick={() => setIsMudarSetorOpen(false)}
               disabled={saving}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
+              className="text-muted-foreground hover:text-primary hover:bg-primary/10 border-transparent"
             >
               Cancelar
             </Button>
             <Button
               onClick={handleMudarSetor}
               disabled={saving}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Confirmar Mudança
@@ -1676,10 +1704,10 @@ export default function ColaboradoresTab() {
 
       {/* Modal Mudar Cargo */}
       <Dialog open={isMudarCargoOpen} onOpenChange={(open) => !saving && setIsMudarCargoOpen(open)}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+        <DialogContent className="sm:max-w-[425px] p-6 bg-card border border-border shadow-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+            <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
+              <div className="w-1.5 h-5 bg-primary rounded-sm" />
               Confirmar Mudança de Cargo
             </DialogTitle>
           </DialogHeader>
@@ -1698,11 +1726,11 @@ export default function ColaboradoresTab() {
               </div>
               <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
               <div className="flex-1 text-center overflow-hidden">
-                <p className="text-[11px] text-[#ea5543] uppercase font-semibold tracking-wider">
+                <p className="text-[11px] text-primary uppercase font-semibold tracking-wider">
                   Novo Cargo
                 </p>
                 <p
-                  className="font-medium text-sm truncate text-[#ea5543]"
+                  className="font-medium text-sm truncate text-primary"
                   title={cargos.find((c) => c.id === mudarCargoData.cargo_id)?.nome || ''}
                 >
                   {cargos.find((c) => c.id === mudarCargoData.cargo_id)?.nome}
@@ -1710,7 +1738,7 @@ export default function ColaboradoresTab() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-4 py-2 border-t mt-2">
+            <div className="flex flex-col gap-4 py-2 border-t border-border mt-2">
               <div className="flex items-start space-x-3">
                 <Switch
                   id="mud_cargo_nec_exp"
@@ -1722,10 +1750,11 @@ export default function ColaboradoresTab() {
                       ciclos_experiencia_ids: c ? mudarCargoData.ciclos_experiencia_ids : [],
                     })
                   }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                  aria-label="Necessidade de Experiência"
+                  className="data-[state=checked]:bg-primary mt-0.5"
                 />
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_cargo_nec_exp" className="cursor-pointer font-medium">
+                  <Label htmlFor="mud_cargo_nec_exp" className="cursor-pointer font-medium text-sm">
                     Necessidade de Experiência
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -1736,14 +1765,15 @@ export default function ColaboradoresTab() {
 
               {mudarCargoData.necessita_experiencia && (
                 <div className="w-full space-y-2 pl-1">
-                  <Label>
+                  <Label className="text-sm">
                     Ciclos de Experiência <span className="text-destructive">*</span>
                   </Label>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
-                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
+                        aria-label="Selecionar Ciclos"
+                        className="w-full justify-between font-normal focus:ring-primary text-base"
                       >
                         Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
                       </Button>
@@ -1777,7 +1807,7 @@ export default function ColaboradoresTab() {
                           <Badge
                             key={id}
                             variant="secondary"
-                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
+                            className="bg-primary/20 text-primary border-none font-medium text-sm"
                           >
                             {c.nome}
                           </Badge>
@@ -1795,10 +1825,14 @@ export default function ColaboradoresTab() {
                   onCheckedChange={(c) =>
                     setMudarCargoData({ ...mudarCargoData, atualiza_data_ciclo_recorrente: c })
                   }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                  aria-label="Atualizar Data Base Recorrente"
+                  className="data-[state=checked]:bg-primary mt-0.5"
                 />
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_cargo_data_base" className="cursor-pointer font-medium">
+                  <Label
+                    htmlFor="mud_cargo_data_base"
+                    className="cursor-pointer font-medium text-sm"
+                  >
                     Atualizar Data Base Recorrente
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -1813,14 +1847,14 @@ export default function ColaboradoresTab() {
               variant="outline"
               onClick={() => setIsMudarCargoOpen(false)}
               disabled={saving}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
+              className="text-muted-foreground hover:text-primary hover:bg-primary/10 border-transparent"
             >
               Cancelar
             </Button>
             <Button
               onClick={handleMudarCargo}
               disabled={saving}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Confirmar Mudança
