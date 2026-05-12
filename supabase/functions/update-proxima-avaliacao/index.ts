@@ -57,9 +57,7 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    console.log(
-      `Iniciando update-proxima-avaliacao com colaborador_id=${colaborador_id} setor_id=${setor_id}`,
-    )
+    console.log(`Iniciando update-proxima-avaliacao com colaborador_id=${colaborador_id}`)
 
     const { data: colaborador, error: colabError } = await supabase
       .from('colaboradores')
@@ -170,11 +168,11 @@ Deno.serve(async (req: Request) => {
     dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
     const proxima_data_avaliacao = dataBase.toISOString().split('T')[0]
 
-    console.log(`proxima_data_avaliacao=${proxima_data_avaliacao}`)
+    console.log(
+      `data_ingresso=${data_ingresso} dias_ciclo=${dias_ciclo} proxima_data_avaliacao=${proxima_data_avaliacao}`,
+    )
 
-    const limiteBase = new Date(proxima_data_avaliacao + 'T12:00:00Z')
-    limiteBase.setUTCDate(limiteBase.getUTCDate() + 7)
-    const data_limite = limiteBase.toISOString().split('T')[0]
+    const data_limite = proxima_data_avaliacao
 
     console.log(`data_limite=${data_limite}`)
     console.log(
