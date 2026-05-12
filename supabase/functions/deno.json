@@ -15,10 +15,11 @@
     "process-new-hire": 1,
     "assign-gestor-to-setor": 2,
     "update-proxima-avaliacao": 5,
-    "create-colaborador-completo": 4,
+    "create-colaborador-completo": 5,
     "update-setor-cargo-colaborador": 5,
-    "update-colaborador-completo": 3,
+    "update-colaborador-completo": 4,
     "cleanup-database": 1,
-    "update-gestor-id-setor": 1
+    "update-gestor-id-setor": 1,
+    "delete-colaborador": 1
   }
 }

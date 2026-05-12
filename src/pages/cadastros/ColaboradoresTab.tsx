@@ -159,6 +159,7 @@ export default function ColaboradoresTab() {
   const [ciclosExperiencia, setCiclosExperiencia] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [errorState, setErrorState] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCargo, setFilterCargo] = useState('Todos')
@@ -193,6 +194,7 @@ export default function ColaboradoresTab() {
 
   const fetchData = async () => {
     setLoading(true)
+    setErrorState(null)
     const [resColab, resCargos, resSetores, resCiclos] = await Promise.all([
       supabase
         .from('colaboradores')
@@ -203,6 +205,7 @@ export default function ColaboradoresTab() {
           historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, ciclos_experiencia_ids, setores(id, nome)),
           avaliacoes!avaliacoes_colaborador_id_fkey(data_limite, status, ciclo)
         `)
+        .eq('status', 'Ativo')
         .order('nome'),
       supabase
         .from('descritivos_funcao')
@@ -219,6 +222,7 @@ export default function ColaboradoresTab() {
     ])
 
     if (resColab.error) {
+      setErrorState('Falha ao carregar colaboradores. Verifique sua conexão e tente novamente.')
       toast({
         title: 'Erro',
         description: 'Falha ao carregar colaboradores.',
@@ -254,7 +258,7 @@ export default function ColaboradoresTab() {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
-          nextEvaluationDate: nextEval?.data_limite || null,
+          nextEvaluationDate: c.proxima_avaliacao || nextEval?.data_limite || null,
           nextEvaluationCycle: nextEval?.ciclo || null,
         }
       })
@@ -514,13 +518,15 @@ export default function ColaboradoresTab() {
         body: payload,
       })
 
-      let errorMsg = error?.message || data?.error
+      let errorMsg = data?.error
 
-      if (error && error instanceof Error) {
+      if (error) {
+        errorMsg = error.message
         try {
           const context = (error as any).context
           if (context && typeof context.json === 'function') {
-            const errData = await context.json()
+            const clonedResponse = context.clone()
+            const errData = await clonedResponse.json()
             if (errData?.error) errorMsg = errData.error
           }
         } catch (e) {
@@ -574,13 +580,15 @@ export default function ColaboradoresTab() {
         body: payload,
       })
 
-      let errorMsg = error?.message || data?.error
+      let errorMsg = data?.error
 
-      if (error && error instanceof Error) {
+      if (error) {
+        errorMsg = error.message
         try {
           const context = (error as any).context
           if (context && typeof context.json === 'function') {
-            const errData = await context.json()
+            const clonedResponse = context.clone()
+            const errData = await clonedResponse.json()
             if (errData?.error) errorMsg = errData.error
           }
         } catch (e) {
@@ -623,11 +631,14 @@ export default function ColaboradoresTab() {
   const confirmDelete = async () => {
     if (!colaboradorToDelete?.id) return
     setSaving(true)
-    const { error } = await supabase.from('colaboradores').delete().eq('id', colaboradorToDelete.id)
-    if (error) {
+    const { data, error } = await supabase.functions.invoke('delete-colaborador', {
+      body: { id: colaboradorToDelete.id },
+    })
+
+    if (error || data?.error) {
       toast({
         title: 'Erro',
-        description: 'Não foi possível excluir o colaborador.',
+        description: error?.message || data?.error || 'Não foi possível excluir o colaborador.',
         variant: 'destructive',
       })
     } else {
@@ -825,9 +836,30 @@ export default function ColaboradoresTab() {
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         {loading ? (
-          <div className="min-h-[400px] flex flex-col items-center justify-center text-muted-foreground gap-2">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span>Carregando colaboradores...</span>
+          <div className="p-6 space-y-4">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center space-x-4">
+                <Skeleton className="h-10 w-10 rounded-full shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <Skeleton className="h-4 w-1/4" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0" />
+                <Skeleton className="h-8 w-20 shrink-0" />
+                <Skeleton className="h-8 w-20 shrink-0" />
+              </div>
+            ))}
+          </div>
+        ) : errorState ? (
+          <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8">
+            <div className="w-16 h-16 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mb-4">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <h3 className="text-lg font-medium text-foreground mb-2">Erro ao carregar</h3>
+            <p className="text-muted-foreground mb-6 max-w-md">{errorState}</p>
+            <Button onClick={fetchData} variant="outline">
+              Tentar Novamente
+            </Button>
           </div>
         ) : colaboradores.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 animate-fade-in">

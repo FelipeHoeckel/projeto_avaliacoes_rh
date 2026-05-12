@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     // 1. Validar que colaborador_id existe.
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
 
     if (errColab || !colab) {
       return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -86,19 +86,19 @@ Deno.serve(async (req: Request) => {
     // 2. Validar campos obrigatórios (nome, email, telefone).
     if (!nome || !nome.trim()) {
       return new Response(JSON.stringify({ error: 'O nome é obrigatório.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!email || !email.trim()) {
       return new Response(JSON.stringify({ error: 'O e-mail é obrigatório.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!telefone || !telefone.trim()) {
       return new Response(JSON.stringify({ error: 'O telefone é obrigatório.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       return new Response(JSON.stringify({ error: 'Formato de e-mail inválido.' }), {
-        status: 200,
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
     ) {
       return new Response(
         JSON.stringify({ error: 'Selecione pelo menos um ciclo de experiência.' }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
