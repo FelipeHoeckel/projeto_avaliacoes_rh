@@ -6,7 +6,7 @@
     "process-notifications": 2,
     "manage-history": 6,
     "trigger-recurrent-evaluations": 8,
-    "create-recurrent-evaluations": 27,
+    "create-recurrent-evaluations": 28,
     "recalculate-recurrent-triggers": 11,
     "create-experience-evaluations": 19,
     "process-function-change": 2,
