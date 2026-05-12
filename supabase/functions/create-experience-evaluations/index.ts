@@ -54,8 +54,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const ciclosIds = record.ciclos_experiencia_ids || []
+    console.log(`Necessidade de experiência detectada, ciclos=${ciclosIds.length}`)
+
     if (!Array.isArray(ciclosIds) || ciclosIds.length === 0) {
-      console.log('Nenhum ciclo selecionado.')
       return new Response(
         JSON.stringify({ data: { message: 'Nenhum ciclo de experiência selecionado.' } }),
         {
@@ -64,8 +65,6 @@ Deno.serve(async (req: Request) => {
         },
       )
     }
-
-    console.log(`Necessidade de experiência detectada, ciclos=${ciclosIds.length}`)
 
     const { data: colaborador, error: errColab } = await supabase
       .from('colaboradores')
@@ -120,21 +119,21 @@ Deno.serve(async (req: Request) => {
       }
 
       let gestor_id = null
+      const setor_id = setorAtivo.setor_id
 
       if (!colaborador.eh_gestor) {
-        console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setorAtivo.setor_id}`)
+        console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setor_id}`)
 
         const { data: managers, error: errManagers } = await supabase
           .from('historico_setores')
           .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-          .eq('setor_id', setorAtivo.setor_id)
+          .eq('setor_id', setor_id)
           .eq('status', 'Ativo')
           .eq('colaboradores.eh_gestor', true)
           .eq('colaboradores.status', 'Ativo')
           .limit(1)
 
         if (!errManagers && managers && managers.length > 0) {
-          // Garante que o colaborador não seja avaliador de si mesmo caso haja alguma falha na base
           if (managers[0].colaborador_id !== record.colaborador_id) {
             gestor_id = managers[0].colaborador_id
           }
@@ -144,22 +143,23 @@ Deno.serve(async (req: Request) => {
         const { data: setorData, error: errPai } = await supabase
           .from('setores')
           .select('setor_pai_id')
-          .eq('id', setorAtivo.setor_id)
+          .eq('id', setor_id)
           .single()
 
         if (errPai || !setorData) {
           console.log('Setor não encontrado ou erro ao buscar')
         } else {
-          console.log(`setor_pai_id=${setorData.setor_pai_id}`)
-          if (!setorData.setor_pai_id) {
+          const setor_pai_id = setorData.setor_pai_id
+          console.log(`setor_pai_id=${setor_pai_id}`)
+          if (!setor_pai_id) {
             console.log('Colaborador é responsável por setor raiz, gestor_id = NULL')
           } else {
-            console.log(`Buscando gestor do setor pai=${setorData.setor_pai_id}`)
+            console.log(`Buscando gestor do setor pai=${setor_pai_id}`)
 
             const { data: parentManagers, error: errParentManagers } = await supabase
               .from('historico_setores')
               .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-              .eq('setor_id', setorData.setor_pai_id)
+              .eq('setor_id', setor_pai_id)
               .eq('status', 'Ativo')
               .eq('colaboradores.eh_gestor', true)
               .eq('colaboradores.status', 'Ativo')

@@ -1243,6 +1243,16 @@ export const Constants = {
 //   Policy "Allow authenticated to manage ciclos_avaliacao" (ALL, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: colaboradores
+//   Policy "authenticated_delete_colaboradores" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_insert_colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "authenticated_select_colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_update_colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: criterios_avaliacao
 //   Policy "rls_criterios_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
@@ -1270,6 +1280,36 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
 //   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
+// Table: historico_cargos
+//   Policy "authenticated_delete_hc" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_insert_hc" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "authenticated_select_hc" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_update_hc" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: historico_contratos
+//   Policy "authenticated_delete_hcont" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_insert_hcont" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "authenticated_select_hcont" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_update_hcont" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
+// Table: historico_setores
+//   Policy "authenticated_delete_hs" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_insert_hs" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: true
+//   Policy "authenticated_select_hs" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: true
+//   Policy "authenticated_update_hs" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: notas_avaliacao
 //   Policy "Allow authenticated users to delete notas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1335,16 +1375,6 @@ export const Constants = {
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read usuarios" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
-
-// --- WARNING: TABLES WITH RLS ENABLED BUT NO POLICIES ---
-// These tables have Row Level Security enabled but NO policies defined.
-// This means ALL queries (SELECT, INSERT, UPDATE, DELETE) will return ZERO rows
-// for non-superuser roles (including the anon and authenticated roles used by the app).
-// You MUST create RLS policies for these tables to allow data access.
-//   - colaboradores
-//   - historico_cargos
-//   - historico_contratos
-//   - historico_setores
 
 // --- DATABASE FUNCTIONS ---
 // FUNCTION check_and_notify_deadlines()
