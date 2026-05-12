@@ -1,6 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { getGestorResponsavel } from '../_shared/get-gestor.ts'
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -43,24 +44,9 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    console.log('Necessidade de experiência detectada')
-
-    const ciclosIds = record.ciclos_experiencia_ids || []
-    console.log(`ciclos=${ciclosIds.length}`)
-
-    if (!Array.isArray(ciclosIds) || ciclosIds.length === 0) {
-      return new Response(
-        JSON.stringify({ data: { message: 'Nenhum ciclo de experiência selecionado.' } }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
     const { data: colaborador, error: errColab } = await supabase
       .from('colaboradores')
-      .select('eh_gestor')
+      .select('id, eh_gestor')
       .eq('id', record.colaborador_id)
       .single()
 
@@ -72,155 +58,72 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    console.log(`Colaborador encontrado: eh_gestor=${colaborador.eh_gestor}`)
+    console.log('Colaborador encontrado')
+
+    const { gestorId: gestor_id } = await getGestorResponsavel(supabase, record.colaborador_id)
+
+    const { data: ciclos, error: ciclosError } = await supabase
+      .from('ciclos_avaliacao')
+      .select('*')
+      .eq('tipo', 'Experiência')
+      .eq('status', 'Ativo')
+
+    if (ciclosError) {
+      console.error('Erro ao buscar ciclos:', ciclosError)
+      throw ciclosError
+    }
 
     let criadas = 0
 
-    for (const ciclo_id of ciclosIds) {
-      console.log(`Processando ciclo_id=${ciclo_id}`)
+    if (ciclos && ciclos.length > 0) {
+      for (const ciclo of ciclos) {
+        console.log(`Processando ciclo_id=${ciclo.id}`)
 
-      const { data: ciclo, error: errCiclo } = await supabase
-        .from('ciclos_avaliacao')
-        .select('*')
-        .eq('id', ciclo_id)
-        .single()
+        const dias_ciclo = ciclo.dias || 0
+        const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
+        dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
+        const data_vencimento = dataBase.toISOString().split('T')[0]
 
-      if (errCiclo || !ciclo) {
-        console.log('Ciclo não encontrado, pulando')
-        continue
-      }
+        console.log(`data_vencimento=${data_vencimento}`)
 
-      const { data: setorAtivo, error: errSetor } = await supabase
-        .from('historico_setores')
-        .select('setor_id')
-        .eq('colaborador_id', record.colaborador_id)
-        .eq('status', 'Ativo')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .single()
-
-      if (errSetor || !setorAtivo) {
-        console.log('Setor ativo não encontrado')
-        return new Response(
-          JSON.stringify({ error: 'Setor ativo não encontrado para o colaborador.' }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
-
-      let gestor_id = null
-      const setor_id = setorAtivo.setor_id
-
-      if (!colaborador.eh_gestor) {
-        console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setor_id}`)
-
-        const { data: managers, error: errManagers } = await supabase
-          .from('historico_setores')
-          .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-          .eq('setor_id', setor_id)
-          .eq('status', 'Ativo')
-          .eq('colaboradores.eh_gestor', true)
-          .eq('colaboradores.status', 'Ativo')
+        const { data: existingEval, error: errExisting } = await supabase
+          .from('avaliacoes')
+          .select('id')
+          .eq('colaborador_id', record.colaborador_id)
+          .eq('ciclo', ciclo.nome)
+          .eq('data_vencimento', data_vencimento)
+          .eq('tipo_ciclo', 'Experiência')
           .limit(1)
 
-        if (!errManagers && managers && managers.length > 0) {
-          if (managers[0].colaborador_id !== record.colaborador_id) {
-            gestor_id = managers[0].colaborador_id
-          }
+        if (errExisting) {
+          console.error('Erro ao verificar avaliações existentes:', errExisting)
+          throw errExisting
         }
-      } else {
-        console.log('Colaborador É gestor, buscando gestor do setor pai')
-        const { data: setorData, error: errPai } = await supabase
-          .from('setores')
-          .select('setor_pai_id')
-          .eq('id', setor_id)
-          .single()
 
-        if (errPai || !setorData) {
-          console.log('Setor não encontrado ou erro ao buscar')
+        if (existingEval && existingEval.length > 0) {
+          console.log(`Avaliação já existe para ciclo_id=${ciclo.id}`)
+          continue
+        }
+
+        const { error: insertError } = await supabase.from('avaliacoes').insert({
+          colaborador_id: record.colaborador_id,
+          gestor_id: gestor_id,
+          ciclo: ciclo.nome,
+          data_limite: data_vencimento,
+          data_vencimento: data_vencimento,
+          status: 'Pendente',
+          ciclo_recorrente: false,
+          tipo_ciclo: 'Experiência',
+          created_at: new Date().toISOString(),
+        })
+
+        if (!insertError) {
+          console.log(`Avaliação criada com sucesso para ciclo_id=${ciclo.id}`)
+          criadas++
         } else {
-          const setor_pai_id = setorData.setor_pai_id
-          console.log(`setor_pai_id=${setor_pai_id}`)
-          if (!setor_pai_id) {
-            console.log('Colaborador é responsável por setor raiz, gestor_id = NULL')
-          } else {
-            console.log(`Buscando gestor do setor pai=${setor_pai_id}`)
-
-            const { data: parentManagers, error: errParentManagers } = await supabase
-              .from('historico_setores')
-              .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-              .eq('setor_id', setor_pai_id)
-              .eq('status', 'Ativo')
-              .eq('colaboradores.eh_gestor', true)
-              .eq('colaboradores.status', 'Ativo')
-              .limit(1)
-
-            if (!errParentManagers && parentManagers && parentManagers.length > 0) {
-              gestor_id = parentManagers[0].colaborador_id
-            }
-          }
+          console.error('Erro ao criar avaliação:', insertError)
+          throw insertError
         }
-      }
-
-      if (gestor_id) {
-        console.log(`Gestor encontrado: gestor_id=${gestor_id}`)
-      } else {
-        console.log('Nenhum gestor ativo encontrado, gestor_id = NULL')
-      }
-
-      const dias_ciclo = ciclo.dias || 0
-      console.log(`dias_ciclo=${dias_ciclo}`)
-
-      const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
-      dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
-      const data_limite = dataBase.toISOString().split('T')[0]
-
-      console.log(
-        `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} data_limite=${data_limite}`,
-      )
-      console.log(
-        `Criando avaliação com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo_id} gestor_id=${gestor_id || 'NULL'}`,
-      )
-
-      const { data: existingEval, error: errExisting } = await supabase
-        .from('avaliacoes')
-        .select('id')
-        .eq('colaborador_id', record.colaborador_id)
-        .eq('ciclo', ciclo.nome)
-        .eq('data_limite', data_limite)
-        .eq('tipo_ciclo', 'Experiência')
-        .limit(1)
-
-      if (errExisting) {
-        console.error('Erro ao verificar avaliações existentes:', errExisting)
-        throw errExisting
-      }
-
-      if (existingEval && existingEval.length > 0) {
-        console.log(`Avaliação já existe para ciclo_id=${ciclo_id}`)
-        continue
-      }
-
-      const { error: insertError } = await supabase.from('avaliacoes').insert({
-        colaborador_id: record.colaborador_id,
-        gestor_id: gestor_id,
-        ciclo: ciclo.nome,
-        data_limite: data_limite,
-        data_vencimento: data_limite,
-        status: 'Pendente',
-        ciclo_recorrente: false,
-        tipo_ciclo: 'Experiência',
-        created_at: new Date().toISOString(),
-      })
-
-      if (!insertError) {
-        console.log(`Avaliação criada com sucesso para ciclo_id=${ciclo_id}`)
-        criadas++
-      } else {
-        console.error('Erro ao criar avaliação:', insertError)
-        throw insertError
       }
     }
 
