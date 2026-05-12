@@ -36,8 +36,13 @@ Deno.serve(async (req: Request) => {
       )
     }
 
+    console.log(
+      `Iniciando create-experience-evaluations com table=${table} colaborador_id=${record.colaborador_id}`,
+    )
+
     // 1. Se necessita_experiencia = false: retornar sucesso sem fazer nada.
     if (!record.necessita_experiencia) {
+      console.log('Sem necessidade de experiência, retornando sucesso')
       return new Response(
         JSON.stringify({
           data: { message: 'Não necessita experiência. Nenhuma avaliação criada.' },
@@ -51,6 +56,7 @@ Deno.serve(async (req: Request) => {
 
     const ciclosIds = record.ciclos_experiencia_ids || []
     if (!Array.isArray(ciclosIds) || ciclosIds.length === 0) {
+      console.log('Nenhum ciclo selecionado.')
       return new Response(
         JSON.stringify({ data: { message: 'Nenhum ciclo de experiência selecionado.' } }),
         {
@@ -60,11 +66,15 @@ Deno.serve(async (req: Request) => {
       )
     }
 
+    console.log(`Necessidade de experiência detectada, ciclos=${ciclosIds.length}`)
+
     let criadas = 0
 
     // 2. Se necessita_experiencia = true:
     // a. Para cada ciclo_id em ciclos_experiencia_ids:
     for (const ciclo_id of ciclosIds) {
+      console.log(`Processando ciclo_id=${ciclo_id}`)
+
       // Buscar ciclo em "ciclos_avaliacao"
       const { data: ciclo, error: errCiclo } = await supabase
         .from('ciclos_avaliacao')
@@ -72,7 +82,8 @@ Deno.serve(async (req: Request) => {
         .eq('id', ciclo_id)
         .single()
 
-      if (errCiclo || !ciclo || !ciclo.tipo?.includes('Experiência')) {
+      if (errCiclo || !ciclo) {
+        console.log('Ciclo não encontrado, pulando')
         continue
       }
 
@@ -87,7 +98,14 @@ Deno.serve(async (req: Request) => {
         .single()
 
       if (errSetor || !setorAtivo) {
-        continue
+        console.log('Setor ativo não encontrado')
+        return new Response(
+          JSON.stringify({ error: 'Setor ativo não encontrado para o colaborador.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
       }
 
       // Buscar setor_pai_id deste setor em "setores"
@@ -98,8 +116,11 @@ Deno.serve(async (req: Request) => {
         .single()
 
       if (errPai || !setorPai) {
+        console.log('Setor pai não encontrado')
         continue
       }
+
+      console.log(`setor_pai_id=${setorPai.setor_pai_id}`)
 
       let gestor_responsavel_id = null
 
@@ -116,6 +137,7 @@ Deno.serve(async (req: Request) => {
 
         if (!errManagers && parentManagers && parentManagers.length > 0) {
           gestor_responsavel_id = parentManagers[0].colaborador_id
+          console.log(`Gestor encontrado: gestor_id=${gestor_responsavel_id}`)
         } else {
           return new Response(
             JSON.stringify({ error: 'Não há gestor ativo designado para o setor pai.' }),
@@ -139,9 +161,14 @@ Deno.serve(async (req: Request) => {
       }
 
       // Calculando a data limite
+      const dias_ciclo = ciclo.dias || 0
       const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
-      dataBase.setUTCDate(dataBase.getUTCDate() + (ciclo.dias || 30))
-      const proximaDataStr = dataBase.toISOString().split('T')[0]
+      dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
+      const data_limite = dataBase.toISOString().split('T')[0]
+
+      console.log(
+        `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} data_limite=${data_limite}`,
+      )
 
       // Evita duplicação de avaliações
       const { data: existingEval } = await supabase
@@ -149,7 +176,7 @@ Deno.serve(async (req: Request) => {
         .select('id')
         .eq('colaborador_id', record.colaborador_id)
         .eq('ciclo', ciclo.nome)
-        .eq('data_limite', proximaDataStr)
+        .eq('data_limite', data_limite)
         .eq('tipo_ciclo', 'Experiência')
         .limit(1)
 
@@ -162,15 +189,20 @@ Deno.serve(async (req: Request) => {
         colaborador_id: record.colaborador_id,
         gestor_id: gestor_responsavel_id,
         ciclo: ciclo.nome,
-        data_limite: proximaDataStr,
-        data_vencimento: proximaDataStr,
+        data_limite: data_limite,
+        data_vencimento: data_limite,
         status: 'Pendente',
         ciclo_recorrente: false,
         tipo_ciclo: 'Experiência',
         created_at: new Date().toISOString(),
       })
 
-      if (!insertError) criadas++
+      if (!insertError) {
+        console.log(`Avaliação criada com sucesso para ciclo_id=${ciclo_id}`)
+        criadas++
+      } else {
+        console.error('Erro ao criar avaliação:', insertError)
+      }
     }
 
     return new Response(
