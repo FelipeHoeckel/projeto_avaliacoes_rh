@@ -67,6 +67,22 @@ Deno.serve(async (req: Request) => {
 
     console.log(`Necessidade de experiência detectada, ciclos=${ciclosIds.length}`)
 
+    const { data: colaborador, error: errColab } = await supabase
+      .from('colaboradores')
+      .select('eh_gestor')
+      .eq('id', record.colaborador_id)
+      .single()
+
+    if (errColab || !colaborador) {
+      console.error('Erro ao buscar colaborador:', errColab)
+      return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    console.log(`eh_gestor=${colaborador.eh_gestor}`)
+
     let criadas = 0
 
     for (const ciclo_id of ciclosIds) {
@@ -103,76 +119,64 @@ Deno.serve(async (req: Request) => {
         )
       }
 
-      const { data: setorPaiData, error: errPai } = await supabase
-        .from('setores')
-        .select('setor_pai_id')
-        .eq('id', setorAtivo.setor_id)
-        .single()
+      let gestor_id = null
 
-      if (errPai || !setorPaiData) {
-        console.log('Setor atual não encontrado ou erro ao buscar')
-        return new Response(
-          JSON.stringify({ error: 'Setor atual não encontrado para o colaborador.' }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
+      if (!colaborador.eh_gestor) {
+        console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setorAtivo.setor_id}`)
 
-      const setor_pai_id = setorPaiData.setor_pai_id
-      console.log(`setor_pai_id=${setor_pai_id}`)
+        const { data: managers, error: errManagers } = await supabase
+          .from('historico_setores')
+          .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+          .eq('setor_id', setorAtivo.setor_id)
+          .eq('status', 'Ativo')
+          .eq('colaboradores.eh_gestor', true)
+          .eq('colaboradores.status', 'Ativo')
+          .limit(1)
 
-      if (!setor_pai_id) {
-        console.log(
-          'Este colaborador é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.',
-        )
-        return new Response(
-          JSON.stringify({
-            error:
-              'Este colaborador é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.',
-          }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
-      }
-
-      console.log(`Buscando gestor do setor pai=${setor_pai_id}`)
-
-      let gestor_responsavel_id = null
-
-      const { data: parentManagers, error: errManagers } = await supabase
-        .from('historico_setores')
-        .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-        .eq('setor_id', setor_pai_id)
-        .eq('status', 'Ativo')
-        .eq('colaboradores.eh_gestor', true)
-        .eq('colaboradores.status', 'Ativo')
-        .limit(1)
-
-      if (errManagers) {
-        console.error('Erro ao buscar gestor do setor pai:', errManagers)
-        throw errManagers
-      }
-
-      if (parentManagers && parentManagers.length > 0) {
-        gestor_responsavel_id = parentManagers[0].colaborador_id
-        console.log(`Resultado da busca de gestor: gestor_id=${gestor_responsavel_id}`)
+        if (!errManagers && managers && managers.length > 0) {
+          // Garante que o colaborador não seja avaliador de si mesmo caso haja alguma falha na base
+          if (managers[0].colaborador_id !== record.colaborador_id) {
+            gestor_id = managers[0].colaborador_id
+          }
+        }
       } else {
-        console.log('Resultado da busca de gestor: nenhum gestor encontrado')
-        console.log('Nenhum gestor ativo encontrado para o setor pai')
-        return new Response(
-          JSON.stringify({ error: 'Não há gestor ativo designado para o setor pai.' }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
+        console.log('Colaborador É gestor, buscando gestor do setor pai')
+        const { data: setorData, error: errPai } = await supabase
+          .from('setores')
+          .select('setor_pai_id')
+          .eq('id', setorAtivo.setor_id)
+          .single()
+
+        if (errPai || !setorData) {
+          console.log('Setor não encontrado ou erro ao buscar')
+        } else {
+          console.log(`setor_pai_id=${setorData.setor_pai_id}`)
+          if (!setorData.setor_pai_id) {
+            console.log('Colaborador é responsável por setor raiz, gestor_id = NULL')
+          } else {
+            console.log(`Buscando gestor do setor pai=${setorData.setor_pai_id}`)
+
+            const { data: parentManagers, error: errParentManagers } = await supabase
+              .from('historico_setores')
+              .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+              .eq('setor_id', setorData.setor_pai_id)
+              .eq('status', 'Ativo')
+              .eq('colaboradores.eh_gestor', true)
+              .eq('colaboradores.status', 'Ativo')
+              .limit(1)
+
+            if (!errParentManagers && parentManagers && parentManagers.length > 0) {
+              gestor_id = parentManagers[0].colaborador_id
+            }
+          }
+        }
       }
 
-      console.log(`Gestor encontrado: gestor_id=${gestor_responsavel_id}`)
+      if (gestor_id) {
+        console.log(`Gestor encontrado: gestor_id=${gestor_id}`)
+      } else {
+        console.log('Nenhum gestor ativo encontrado, gestor_id = NULL')
+      }
 
       const dias_ciclo = ciclo.dias || 0
       console.log(`dias_ciclo=${dias_ciclo}`)
@@ -185,7 +189,7 @@ Deno.serve(async (req: Request) => {
         `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} data_limite=${data_limite}`,
       )
       console.log(
-        `Criando avaliação com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo_id} gestor_id=${gestor_responsavel_id}`,
+        `Criando avaliação com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo_id} gestor_id=${gestor_id || 'NULL'}`,
       )
 
       const { data: existingEval, error: errExisting } = await supabase
@@ -209,7 +213,7 @@ Deno.serve(async (req: Request) => {
 
       const { error: insertError } = await supabase.from('avaliacoes').insert({
         colaborador_id: record.colaborador_id,
-        gestor_id: gestor_responsavel_id,
+        gestor_id: gestor_id,
         ciclo: ciclo.nome,
         data_limite: data_limite,
         data_vencimento: data_limite,
