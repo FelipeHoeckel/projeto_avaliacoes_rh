@@ -18,6 +18,7 @@
     "create-colaborador-completo": 1,
     "update-setor-cargo-colaborador": 4,
     "update-colaborador-completo": 1,
-    "cleanup-database": 1
+    "cleanup-database": 1,
+    "update-gestor-id-setor": 1
   }
 }
