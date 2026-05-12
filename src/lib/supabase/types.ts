@@ -1884,6 +1884,43 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_sync_proxima_avaliacao()
+//   CREATE OR REPLACE FUNCTION public.trigger_sync_proxima_avaliacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//     menor_data_vencimento date;
+//   BEGIN
+//     -- Log: Iniciando trigger
+//     RAISE NOTICE 'Iniciando trigger_sync_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
+//
+//     -- Buscar a menor data_vencimento ainda não finalizada
+//     SELECT MIN(data_vencimento) INTO menor_data_vencimento
+//     FROM avaliacoes
+//     WHERE colaborador_id = NEW.colaborador_id
+//       AND status != 'Finalizado'
+//       AND data_vencimento IS NOT NULL;
+//
+//     -- Log: Resultado da busca
+//     IF menor_data_vencimento IS NULL THEN
+//       RAISE NOTICE 'Nenhuma avaliação pendente encontrada para colaborador_id=%', NEW.colaborador_id;
+//       -- Atualizar proxima_avaliacao como NULL se não houver avaliações pendentes
+//       UPDATE colaboradores
+//       SET proxima_avaliacao = NULL
+//       WHERE id = NEW.colaborador_id;
+//     ELSE
+//       RAISE NOTICE 'Menor data_vencimento encontrada: %', menor_data_vencimento;
+//       -- Atualizar proxima_avaliacao com a menor data_vencimento
+//       UPDATE colaboradores
+//       SET proxima_avaliacao = menor_data_vencimento
+//       WHERE id = NEW.colaborador_id;
+//     END IF;
+//
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_update_gestor_id_setor()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_gestor_id_setor()
 //    RETURNS trigger
@@ -2186,6 +2223,7 @@ export const Constants = {
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
 //   trg_update_proxima_avaliacao_insert: CREATE TRIGGER trg_update_proxima_avaliacao_insert AFTER INSERT ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION trigger_update_proxima_avaliacao_webhook()
 //   trg_update_proxima_avaliacao_update: CREATE TRIGGER trg_update_proxima_avaliacao_update AFTER UPDATE OF status, data_vencimento ON public.avaliacoes FOR EACH ROW WHEN ((((old.status)::text IS DISTINCT FROM (new.status)::text) OR (old.data_vencimento IS DISTINCT FROM new.data_vencimento))) EXECUTE FUNCTION trigger_update_proxima_avaliacao_webhook()
+//   trigger_sync_proxima_avaliacao_insert_update_delete: CREATE TRIGGER trigger_sync_proxima_avaliacao_insert_update_delete AFTER INSERT OR DELETE OR UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION trigger_sync_proxima_avaliacao()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trigger_update_gestor_id_setor_insert_update: CREATE TRIGGER trigger_update_gestor_id_setor_insert_update AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_update_gestor_id_setor()
