@@ -199,7 +199,6 @@ export type Database = {
           email: string | null
           id: string
           nome: string
-          proxima_avaliacao: string | null
           status: string
           telefone: string | null
         }
@@ -210,7 +209,6 @@ export type Database = {
           email?: string | null
           id?: string
           nome: string
-          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -221,7 +219,6 @@ export type Database = {
           email?: string | null
           id?: string
           nome?: string
-          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -691,54 +688,6 @@ export type Database = {
           },
         ]
       }
-      proximas_avaliacoes: {
-        Row: {
-          ciclo_id: string
-          colaborador_id: string
-          created_at: string
-          data_limite: string
-          gestor_responsavel_id: string | null
-          id: string
-          proxima_data_avaliacao: string
-          updated_at: string
-        }
-        Insert: {
-          ciclo_id: string
-          colaborador_id: string
-          created_at?: string
-          data_limite: string
-          gestor_responsavel_id?: string | null
-          id?: string
-          proxima_data_avaliacao: string
-          updated_at?: string
-        }
-        Update: {
-          ciclo_id?: string
-          colaborador_id?: string
-          created_at?: string
-          data_limite?: string
-          gestor_responsavel_id?: string | null
-          id?: string
-          proxima_data_avaliacao?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
-            columns: ['colaborador_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'proximas_avaliacoes_gestor_responsavel_id_fkey'
-            columns: ['gestor_responsavel_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-        ]
-      }
       respostas_avaliacao: {
         Row: {
           avaliacao_id: string
@@ -1072,7 +1021,6 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
-//   proxima_avaliacao: date (nullable)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -1170,15 +1118,6 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
-// Table: proximas_avaliacoes
-//   id: uuid (not null, default: gen_random_uuid())
-//   colaborador_id: uuid (not null)
-//   ciclo_id: uuid (not null)
-//   gestor_responsavel_id: uuid (nullable)
-//   proxima_data_avaliacao: date (not null)
-//   data_limite: date (not null)
-//   created_at: timestamp with time zone (not null, default: now())
-//   updated_at: timestamp with time zone (not null, default: now())
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1256,10 +1195,6 @@ export const Constants = {
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
-// Table: proximas_avaliacoes
-//   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
-//   FOREIGN KEY proximas_avaliacoes_gestor_responsavel_id_fkey: FOREIGN KEY (gestor_responsavel_id) REFERENCES colaboradores(id) ON DELETE SET NULL
-//   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1407,10 +1342,6 @@ export const Constants = {
 //     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
-// Table: proximas_avaliacoes
-//   Policy "Allow authenticated to manage proximas_avaliacoes" (ALL, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
 // Table: respostas_avaliacao
 //   Policy "Allow authenticated users to delete respostas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1884,43 +1815,6 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION trigger_sync_proxima_avaliacao()
-//   CREATE OR REPLACE FUNCTION public.trigger_sync_proxima_avaliacao()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   DECLARE
-//     menor_data_vencimento date;
-//   BEGIN
-//     -- Log: Iniciando trigger
-//     RAISE NOTICE 'Iniciando trigger_sync_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
-//
-//     -- Buscar a menor data_vencimento ainda não finalizada
-//     SELECT MIN(data_vencimento) INTO menor_data_vencimento
-//     FROM avaliacoes
-//     WHERE colaborador_id = NEW.colaborador_id
-//       AND status != 'Finalizado'
-//       AND data_vencimento IS NOT NULL;
-//
-//     -- Log: Resultado da busca
-//     IF menor_data_vencimento IS NULL THEN
-//       RAISE NOTICE 'Nenhuma avaliação pendente encontrada para colaborador_id=%', NEW.colaborador_id;
-//       -- Atualizar proxima_avaliacao como NULL se não houver avaliações pendentes
-//       UPDATE colaboradores
-//       SET proxima_avaliacao = NULL
-//       WHERE id = NEW.colaborador_id;
-//     ELSE
-//       RAISE NOTICE 'Menor data_vencimento encontrada: %', menor_data_vencimento;
-//       -- Atualizar proxima_avaliacao com a menor data_vencimento
-//       UPDATE colaboradores
-//       SET proxima_avaliacao = menor_data_vencimento
-//       WHERE id = NEW.colaborador_id;
-//     END IF;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
 // FUNCTION trigger_update_gestor_id_setor()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_gestor_id_setor()
 //    RETURNS trigger
@@ -1967,119 +1861,6 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION trigger_update_proxima_avaliacao()
-//   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//     request_id bigint;
-//     menor_data_avaliacao date;
-//   BEGIN
-//     -- Log: Iniciando trigger
-//     RAISE NOTICE 'Iniciando trigger_update_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
-//
-//     -- Buscar a menor data de avaliação ainda não finalizada
-//     SELECT MIN(data_vencimento) INTO menor_data_avaliacao
-//     FROM avaliacoes
-//     WHERE colaborador_id = NEW.colaborador_id
-//       AND status != 'Finalizado'
-//       AND data_vencimento IS NOT NULL;
-//
-//     -- Log: Resultado da busca
-//     IF menor_data_avaliacao IS NULL THEN
-//       RAISE NOTICE 'Nenhuma avaliação pendente encontrada para colaborador_id=%', NEW.colaborador_id;
-//       RETURN NEW;
-//     END IF;
-//
-//     RAISE NOTICE 'Menor data de avaliação encontrada: %', menor_data_avaliacao;
-//
-//     -- Construir URL do webhook
-//     webhook_url := coalesce(
-//       current_setting('supabase.url', true),
-//       current_setting('app.settings.supabase_url', true),
-//       'http://localhost:54321'
-//     ) || '/functions/v1/update-proxima-avaliacao';
-//
-//     -- Construir headers
-//     headers_json := jsonb_build_object(
-//       'Content-Type', 'application/json',
-//       'Authorization', 'Bearer ' || coalesce(
-//         current_setting('supabase.service_role_key', true),
-//         current_setting('app.settings.service_role_key', true),
-//         'anon'
-//       )
-//     );
-//
-//     -- Construir body com a menor data de avaliação
-//     body_json := jsonb_build_object(
-//       'type', TG_OP,
-//       'table', TG_TABLE_NAME,
-//       'record', row_to_json(NEW),
-//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END,
-//       'menor_data_avaliacao', menor_data_avaliacao
-//     );
-//
-//     -- Log: Chamando webhook
-//     RAISE NOTICE 'Chamando webhook update-proxima-avaliacao com menor_data_avaliacao=%', menor_data_avaliacao;
-//
-//     -- Chamar webhook
-//     BEGIN
-//       SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
-//       RAISE NOTICE 'Webhook chamado com sucesso - request_id=%', request_id;
-//     EXCEPTION WHEN OTHERS THEN
-//       RAISE NOTICE 'Falha ao chamar o webhook update-proxima-avaliacao: %', SQLERRM;
-//     END;
-//
-//     RETURN NEW;
-//   END;$function$
-//
-// FUNCTION trigger_update_proxima_avaliacao_webhook()
-//   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao_webhook()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     webhook_url text;
-//     body_json jsonb;
-//     headers_json jsonb;
-//     request_id bigint;
-//   BEGIN
-//     webhook_url := coalesce(
-//       current_setting('supabase.url', true),
-//       current_setting('app.settings.supabase_url', true),
-//       'http://localhost:54321'
-//     ) || '/functions/v1/update-proxima-avaliacao';
-//
-//     headers_json := jsonb_build_object(
-//       'Content-Type', 'application/json',
-//       'Authorization', 'Bearer ' || coalesce(
-//         current_setting('supabase.service_role_key', true),
-//         current_setting('app.settings.service_role_key', true),
-//         'anon'
-//       )
-//     );
-//
-//     body_json := jsonb_build_object(
-//       'type', TG_OP,
-//       'table', TG_TABLE_NAME,
-//       'record', row_to_json(NEW),
-//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
-//     );
-//
-//     BEGIN
-//       SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
-//     EXCEPTION WHEN OTHERS THEN
-//       RAISE NOTICE 'Falha ao chamar o webhook update-proxima-avaliacao: %', SQLERRM;
-//     END;
-//
-//     RETURN NEW;
-//   END;
-//   $function$
-//
 // FUNCTION update_agendamentos_recorrentes_atualizacao()
 //   CREATE OR REPLACE FUNCTION public.update_agendamentos_recorrentes_atualizacao()
 //    RETURNS trigger
@@ -2120,28 +1901,6 @@ export const Constants = {
 //   AS $function$
 //   BEGIN
 //      NEW.data_atualizacao = NOW();
-//      RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION update_proximas_avaliacoes_data_atualizacao()
-//   CREATE OR REPLACE FUNCTION public.update_proximas_avaliacoes_data_atualizacao()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   BEGIN
-//      NEW.data_atualizacao = NOW();
-//      RETURN NEW;
-//   END;
-//   $function$
-//
-// FUNCTION update_proximas_avaliacoes_updated_at()
-//   CREATE OR REPLACE FUNCTION public.update_proximas_avaliacoes_updated_at()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//   AS $function$
-//   BEGIN
-//      NEW.updated_at = NOW();
 //      RETURN NEW;
 //   END;
 //   $function$
@@ -2219,9 +1978,6 @@ export const Constants = {
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
-//   trg_update_proxima_avaliacao_insert: CREATE TRIGGER trg_update_proxima_avaliacao_insert AFTER INSERT ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION trigger_update_proxima_avaliacao_webhook()
-//   trg_update_proxima_avaliacao_update: CREATE TRIGGER trg_update_proxima_avaliacao_update AFTER UPDATE OF status, data_vencimento ON public.avaliacoes FOR EACH ROW WHEN ((((old.status)::text IS DISTINCT FROM (new.status)::text) OR (old.data_vencimento IS DISTINCT FROM new.data_vencimento))) EXECUTE FUNCTION trigger_update_proxima_avaliacao_webhook()
-//   trigger_sync_proxima_avaliacao_insert_update_delete: CREATE TRIGGER trigger_sync_proxima_avaliacao_insert_update_delete AFTER INSERT OR DELETE OR UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION trigger_sync_proxima_avaliacao()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trigger_update_gestor_id_setor_insert_update: CREATE TRIGGER trigger_update_gestor_id_setor_insert_update AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_update_gestor_id_setor()
@@ -2239,7 +1995,6 @@ export const Constants = {
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
-//   trigger_update_proxima_avaliacao_insert_update: CREATE TRIGGER trigger_update_proxima_avaliacao_insert_update AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_update_proxima_avaliacao()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: respostas_avaliacao
@@ -2291,9 +2046,6 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
-// Table: proximas_avaliacoes
-//   CREATE INDEX idx_proximas_avaliacoes_ciclo ON public.proximas_avaliacoes USING btree (ciclo_id)
-//   CREATE INDEX idx_proximas_avaliacoes_colaborador ON public.proximas_avaliacoes USING btree (colaborador_id)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)

@@ -66,9 +66,7 @@ export function AvaliacaoDetalhe({ avaliacao, onClose }: AvaliacaoDetalheProps) 
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Avaliação: {avaliacao.colaborador}
             </h1>
-            <p className="text-muted-foreground text-sm">
-              Gestor: {avaliacao.gestor} | Ciclo: {avaliacao.ciclo}
-            </p>
+            <p className="text-muted-foreground text-sm">Ciclo: {avaliacao.ciclo}</p>
           </div>
         </div>
         <Badge
