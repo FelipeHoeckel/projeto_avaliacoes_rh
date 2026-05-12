@@ -419,6 +419,14 @@ export default function ColaboradoresTab() {
         return
       }
     } else if (wizardStep === 3) {
+      if (wizardData.id && wizardData.novo_setor_id) {
+        toast({
+          title: 'Atenção',
+          description: 'Confirme a mudança de setor antes de prosseguir.',
+          variant: 'destructive',
+        })
+        return
+      }
       if (!wizardData.id && !wizardData.setor_id) errors.setor_id = 'Selecione um setor.'
       if (Object.keys(errors).length > 0) {
         setWizardErrors(errors)
@@ -434,6 +442,14 @@ export default function ColaboradoresTab() {
         }
       }
     } else if (wizardStep === 4) {
+      if (wizardData.id && wizardData.novo_cargo_id) {
+        toast({
+          title: 'Atenção',
+          description: 'Confirme a mudança de cargo antes de prosseguir.',
+          variant: 'destructive',
+        })
+        return
+      }
       if (!wizardData.id && !wizardData.cargo_id) errors.cargo_id = 'Selecione um cargo.'
       if (Object.keys(errors).length > 0) {
         setWizardErrors(errors)
@@ -622,7 +638,7 @@ export default function ColaboradoresTab() {
       return
     }
 
-    toast({ title: 'Sucesso', description: 'Setor alterado com sucesso.' })
+    toast({ title: 'Sucesso', description: 'Setor atualizado com sucesso.' })
     setWizardData((prev) => ({
       ...prev,
       setor_id: mudarSetorData.setor_id,
@@ -684,7 +700,7 @@ export default function ColaboradoresTab() {
       return
     }
 
-    toast({ title: 'Sucesso', description: 'Cargo alterado com sucesso.' })
+    toast({ title: 'Sucesso', description: 'Cargo atualizado com sucesso.' })
     setWizardData((prev) => ({
       ...prev,
       cargo_id: mudarCargoData.cargo_id,
@@ -1181,13 +1197,18 @@ export default function ColaboradoresTab() {
                           </Select>
                         </div>
                         {wizardData.novo_setor_id && (
-                          <Button
-                            type="button"
-                            onClick={handleOpenMudarSetor}
-                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-                          >
-                            Confirmar Mudança de Setor
-                          </Button>
+                          <div className="space-y-3 pt-2">
+                            <p className="text-sm font-medium text-destructive animate-in fade-in">
+                              Clique em 'Mudar Setor' para confirmar a mudança
+                            </p>
+                            <Button
+                              type="button"
+                              onClick={handleOpenMudarSetor}
+                              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                            >
+                              Mudar Setor
+                            </Button>
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -1299,13 +1320,18 @@ export default function ColaboradoresTab() {
                           <ErrorMsg message={wizardErrors.novo_cargo_id} />
                         </div>
                         {wizardData.novo_cargo_id && (
-                          <Button
-                            type="button"
-                            onClick={handleOpenMudarCargo}
-                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-                          >
-                            Confirmar Mudança de Cargo
-                          </Button>
+                          <div className="space-y-3 pt-2">
+                            <p className="text-sm font-medium text-destructive animate-in fade-in">
+                              Clique em 'Mudar Cargo' para confirmar a mudança
+                            </p>
+                            <Button
+                              type="button"
+                              onClick={handleOpenMudarCargo}
+                              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                            >
+                              Mudar Cargo
+                            </Button>
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -1465,9 +1491,17 @@ export default function ColaboradoresTab() {
               <div>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    wizardStep > 1 ? setWizardStep((s) => s - 1) : setIsDialogOpen(false)
-                  }
+                  onClick={() => {
+                    if (wizardStep > 1) {
+                      if (wizardStep === 3 && wizardData.novo_setor_id)
+                        setWizardData((prev) => ({ ...prev, novo_setor_id: '' }))
+                      if (wizardStep === 4 && wizardData.novo_cargo_id)
+                        setWizardData((prev) => ({ ...prev, novo_cargo_id: '' }))
+                      setWizardStep((s) => s - 1)
+                    } else {
+                      setIsDialogOpen(false)
+                    }
+                  }}
                   disabled={saving}
                   className="bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50 disabled:bg-muted"
                 >
@@ -1479,7 +1513,12 @@ export default function ColaboradoresTab() {
                   <Button
                     onClick={handleNextWizardStep}
                     disabled={saving}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
+                    className={cn(
+                      'bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]',
+                      ((wizardStep === 3 && wizardData.id && wizardData.novo_setor_id) ||
+                        (wizardStep === 4 && wizardData.id && wizardData.novo_cargo_id)) &&
+                        'bg-muted text-muted-foreground hover:bg-muted cursor-not-allowed opacity-100',
+                    )}
                   >
                     Próximo
                   </Button>
@@ -1526,7 +1565,16 @@ export default function ColaboradoresTab() {
       </AlertDialog>
 
       {/* Modal Mudar Setor */}
-      <Dialog open={isMudarSetorOpen} onOpenChange={(open) => !saving && setIsMudarSetorOpen(open)}>
+      <Dialog
+        open={isMudarSetorOpen}
+        onOpenChange={(open) => {
+          if (!saving && !open) {
+            setWizardData((prev) => ({ ...prev, novo_setor_id: '' }))
+            toast({ description: 'Mudança de setor cancelada' })
+          }
+          if (!saving) setIsMudarSetorOpen(open)
+        }}
+      >
         <DialogContent className="sm:max-w-[425px] p-6 bg-card border border-border shadow-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
@@ -1668,7 +1716,11 @@ export default function ColaboradoresTab() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setIsMudarSetorOpen(false)}
+              onClick={() => {
+                setIsMudarSetorOpen(false)
+                setWizardData((prev) => ({ ...prev, novo_setor_id: '' }))
+                toast({ description: 'Mudança de setor cancelada' })
+              }}
               disabled={saving}
               className="text-muted-foreground hover:text-primary hover:bg-primary/10 border-transparent"
             >
@@ -1687,7 +1739,16 @@ export default function ColaboradoresTab() {
       </Dialog>
 
       {/* Modal Mudar Cargo */}
-      <Dialog open={isMudarCargoOpen} onOpenChange={(open) => !saving && setIsMudarCargoOpen(open)}>
+      <Dialog
+        open={isMudarCargoOpen}
+        onOpenChange={(open) => {
+          if (!saving && !open) {
+            setWizardData((prev) => ({ ...prev, novo_cargo_id: '' }))
+            toast({ description: 'Mudança de cargo cancelada' })
+          }
+          if (!saving) setIsMudarCargoOpen(open)
+        }}
+      >
         <DialogContent className="sm:max-w-[425px] p-6 bg-card border border-border shadow-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
@@ -1829,7 +1890,11 @@ export default function ColaboradoresTab() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setIsMudarCargoOpen(false)}
+              onClick={() => {
+                setIsMudarCargoOpen(false)
+                setWizardData((prev) => ({ ...prev, novo_cargo_id: '' }))
+                toast({ description: 'Mudança de cargo cancelada' })
+              }}
               disabled={saving}
               className="text-muted-foreground hover:text-primary hover:bg-primary/10 border-transparent"
             >
