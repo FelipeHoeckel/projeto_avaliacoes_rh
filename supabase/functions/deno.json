@@ -15,9 +15,9 @@
     "process-new-hire": 1,
     "assign-gestor-to-setor": 2,
     "update-proxima-avaliacao": 5,
-    "create-colaborador-completo": 2,
-    "update-setor-cargo-colaborador": 4,
-    "update-colaborador-completo": 1,
+    "create-colaborador-completo": 3,
+    "update-setor-cargo-colaborador": 5,
+    "update-colaborador-completo": 2,
     "cleanup-database": 1,
     "update-gestor-id-setor": 1
   }
