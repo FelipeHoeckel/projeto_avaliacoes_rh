@@ -40,7 +40,6 @@ Deno.serve(async (req: Request) => {
       `Iniciando create-experience-evaluations com table=${table} colaborador_id=${record.colaborador_id}`,
     )
 
-    // 1. Se necessita_experiencia = false: retornar sucesso sem fazer nada.
     if (!record.necessita_experiencia) {
       console.log('Sem necessidade de experiência, retornando sucesso')
       return new Response(
@@ -70,12 +69,9 @@ Deno.serve(async (req: Request) => {
 
     let criadas = 0
 
-    // 2. Se necessita_experiencia = true:
-    // a. Para cada ciclo_id em ciclos_experiencia_ids:
     for (const ciclo_id of ciclosIds) {
       console.log(`Processando ciclo_id=${ciclo_id}`)
 
-      // Buscar ciclo em "ciclos_avaliacao"
       const { data: ciclo, error: errCiclo } = await supabase
         .from('ciclos_avaliacao')
         .select('*')
@@ -87,7 +83,6 @@ Deno.serve(async (req: Request) => {
         continue
       }
 
-      // Buscar setor ativo do colaborador em "historico_setores"
       const { data: setorAtivo, error: errSetor } = await supabase
         .from('historico_setores')
         .select('setor_id')
@@ -108,46 +103,30 @@ Deno.serve(async (req: Request) => {
         )
       }
 
-      // Buscar setor_pai_id deste setor em "setores"
-      const { data: setorPai, error: errPai } = await supabase
+      const { data: setorPaiData, error: errPai } = await supabase
         .from('setores')
         .select('setor_pai_id')
         .eq('id', setorAtivo.setor_id)
         .single()
 
-      if (errPai || !setorPai) {
-        console.log('Setor pai não encontrado')
-        continue
+      if (errPai || !setorPaiData) {
+        console.log('Setor atual não encontrado ou erro ao buscar')
+        return new Response(
+          JSON.stringify({ error: 'Setor atual não encontrado para o colaborador.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
       }
 
-      console.log(`setor_pai_id=${setorPai.setor_pai_id}`)
+      const setor_pai_id = setorPaiData.setor_pai_id
+      console.log(`setor_pai_id=${setor_pai_id}`)
 
-      let gestor_responsavel_id = null
-
-      if (setorPai.setor_pai_id) {
-        // Buscar colaborador gestor em "colaboradores" que está cadastrado no setor_pai_id
-        const { data: parentManagers, error: errManagers } = await supabase
-          .from('historico_setores')
-          .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-          .eq('setor_id', setorPai.setor_pai_id)
-          .eq('status', 'Ativo')
-          .eq('colaboradores.eh_gestor', true)
-          .eq('colaboradores.status', 'Ativo')
-          .limit(1)
-
-        if (!errManagers && parentManagers && parentManagers.length > 0) {
-          gestor_responsavel_id = parentManagers[0].colaborador_id
-          console.log(`Gestor encontrado: gestor_id=${gestor_responsavel_id}`)
-        } else {
-          return new Response(
-            JSON.stringify({ error: 'Não há gestor ativo designado para o setor pai.' }),
-            {
-              status: 400,
-              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            },
-          )
-        }
-      } else {
+      if (!setor_pai_id) {
+        console.log(
+          'Este colaborador é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.',
+        )
         return new Response(
           JSON.stringify({
             error:
@@ -160,8 +139,44 @@ Deno.serve(async (req: Request) => {
         )
       }
 
-      // Calculando a data limite
+      console.log(`Buscando gestor do setor pai=${setor_pai_id}`)
+
+      let gestor_responsavel_id = null
+
+      const { data: parentManagers, error: errManagers } = await supabase
+        .from('historico_setores')
+        .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+        .eq('setor_id', setor_pai_id)
+        .eq('status', 'Ativo')
+        .eq('colaboradores.eh_gestor', true)
+        .eq('colaboradores.status', 'Ativo')
+        .limit(1)
+
+      if (errManagers) {
+        console.error('Erro ao buscar gestor do setor pai:', errManagers)
+        throw errManagers
+      }
+
+      if (parentManagers && parentManagers.length > 0) {
+        gestor_responsavel_id = parentManagers[0].colaborador_id
+        console.log(`Resultado da busca de gestor: gestor_id=${gestor_responsavel_id}`)
+      } else {
+        console.log('Resultado da busca de gestor: nenhum gestor encontrado')
+        console.log('Nenhum gestor ativo encontrado para o setor pai')
+        return new Response(
+          JSON.stringify({ error: 'Não há gestor ativo designado para o setor pai.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
+      }
+
+      console.log(`Gestor encontrado: gestor_id=${gestor_responsavel_id}`)
+
       const dias_ciclo = ciclo.dias || 0
+      console.log(`dias_ciclo=${dias_ciclo}`)
+
       const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
       dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
       const data_limite = dataBase.toISOString().split('T')[0]
@@ -169,9 +184,11 @@ Deno.serve(async (req: Request) => {
       console.log(
         `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} data_limite=${data_limite}`,
       )
+      console.log(
+        `Criando avaliação com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo_id} gestor_id=${gestor_responsavel_id}`,
+      )
 
-      // Evita duplicação de avaliações
-      const { data: existingEval } = await supabase
+      const { data: existingEval, error: errExisting } = await supabase
         .from('avaliacoes')
         .select('id')
         .eq('colaborador_id', record.colaborador_id)
@@ -180,11 +197,16 @@ Deno.serve(async (req: Request) => {
         .eq('tipo_ciclo', 'Experiência')
         .limit(1)
 
+      if (errExisting) {
+        console.error('Erro ao verificar avaliações existentes:', errExisting)
+        throw errExisting
+      }
+
       if (existingEval && existingEval.length > 0) {
+        console.log(`Avaliação já existe para ciclo_id=${ciclo_id}`)
         continue
       }
 
-      // Criar avaliação
       const { error: insertError } = await supabase.from('avaliacoes').insert({
         colaborador_id: record.colaborador_id,
         gestor_id: gestor_responsavel_id,
@@ -202,6 +224,7 @@ Deno.serve(async (req: Request) => {
         criadas++
       } else {
         console.error('Erro ao criar avaliação:', insertError)
+        throw insertError
       }
     }
 
@@ -213,10 +236,16 @@ Deno.serve(async (req: Request) => {
       },
     )
   } catch (err: any) {
-    console.error('Erro na função create-experience-evaluations:', err)
-    return new Response(JSON.stringify({ error: 'Ocorreu um erro interno no servidor.' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    console.error('Erro completo capturado na função create-experience-evaluations:', err)
+    return new Response(
+      JSON.stringify({
+        error:
+          'Ocorreu um erro interno no servidor ao processar a avaliação de experiência. Detalhes no log do servidor.',
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
   }
 })
