@@ -18,7 +18,6 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    // Usa Service Role para garantir permissão de atualização nos colaboradores
     const supabase = createClient(supabaseUrl, supabaseKey)
 
     let specificColaboradorId = null
@@ -33,7 +32,6 @@ Deno.serve(async (req: Request) => {
       // Ignora erro de parse de JSON caso venha vazio
     }
 
-    // 5. Validar que colaborador_id existe antes de atualizar
     let colabQuery = supabase.from('colaboradores').select('id, proxima_avaliacao')
     if (specificColaboradorId) {
       colabQuery = colabQuery.eq('id', specificColaboradorId)
@@ -51,7 +49,6 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // 1. Buscar TODAS as avaliações (ou de um específico) não concluídas/canceladas
     let query = supabase
       .from('avaliacoes')
       .select('id, colaborador_id, data_vencimento, status')
@@ -83,7 +80,6 @@ Deno.serve(async (req: Request) => {
 
     const updates = []
 
-    // Configura "hoje" considerando a data local (ex: string YYYY-MM-DD)
     const hojeObj = new Date()
     const hojeStr = new Date(hojeObj.getTime() - hojeObj.getTimezoneOffset() * 60000)
       .toISOString()
@@ -97,7 +93,6 @@ Deno.serve(async (req: Request) => {
 
         let proximaData: string | null = null
 
-        // 2. Identificar a avaliação com a data_vencimento mais próxima
         if (avs.length > 0) {
           let menorDiferenca = Infinity
           let menorDiferencaAtrasada = Infinity
@@ -112,13 +107,11 @@ Deno.serve(async (req: Request) => {
             const diff = dataVencimento.getTime() - hojeTime
 
             if (diff >= 0) {
-              // Datas no futuro ou hoje
               if (diff < menorDiferenca) {
                 menorDiferenca = diff
                 proximaData = av.data_vencimento
               }
             } else {
-              // Datas no passado (atrasadas) - pega a mais próxima de hoje
               const absDiff = Math.abs(diff)
               if (absDiff < menorDiferencaAtrasada) {
                 menorDiferencaAtrasada = absDiff
@@ -127,13 +120,11 @@ Deno.serve(async (req: Request) => {
             }
           }
 
-          // Se não houver data futura, mostramos a atrasada mais recente
           if (!proximaData && proximaDataAtrasada) {
             proximaData = proximaDataAtrasada
           }
         }
 
-        // 3. Atualizar o campo proxima_avaliacao ou deixar como NULL (Se não tiver avaliações)
         if (colab.proxima_avaliacao !== proximaData) {
           updates.push(
             supabase
@@ -150,7 +141,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Executar atualizações em lotes
     if (updates.length > 0) {
       const chunkSize = 50
       for (let i = 0; i < updates.length; i += chunkSize) {

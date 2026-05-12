@@ -34,7 +34,6 @@ Deno.serve(async (req: Request) => {
     const { table, record, old_record, type: rawType } = payload
     const type = rawType || (old_record ? 'UPDATE' : 'INSERT')
 
-    // 1. Validação de campos obrigatórios
     if (!record || !record.colaborador_id || !record.data_ingresso || !table) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
         status: 400,
@@ -44,14 +43,12 @@ Deno.serve(async (req: Request) => {
 
     let responseMessages: string[] = []
 
-    // Verificações para caso de UPDATE (alterações em flags ou ciclos)
     if (type === 'UPDATE' && old_record) {
       const expChanged = old_record.necessita_experiencia !== record.necessita_experiencia
       const ciclosChanged =
         JSON.stringify(old_record.ciclos_experiencia_ids || []) !==
         JSON.stringify(record.ciclos_experiencia_ids || [])
 
-      // Se necessita_experiencia mudou para false, cancela as avaliações pendentes
       if (expChanged && !record.necessita_experiencia) {
         await supabase
           .from('avaliacoes')
@@ -67,7 +64,6 @@ Deno.serve(async (req: Request) => {
         })
       }
 
-      // Se os ciclos de experiência mudaram, remove as antigas pendentes para criar as novas
       if (record.necessita_experiencia && ciclosChanged) {
         await supabase
           .from('avaliacoes')
@@ -82,7 +78,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 2. Se "necessita_experiencia" = false ou não está "Ativo", não faz nada a mais
     if (!record.necessita_experiencia || record.status !== 'Ativo') {
       if (responseMessages.length === 0) {
         responseMessages.push('Registro não necessita de avaliações de experiência no momento.')
@@ -93,7 +88,6 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // 4. Validação de ciclos_experiencia_ids se necessita_experiencia é true
     if (
       !record.ciclos_experiencia_ids ||
       !Array.isArray(record.ciclos_experiencia_ids) ||
@@ -108,14 +102,11 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Processamento da criação das avaliações
-    // 3a. Buscar os ciclos selecionados
     const { data: ciclos } = await supabase
       .from('ciclos_avaliacao')
       .select('*')
       .in('id', record.ciclos_experiencia_ids)
 
-    // 3c. Buscar o gestor responsável
     const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
       supabase,
       record.colaborador_id,
@@ -132,12 +123,10 @@ Deno.serve(async (req: Request) => {
     let criadas = 0
 
     for (const ciclo of ciclos || []) {
-      // 3b. Calcular data_vencimento = data_ingresso + dias_do_ciclo
       const proximaData = new Date(dataBase)
       proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
       const proximaDataStr = proximaData.toISOString().split('T')[0]
 
-      // 3e. Garantir que avaliações duplicadas não sejam criadas para a mesma data e ciclo
       const { data: existingEval } = await supabase
         .from('avaliacoes')
         .select('id')
@@ -151,7 +140,6 @@ Deno.serve(async (req: Request) => {
         continue
       }
 
-      // 3d. Criar avaliação
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: record.colaborador_id,
         gestor_id: gestorAtribuidoId,

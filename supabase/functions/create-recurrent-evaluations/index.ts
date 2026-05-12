@@ -33,13 +33,7 @@ Deno.serve(async (req: Request) => {
     const payload = await req.json()
     const { table, record } = payload
 
-    if (
-      !record ||
-      !record.colaborador_id ||
-      !record.data_ingresso ||
-      !('atualiza_data_ciclo_recorrente' in record) ||
-      !table
-    ) {
+    if (!record || !record.colaborador_id || !record.data_ingresso || !table) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes no payload.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -73,13 +67,11 @@ Deno.serve(async (req: Request) => {
     const ciclo = ciclos[0]
     const diasCiclo = ciclo.dias || 0
 
-    // a. Determinar data base do ciclo
     let dataBaseStr = ''
 
     if (record.atualiza_data_ciclo_recorrente && record.data_ingresso) {
       dataBaseStr = record.data_ingresso
     } else {
-      // Buscar a data_contratacao do colaborador em "historico_contratos" (registro ativo)
       const { data: contrato, error: contratoError } = await supabase
         .from('historico_contratos')
         .select('data_contratacao')
@@ -90,21 +82,27 @@ Deno.serve(async (req: Request) => {
         .single()
 
       if (contratoError || !contrato) {
-        // Fallback to data_ingresso if no contract is found to avoid blocking the flow
         dataBaseStr = record.data_ingresso
       } else {
         dataBaseStr = contrato.data_contratacao
       }
     }
 
-    // b. Calcular primeira_data_avaliacao = data_base + dias_do_ciclo_recorrente
-    const d = new Date(dataBaseStr + 'T12:00:00Z')
-    d.setUTCDate(d.getUTCDate() + diasCiclo)
-    const proximaDataStr = d.toISOString().split('T')[0]
+    const proximaDataObj = new Date(dataBaseStr + 'T12:00:00Z')
+    proximaDataObj.setUTCDate(proximaDataObj.getUTCDate() + diasCiclo)
 
+    const today = new Date()
+    const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
+
+    if (diasCiclo > 0) {
+      while (proximaDataObj < currentMonthStart) {
+        proximaDataObj.setUTCDate(proximaDataObj.getUTCDate() + diasCiclo)
+      }
+    }
+
+    const proximaDataStr = proximaDataObj.toISOString().split('T')[0]
     let message = ''
 
-    // 3. Garantir que avaliações duplicadas não sejam criadas
     const { data: existingEval } = await supabase
       .from('avaliacoes')
       .select('id')
@@ -116,7 +114,6 @@ Deno.serve(async (req: Request) => {
     if (existingEval && existingEval.length > 0) {
       message = 'Avaliação recorrente já existe para esta data.'
     } else {
-      // Lógica de Validação de Gestor Responsável
       const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
         supabase,
         record.colaborador_id,
@@ -129,7 +126,6 @@ Deno.serve(async (req: Request) => {
         })
       }
 
-      // c. Criar avaliação em "avaliacoes"
       const { error: insertError } = await supabase.from('avaliacoes').insert({
         colaborador_id: record.colaborador_id,
         gestor_id: gestorAtribuidoId,
@@ -145,8 +141,37 @@ Deno.serve(async (req: Request) => {
       message = 'Avaliação recorrente criada com sucesso.'
     }
 
-    // d. Atualizar campo "proxima_recorrencia"
     await supabase.from(table).update({ proxima_recorrencia: proximaDataStr }).eq('id', record.id)
+
+    const nextOccurrenceObj = new Date(proximaDataObj)
+    nextOccurrenceObj.setUTCDate(nextOccurrenceObj.getUTCDate() + diasCiclo)
+    const nextOccurrenceStr = nextOccurrenceObj.toISOString().split('T')[0]
+
+    const { data: agendamentos } = await supabase
+      .from('agendamentos_recorrentes')
+      .select('id')
+      .eq('colaborador_id', record.colaborador_id)
+      .eq('ciclo_nome', ciclo.nome)
+      .limit(1)
+
+    if (agendamentos && agendamentos.length > 0) {
+      await supabase
+        .from('agendamentos_recorrentes')
+        .update({
+          proxima_data_avaliacao: nextOccurrenceStr,
+          frequencia_dias: diasCiclo,
+          data_atualizacao: new Date().toISOString(),
+        })
+        .eq('id', agendamentos[0].id)
+    } else {
+      await supabase.from('agendamentos_recorrentes').insert({
+        colaborador_id: record.colaborador_id,
+        proxima_data_avaliacao: nextOccurrenceStr,
+        frequencia_dias: diasCiclo,
+        status: 'Ativo',
+        ciclo_nome: ciclo.nome,
+      })
+    }
 
     return new Response(
       JSON.stringify({ data: { message, proxima_recorrencia: proximaDataStr } }),
