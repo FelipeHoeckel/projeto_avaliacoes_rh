@@ -36,12 +36,10 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // 1. Log: Iniciando create-recurrent-evaluations com table=... colaborador_id=...
     console.log(
       `Iniciando create-recurrent-evaluations com table=${table} colaborador_id=${record.colaborador_id}`,
     )
 
-    // 2. Buscar ciclo em "ciclos" onde tipo = "Recorrente" e status = "Ativo"
     const { data: ciclo, error: errCiclo } = await supabase
       .from('ciclos_avaliacao')
       .select('*')
@@ -49,7 +47,6 @@ Deno.serve(async (req: Request) => {
       .eq('status', 'Ativo')
       .maybeSingle()
 
-    // 4. Se não encontrar ciclo recorrente: Log "Nenhum ciclo recorrente encontrado, retornando sucesso" e retornar sucesso.
     if (errCiclo || !ciclo) {
       console.log('Nenhum ciclo recorrente encontrado, retornando sucesso')
       return new Response(
@@ -61,11 +58,8 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // 3. Log "Ciclo recorrente encontrado: ciclo_id=" + ciclo_id
     console.log(`Ciclo recorrente encontrado: ciclo_id=${ciclo.id}`)
 
-    // 5. Se encontrar ciclo recorrente:
-    // a. Buscar colaborador em "colaboradores" onde id = record.colaborador_id.
     const { data: colaborador, error: errColab } = await supabase
       .from('colaboradores')
       .select('eh_gestor')
@@ -80,10 +74,8 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // b. Log "eh_gestor=" + colaborador.eh_gestor
     console.log(`eh_gestor=${colaborador.eh_gestor}`)
 
-    // c. Buscar setor ativo do colaborador em "historico_setores" onde colaborador_id = record.colaborador_id e status = "Ativo".
     const { data: setorAtivo, error: errSetor } = await supabase
       .from('historico_setores')
       .select('setor_id')
@@ -93,7 +85,6 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle()
 
-    // d. Se não encontrar setor: Log "Setor ativo não encontrado" e retornar erro 400 "Setor ativo não encontrado para o colaborador".
     if (errSetor || !setorAtivo) {
       console.log('Setor ativo não encontrado')
       return new Response(
@@ -106,17 +97,15 @@ Deno.serve(async (req: Request) => {
     }
 
     let gestor_id = null
+    const setor_id = setorAtivo.setor_id
 
-    // e. Se colaborador.eh_gestor = false:
     if (!colaborador.eh_gestor) {
-      // Log "Colaborador NÃO é gestor, buscando gestor do seu setor=" + setor_id
-      console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setorAtivo.setor_id}`)
+      console.log(`Colaborador NÃO é gestor, buscando gestor do seu setor=${setor_id}`)
 
-      // Buscar gestor em "colaboradores" onde eh_gestor = true, status = "Ativo" E que está em "historico_setores" com setor_id = setor_id e status = "Ativo".
       const { data: managers, error: errManagers } = await supabase
         .from('historico_setores')
         .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-        .eq('setor_id', setorAtivo.setor_id)
+        .eq('setor_id', setor_id)
         .eq('status', 'Ativo')
         .eq('colaboradores.eh_gestor', true)
         .eq('colaboradores.status', 'Ativo')
@@ -127,39 +116,30 @@ Deno.serve(async (req: Request) => {
           gestor_id = managers[0].colaborador_id
         }
       }
-    }
-    // f. Se colaborador.eh_gestor = true:
-    else {
-      // Log "Colaborador É gestor, buscando gestor do setor pai"
+    } else {
       console.log('Colaborador É gestor, buscando gestor do setor pai')
 
-      // Buscar setor_pai_id em "setores" onde id = setor_id.
       const { data: setorData, error: errPai } = await supabase
         .from('setores')
         .select('setor_pai_id')
-        .eq('id', setorAtivo.setor_id)
+        .eq('id', setor_id)
         .maybeSingle()
 
       if (errPai || !setorData) {
         console.log('Setor não encontrado ou erro ao buscar')
       } else {
-        // Log "setor_pai_id=" + setor_pai_id
-        console.log(`setor_pai_id=${setorData.setor_pai_id}`)
+        const setor_pai_id = setorData.setor_pai_id
+        console.log(`setor_pai_id=${setor_pai_id}`)
 
-        // Se setor_pai_id é nulo: Log "Colaborador é responsável por setor raiz, gestor_id = NULL"
-        if (!setorData.setor_pai_id) {
+        if (!setor_pai_id) {
           console.log('Colaborador é responsável por setor raiz, gestor_id = NULL')
-        }
-        // Se setor_pai_id não é nulo:
-        else {
-          // Log "Buscando gestor do setor pai=" + setor_pai_id
-          console.log(`Buscando gestor do setor pai=${setorData.setor_pai_id}`)
+        } else {
+          console.log(`Buscando gestor do setor pai=${setor_pai_id}`)
 
-          // Buscar gestor em "colaboradores" onde eh_gestor = true, status = "Ativo" E que está em "historico_setores" com setor_id = setor_pai_id e status = "Ativo".
           const { data: parentManagers, error: errParentManagers } = await supabase
             .from('historico_setores')
             .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-            .eq('setor_id', setorData.setor_pai_id)
+            .eq('setor_id', setor_pai_id)
             .eq('status', 'Ativo')
             .eq('colaboradores.eh_gestor', true)
             .eq('colaboradores.status', 'Ativo')
@@ -172,37 +152,29 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // g. Se encontrar gestor: Log "Gestor encontrado: gestor_id=" + gestor_id
     if (gestor_id) {
       console.log(`Gestor encontrado: gestor_id=${gestor_id}`)
-    }
-    // h. Se não encontrar gestor: Log "Nenhum gestor ativo encontrado, gestor_id = NULL"
-    else {
+    } else {
       console.log('Nenhum gestor ativo encontrado, gestor_id = NULL')
     }
 
-    // i. Buscar dias_ciclo em "ciclos" onde id = ciclo_id.
     const dias_ciclo = ciclo.dias || 0
+    console.log(`dias_ciclo=${dias_ciclo}`)
 
-    // j. Calcular primeira avaliação recorrente: data_ingresso + dias_ciclo (em dias).
     const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
     dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
     const primeiraDataStr = dataBase.toISOString().split('T')[0]
 
-    // k. Log "data_ingresso=" + data_ingresso + " dias_ciclo=" + dias_ciclo + " primeira_avaliacao=" + primeira_avaliacao
     console.log(
       `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} primeira_avaliacao=${primeiraDataStr}`,
     )
 
-    // l. Calcular data_limite = primeira_avaliacao + 7 dias.
     const dataLimite = new Date(primeiraDataStr + 'T12:00:00Z')
     dataLimite.setUTCDate(dataLimite.getUTCDate() + 7)
     const dataLimiteStr = dataLimite.toISOString().split('T')[0]
 
-    // m. Log "data_limite=" + data_limite
     console.log(`data_limite=${dataLimiteStr}`)
 
-    // Evitar duplicação de avaliações recorrentes para a mesma data
     const { data: existingEval } = await supabase
       .from('avaliacoes')
       .select('id')
@@ -223,12 +195,10 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // n. Log "Criando avaliação recorrente com colaborador_id=" + colaborador_id + " ciclo_id=" + ciclo_id + " gestor_id=" + (gestor_id || "NULL")
     console.log(
       `Criando avaliação recorrente com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo.id} gestor_id=${gestor_id || 'NULL'}`,
     )
 
-    // o. Criar avaliação em "avaliacoes"
     const { error: insertError } = await supabase.from('avaliacoes').insert({
       colaborador_id: record.colaborador_id,
       gestor_id: gestor_id,
@@ -243,10 +213,8 @@ Deno.serve(async (req: Request) => {
 
     if (insertError) throw insertError
 
-    // p. Log "Avaliação recorrente criada com sucesso"
     console.log('Avaliação recorrente criada com sucesso')
 
-    // Opcional: Atualizar a proxima_recorrencia na tabela de histórico para rastreamento futuro
     await supabase.from(table).update({ proxima_recorrencia: primeiraDataStr }).eq('id', record.id)
 
     return new Response(
