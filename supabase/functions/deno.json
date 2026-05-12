@@ -20,6 +20,7 @@
     "update-colaborador-completo": 4,
     "cleanup-database": 1,
     "update-gestor-id-setor": 1,
-    "delete-colaborador": 1
+    "delete-colaborador": 1,
+    "get-colaboradores": 1
   }
 }

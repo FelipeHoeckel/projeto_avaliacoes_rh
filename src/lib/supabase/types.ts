@@ -691,6 +691,54 @@ export type Database = {
           },
         ]
       }
+      proximas_avaliacoes: {
+        Row: {
+          ciclo_id: string
+          colaborador_id: string
+          created_at: string
+          data_limite: string
+          gestor_responsavel_id: string | null
+          id: string
+          proxima_data_avaliacao: string
+          updated_at: string
+        }
+        Insert: {
+          ciclo_id: string
+          colaborador_id: string
+          created_at?: string
+          data_limite: string
+          gestor_responsavel_id?: string | null
+          id?: string
+          proxima_data_avaliacao: string
+          updated_at?: string
+        }
+        Update: {
+          ciclo_id?: string
+          colaborador_id?: string
+          created_at?: string
+          data_limite?: string
+          gestor_responsavel_id?: string | null
+          id?: string
+          proxima_data_avaliacao?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
+            columns: ['colaborador_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proximas_avaliacoes_gestor_responsavel_id_fkey'
+            columns: ['gestor_responsavel_id']
+            isOneToOne: false
+            referencedRelation: 'colaboradores'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       respostas_avaliacao: {
         Row: {
           avaliacao_id: string
@@ -1122,6 +1170,15 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: proximas_avaliacoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   colaborador_id: uuid (not null)
+//   ciclo_id: uuid (not null)
+//   gestor_responsavel_id: uuid (nullable)
+//   proxima_data_avaliacao: date (not null)
+//   data_limite: date (not null)
+//   created_at: timestamp with time zone (not null, default: now())
+//   updated_at: timestamp with time zone (not null, default: now())
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1199,6 +1256,10 @@ export const Constants = {
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
 //   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+// Table: proximas_avaliacoes
+//   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
+//   FOREIGN KEY proximas_avaliacoes_gestor_responsavel_id_fkey: FOREIGN KEY (gestor_responsavel_id) REFERENCES colaboradores(id) ON DELETE SET NULL
+//   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1346,6 +1407,10 @@ export const Constants = {
 //     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
+// Table: proximas_avaliacoes
+//   Policy "Allow authenticated to manage proximas_avaliacoes" (ALL, PERMISSIVE) roles={authenticated}
+//     USING: true
+//     WITH CHECK: true
 // Table: respostas_avaliacao
 //   Policy "Allow authenticated users to delete respostas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -2118,6 +2183,9 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
+// Table: proximas_avaliacoes
+//   CREATE INDEX idx_proximas_avaliacoes_ciclo ON public.proximas_avaliacoes USING btree (ciclo_id)
+//   CREATE INDEX idx_proximas_avaliacoes_colaborador ON public.proximas_avaliacoes USING btree (colaborador_id)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)
