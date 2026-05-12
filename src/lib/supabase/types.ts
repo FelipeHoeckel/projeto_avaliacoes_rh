@@ -193,73 +193,39 @@ export type Database = {
       }
       colaboradores: {
         Row: {
-          cargo_id: string | null
           cpf: string | null
           created_at: string
           eh_gestor: boolean
           email: string | null
-          gestor_id: string | null
           id: string
-          last_evaluation_date: string | null
           nome: string
           proxima_avaliacao: string | null
-          setor_id: string | null
           status: string
           telefone: string | null
         }
         Insert: {
-          cargo_id?: string | null
           cpf?: string | null
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
-          gestor_id?: string | null
           id?: string
-          last_evaluation_date?: string | null
           nome: string
           proxima_avaliacao?: string | null
-          setor_id?: string | null
           status?: string
           telefone?: string | null
         }
         Update: {
-          cargo_id?: string | null
           cpf?: string | null
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
-          gestor_id?: string | null
           id?: string
-          last_evaluation_date?: string | null
           nome?: string
           proxima_avaliacao?: string | null
-          setor_id?: string | null
           status?: string
           telefone?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: 'colaboradores_cargo_id_fkey'
-            columns: ['cargo_id']
-            isOneToOne: false
-            referencedRelation: 'descritivos_funcao'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'colaboradores_gestor_id_fkey'
-            columns: ['gestor_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'colaboradores_setor_id_fkey'
-            columns: ['setor_id']
-            isOneToOne: false
-            referencedRelation: 'setores'
-            referencedColumns: ['id']
-          },
-        ]
+        Relationships: []
       }
       criterios_avaliacao: {
         Row: {
@@ -296,45 +262,6 @@ export type Database = {
           },
           {
             foreignKeyName: 'criterios_avaliacao_dimensao_id_fkey'
-            columns: ['dimensao_id']
-            isOneToOne: false
-            referencedRelation: 'dimensoes_avaliacao'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      criterios_avaliacao_colaborador: {
-        Row: {
-          colaborador_id: string
-          created_at: string
-          dimensao_id: string
-          id: string
-          titulo: string
-        }
-        Insert: {
-          colaborador_id: string
-          created_at?: string
-          dimensao_id: string
-          id?: string
-          titulo: string
-        }
-        Update: {
-          colaborador_id?: string
-          created_at?: string
-          dimensao_id?: string
-          id?: string
-          titulo?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'criterios_avaliacao_colaborador_colaborador_id_fkey'
-            columns: ['colaborador_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'criterios_avaliacao_colaborador_dimensao_id_fkey'
             columns: ['dimensao_id']
             isOneToOne: false
             referencedRelation: 'dimensoes_avaliacao'
@@ -1095,11 +1022,7 @@ export const Constants = {
 //   email: character varying (nullable)
 //   telefone: character varying (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
-//   cargo_id: uuid (nullable)
-//   setor_id: uuid (nullable)
 //   eh_gestor: boolean (not null, default: false)
-//   last_evaluation_date: date (nullable)
-//   gestor_id: uuid (nullable)
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   proxima_avaliacao: date (nullable)
 // Table: criterios_avaliacao
@@ -1109,12 +1032,6 @@ export const Constants = {
 //   descritivo_funcao_id: uuid (nullable)
 //   created_at: timestamp with time zone (not null, default: now())
 //   descricao: text (nullable)
-// Table: criterios_avaliacao_colaborador
-//   id: uuid (not null, default: gen_random_uuid())
-//   colaborador_id: uuid (not null)
-//   dimensao_id: uuid (not null)
-//   titulo: character varying (not null)
-//   created_at: timestamp with time zone (not null, default: now())
 // Table: descritivos_funcao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1244,19 +1161,12 @@ export const Constants = {
 //   PRIMARY KEY ciclos_avaliacao_pkey: PRIMARY KEY (id)
 //   CHECK ciclos_avaliacao_tipo_check: CHECK (((tipo)::text = ANY ((ARRAY['Início Experiência'::character varying, 'Fim de Experiência'::character varying, 'Normal'::character varying, 'Experiência'::character varying, 'Recorrente'::character varying])::text[])))
 // Table: colaboradores
-//   FOREIGN KEY colaboradores_cargo_id_fkey: FOREIGN KEY (cargo_id) REFERENCES descritivos_funcao(id) ON DELETE SET NULL
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
-//   FOREIGN KEY colaboradores_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
-//   FOREIGN KEY colaboradores_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE SET NULL
 // Table: criterios_avaliacao
 //   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
 //   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
 //   PRIMARY KEY criterios_avaliacao_pkey: PRIMARY KEY (id)
-// Table: criterios_avaliacao_colaborador
-//   FOREIGN KEY criterios_avaliacao_colaborador_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
-//   FOREIGN KEY criterios_avaliacao_colaborador_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
-//   PRIMARY KEY criterios_avaliacao_colaborador_pkey: PRIMARY KEY (id)
 // Table: descritivos_funcao
 //   PRIMARY KEY descritivos_funcao_pkey: PRIMARY KEY (id)
 // Table: dimensoes_avaliacao
@@ -1333,15 +1243,6 @@ export const Constants = {
 //   Policy "Allow authenticated to manage ciclos_avaliacao" (ALL, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
-// Table: colaboradores
-//   Policy "rls_colaboradores_delete" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
-//   Policy "rls_colaboradores_insert" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
-//   Policy "rls_colaboradores_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
-//   Policy "rls_colaboradores_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))
 // Table: criterios_avaliacao
 //   Policy "rls_criterios_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
@@ -1351,15 +1252,6 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
 //   Policy "rls_criterios_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
-// Table: criterios_avaliacao_colaborador
-//   Policy "rls_crit_colab_delete" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_crit_colab_insert" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_crit_colab_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_crit_colab_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'avaliacoes'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: descritivos_funcao
 //   Policy "rls_descritivos_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
@@ -1378,33 +1270,6 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
 //   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
-// Table: historico_cargos
-//   Policy "rls_hist_cargos_delete" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_cargos_insert" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_cargos_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_cargos_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-// Table: historico_contratos
-//   Policy "rls_hist_contratos_delete" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_contratos_insert" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_contratos_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_contratos_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-// Table: historico_setores
-//   Policy "rls_hist_setores_delete" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_setores_insert" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_setores_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE ((colaboradores.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
-//   Policy "rls_hist_setores_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR (has_feature_permission(auth.uid(), 'colaboradores'::character varying) AND (colaborador_id IN ( SELECT colaboradores.id    FROM colaboradores   WHERE (colaboradores.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 // Table: notas_avaliacao
 //   Policy "Allow authenticated users to delete notas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1470,6 +1335,16 @@ export const Constants = {
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read usuarios" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
+
+// --- WARNING: TABLES WITH RLS ENABLED BUT NO POLICIES ---
+// These tables have Row Level Security enabled but NO policies defined.
+// This means ALL queries (SELECT, INSERT, UPDATE, DELETE) will return ZERO rows
+// for non-superuser roles (including the anon and authenticated roles used by the app).
+// You MUST create RLS policies for these tables to allow data access.
+//   - colaboradores
+//   - historico_cargos
+//   - historico_contratos
+//   - historico_setores
 
 // --- DATABASE FUNCTIONS ---
 // FUNCTION check_and_notify_deadlines()
@@ -2148,8 +2023,6 @@ export const Constants = {
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trigger_update_gestor_id_setor_insert_update: CREATE TRIGGER trigger_update_gestor_id_setor_insert_update AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_update_gestor_id_setor()
-// Table: criterios_avaliacao_colaborador
-//   trg_audit_criterios_avaliacao_colaborador: CREATE TRIGGER trg_audit_criterios_avaliacao_colaborador AFTER INSERT OR DELETE OR UPDATE ON public.criterios_avaliacao_colaborador FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: dimensoes_avaliacao
@@ -2187,11 +2060,8 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
-//   CREATE INDEX idx_colaboradores_gestor_id ON public.colaboradores USING btree (gestor_id)
 // Table: criterios_avaliacao
 //   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
-// Table: criterios_avaliacao_colaborador
-//   CREATE INDEX idx_crit_aval_colab_colaborador ON public.criterios_avaliacao_colaborador USING btree (colaborador_id)
 // Table: descritivos_funcao
 //   CREATE INDEX idx_descritivos_funcao_ativo ON public.descritivos_funcao USING btree (ativo)
 //   CREATE INDEX idx_descritivos_funcao_nome ON public.descritivos_funcao USING btree (nome)
