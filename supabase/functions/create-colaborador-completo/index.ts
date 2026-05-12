@@ -97,49 +97,49 @@ Deno.serve(async (req: Request) => {
     if (!nome) {
       console.log('Validacao falhou: nome')
       return new Response(JSON.stringify({ error: 'O campo nome é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!cpf) {
       console.log('Validacao falhou: cpf')
       return new Response(JSON.stringify({ error: 'O campo cpf é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!email) {
       console.log('Validacao falhou: email')
       return new Response(JSON.stringify({ error: 'O campo email é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!telefone) {
       console.log('Validacao falhou: telefone')
       return new Response(JSON.stringify({ error: 'O campo telefone é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!dataIngresso) {
       console.log('Validacao falhou: data_contratacao')
       return new Response(JSON.stringify({ error: 'O campo data_contratacao é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!setor_id) {
       console.log('Validacao falhou: setor_id')
       return new Response(JSON.stringify({ error: 'O campo setor_id é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!cargo_id) {
       console.log('Validacao falhou: cargo_id')
       return new Response(JSON.stringify({ error: 'O campo cargo_id é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
     if (!isValidCPF(rawCpf)) {
       console.log('Validacao falhou: cpf invalido')
       return new Response(JSON.stringify({ error: 'CPF inválido.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -156,7 +156,7 @@ Deno.serve(async (req: Request) => {
     if (!isValidEmail(email)) {
       console.log('Validacao falhou: email invalido')
       return new Response(JSON.stringify({ error: 'E-mail com formato inválido.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
       console.log('Validacao falhou: cpf duplicado')
       return new Response(
         JSON.stringify({ error: 'Já existe um colaborador cadastrado com este CPF.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 

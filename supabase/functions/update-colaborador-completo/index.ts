@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     // 1. Validar que colaborador_id existe.
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
 
     if (errColab || !colab) {
       return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
-        status: 404,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -86,19 +86,19 @@ Deno.serve(async (req: Request) => {
     // 2. Validar campos obrigatórios (nome, email, telefone).
     if (!nome || !nome.trim()) {
       return new Response(JSON.stringify({ error: 'O nome é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!email || !email.trim()) {
       return new Response(JSON.stringify({ error: 'O e-mail é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     if (!telefone || !telefone.trim()) {
       return new Response(JSON.stringify({ error: 'O telefone é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       return new Response(JSON.stringify({ error: 'Formato de e-mail inválido.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
     ) {
       return new Response(
         JSON.stringify({ error: 'Selecione pelo menos um ciclo de experiência.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
           JSON.stringify({
             error: 'A data de fim não pode ser anterior à data de início do contrato.',
           }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         )
       }
     }
@@ -156,13 +156,13 @@ Deno.serve(async (req: Request) => {
         .single()
       if (!setor) {
         return new Response(JSON.stringify({ error: 'O novo setor informado não existe.' }), {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
       if (!setor.ativo) {
         return new Response(JSON.stringify({ error: 'O novo setor informado está inativo.' }), {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
@@ -177,13 +177,13 @@ Deno.serve(async (req: Request) => {
         .single()
       if (!cargo) {
         return new Response(JSON.stringify({ error: 'O novo cargo informado não existe.' }), {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
       if (!cargo.ativo) {
         return new Response(JSON.stringify({ error: 'O novo cargo informado está inativo.' }), {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
@@ -192,7 +192,7 @@ Deno.serve(async (req: Request) => {
           JSON.stringify({
             error: 'A configuração de gestão do novo cargo não corresponde à opção "É Gestor".',
           }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         )
       }
     }

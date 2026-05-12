@@ -514,12 +514,36 @@ export default function ColaboradoresTab() {
         body: payload,
       })
 
-      if (error || data?.error) {
-        toast({
-          title: 'Erro',
-          description: error?.message || data?.error || 'Falha ao atualizar colaborador.',
-          variant: 'destructive',
-        })
+      let errorMsg = error?.message || data?.error
+
+      if (error && error instanceof Error) {
+        try {
+          const context = (error as any).context
+          if (context && typeof context.json === 'function') {
+            const errData = await context.json()
+            if (errData?.error) errorMsg = errData.error
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      if (errorMsg) {
+        if (errorMsg.includes('CPF')) {
+          setWizardStep(1)
+          setWizardErrors({ cpf: errorMsg })
+          toast({
+            title: 'Atenção',
+            description: errorMsg,
+            variant: 'destructive',
+          })
+        } else {
+          toast({
+            title: 'Erro',
+            description: errorMsg || 'Falha ao atualizar colaborador.',
+            variant: 'destructive',
+          })
+        }
         setSaving(false)
         return
       }
@@ -549,12 +573,37 @@ export default function ColaboradoresTab() {
       const { data, error } = await supabase.functions.invoke('create-colaborador-completo', {
         body: payload,
       })
-      if (error || data?.error) {
-        toast({
-          title: 'Erro',
-          description: error?.message || data?.error || 'Falha ao salvar colaborador.',
-          variant: 'destructive',
-        })
+
+      let errorMsg = error?.message || data?.error
+
+      if (error && error instanceof Error) {
+        try {
+          const context = (error as any).context
+          if (context && typeof context.json === 'function') {
+            const errData = await context.json()
+            if (errData?.error) errorMsg = errData.error
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      if (errorMsg) {
+        if (errorMsg.includes('CPF')) {
+          setWizardStep(1)
+          setWizardErrors({ cpf: errorMsg })
+          toast({
+            title: 'Atenção',
+            description: errorMsg,
+            variant: 'destructive',
+          })
+        } else {
+          toast({
+            title: 'Erro',
+            description: errorMsg || 'Falha ao salvar colaborador.',
+            variant: 'destructive',
+          })
+        }
         setSaving(false)
         return
       }
