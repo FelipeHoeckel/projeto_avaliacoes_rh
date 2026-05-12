@@ -168,7 +168,11 @@ Deno.serve(async (req: Request) => {
     let proxima_data_avaliacao: string
     let data_limite: string
 
-    if (menor_data_avaliacao) {
+    if (
+      menor_data_avaliacao !== undefined &&
+      menor_data_avaliacao !== null &&
+      menor_data_avaliacao !== ''
+    ) {
       console.log(`Usando menor_data_avaliacao=${menor_data_avaliacao}`)
       proxima_data_avaliacao = menor_data_avaliacao
       data_limite = menor_data_avaliacao

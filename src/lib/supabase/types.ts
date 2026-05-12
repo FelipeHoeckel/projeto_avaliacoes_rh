@@ -1945,25 +1945,20 @@ export const Constants = {
 //     -- Log: Iniciando trigger
 //     RAISE NOTICE 'Iniciando trigger_update_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
 //
-//     -- Buscar a menor data de avaliação possível (data_limite mais próxima)
+//     -- Buscar a menor data de avaliação ainda não finalizada
 //     SELECT MIN(data_limite) INTO menor_data_avaliacao
 //     FROM avaliacoes
 //     WHERE colaborador_id = NEW.colaborador_id
-//       AND status = 'Pendente'
+//       AND status != 'Finalizado'
 //       AND data_limite IS NOT NULL;
 //
 //     -- Log: Resultado da busca
 //     IF menor_data_avaliacao IS NULL THEN
 //       RAISE NOTICE 'Nenhuma avaliação pendente encontrada para colaborador_id=%', NEW.colaborador_id;
-//     ELSE
-//       RAISE NOTICE 'Menor data de avaliação encontrada: %', menor_data_avaliacao;
-//     END IF;
-//
-//     -- Se não encontrar data de avaliação, retornar sem chamar webhook
-//     IF menor_data_avaliacao IS NULL THEN
-//       RAISE NOTICE 'Retornando sem chamar webhook - nenhuma avaliação pendente';
 //       RETURN NEW;
 //     END IF;
+//
+//     RAISE NOTICE 'Menor data de avaliação encontrada: %', menor_data_avaliacao;
 //
 //     -- Construir URL do webhook
 //     webhook_url := coalesce(
