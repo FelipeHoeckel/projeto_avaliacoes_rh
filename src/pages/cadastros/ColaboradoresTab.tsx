@@ -441,6 +441,12 @@ export default function ColaboradoresTab() {
           return
         }
       }
+    } else if (wizardStep === 4) {
+      if (!wizardData.id && !wizardData.cargo_id) errors.cargo_id = 'Selecione um cargo.'
+      if (Object.keys(errors).length > 0) {
+        setWizardErrors(errors)
+        return
+      }
     }
     setWizardErrors({})
     setWizardStep((s) => s + 1)
@@ -449,16 +455,22 @@ export default function ColaboradoresTab() {
   const handleSaveWizard = async () => {
     const errors: Record<string, string> = {}
 
-    if (wizardData.id && wizardData.novo_cargo_id) {
-      toast({
-        title: 'Atenção',
-        description: 'Confirme a mudança de cargo antes de salvar.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!wizardData.id && !wizardData.cargo_id) {
-      errors.cargo_id = 'Selecione um cargo.'
+    if (wizardData.id) {
+      if (wizardData.novo_cargo_id) {
+        toast({
+          title: 'Atenção',
+          description: 'Confirme a mudança de cargo antes de salvar.',
+          variant: 'destructive',
+        })
+        return
+      }
+    } else {
+      if (!wizardData.cargo_id) {
+        errors.cargo_id = 'Selecione um cargo.'
+      }
+      if (wizardData.necessita_experiencia && wizardData.ciclos_experiencia_ids.length === 0) {
+        errors.ciclos_experiencia_ids = 'Selecione ao menos 1 ciclo.'
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -530,8 +542,10 @@ export default function ColaboradoresTab() {
         status: wizardData.status_contrato,
         setor_id: wizardData.setor_id,
         cargo_id: wizardData.cargo_id,
-        necessidade_experiencia: false,
-        ciclos_selecionados: [],
+        necessidade_experiencia: wizardData.necessita_experiencia,
+        ciclos_selecionados: wizardData.necessita_experiencia
+          ? wizardData.ciclos_experiencia_ids
+          : [],
       }
 
       const { data, error } = await supabase.functions.invoke('create-colaborador-completo', {
@@ -952,7 +966,7 @@ export default function ColaboradoresTab() {
               <div className="max-w-2xl mx-auto border border-border rounded-xl shadow-sm bg-card p-6 relative">
                 <div className="flex items-center justify-between mb-8">
                   <div className="flex space-x-2 w-full">
-                    {[1, 2, 3, 4].map((step) => (
+                    {Array.from({ length: wizardData.id ? 4 : 5 }, (_, i) => i + 1).map((step) => (
                       <div key={step} className="flex-1">
                         <div
                           className={cn(
@@ -1381,6 +1395,113 @@ export default function ColaboradoresTab() {
                     )}
                   </div>
                 )}
+
+                {wizardStep === 5 && !wizardData.id && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                    <div className="border-b border-border pb-4 mb-4">
+                      <h3 className="text-lg font-semibold text-foreground">
+                        Etapa 5: Experiência
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Defina se o novo colaborador necessita de avaliações de experiência.
+                      </p>
+                    </div>
+
+                    <div className="space-y-4 py-4">
+                      <div className="flex items-start space-x-3">
+                        <Switch
+                          id="wiz_nec_exp"
+                          checked={wizardData.necessita_experiencia}
+                          onCheckedChange={(c) =>
+                            setWizardData({
+                              ...wizardData,
+                              necessita_experiencia: c,
+                              ciclos_experiencia_ids: c ? wizardData.ciclos_experiencia_ids : [],
+                            })
+                          }
+                          aria-label="Necessidade de Experiência"
+                          className="data-[state=checked]:bg-primary mt-0.5"
+                        />
+                        <div className="flex flex-col gap-1">
+                          <Label
+                            htmlFor="wiz_nec_exp"
+                            className="cursor-pointer font-medium text-sm"
+                          >
+                            Necessidade de Experiência
+                          </Label>
+                          <p className="text-xs text-muted-foreground">
+                            Adiciona avaliações de experiência ao novo vínculo.
+                          </p>
+                        </div>
+                      </div>
+
+                      {wizardData.necessita_experiencia && (
+                        <div className="w-full space-y-2 pl-1">
+                          <Label className="text-sm">
+                            Ciclos de Experiência <span className="text-destructive">*</span>
+                          </Label>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                aria-label="Selecionar Ciclos"
+                                className={cn(
+                                  'w-full justify-between font-normal focus:ring-primary text-base',
+                                  wizardErrors.ciclos_experiencia_ids && 'border-destructive',
+                                )}
+                              >
+                                Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
+                              {ciclosExperiencia.map((ciclo) => (
+                                <DropdownMenuCheckboxItem
+                                  key={ciclo.id}
+                                  checked={wizardData.ciclos_experiencia_ids.includes(ciclo.id)}
+                                  onCheckedChange={(checked) => {
+                                    const current = wizardData.ciclos_experiencia_ids
+                                    setWizardData({
+                                      ...wizardData,
+                                      ciclos_experiencia_ids: checked
+                                        ? [...current, ciclo.id]
+                                        : current.filter((id) => id !== ciclo.id),
+                                    })
+                                    if (wizardErrors.ciclos_experiencia_ids) {
+                                      setWizardErrors({
+                                        ...wizardErrors,
+                                        ciclos_experiencia_ids: '',
+                                      })
+                                    }
+                                  }}
+                                >
+                                  {ciclo.nome}
+                                </DropdownMenuCheckboxItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <ErrorMsg message={wizardErrors.ciclos_experiencia_ids} />
+
+                          {wizardData.ciclos_experiencia_ids.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {wizardData.ciclos_experiencia_ids.map((id) => {
+                                const c = ciclosExperiencia.find((x) => x.id === id)
+                                return c ? (
+                                  <Badge
+                                    key={id}
+                                    variant="secondary"
+                                    className="bg-primary/20 text-primary border-none font-medium text-sm"
+                                  >
+                                    {c.nome}
+                                  </Badge>
+                                ) : null
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1406,7 +1527,7 @@ export default function ColaboradoresTab() {
                 </Button>
               </div>
               <div>
-                {wizardStep < 4 ? (
+                {wizardStep < (wizardData.id ? 4 : 5) ? (
                   <Button
                     onClick={handleNextWizardStep}
                     disabled={saving}
