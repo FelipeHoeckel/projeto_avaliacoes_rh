@@ -51,6 +51,8 @@ export type Sector = {
   nome: string
   setor_pai_id: string | null
   ativo: boolean
+  gestor_id?: string | null
+  gestor?: { nome: string } | null
   created_at?: string
 }
 
@@ -79,7 +81,10 @@ export default function SetoresTab() {
   const fetchSectors = async () => {
     setLoading(true)
 
-    const { data: resSectors, error } = await supabase.from('setores').select('*').order('nome')
+    const { data: resSectors, error } = await supabase
+      .from('setores')
+      .select('*, gestor:colaboradores(nome)')
+      .order('nome')
 
     if (error) {
       toast({
@@ -271,6 +276,7 @@ export default function SetoresTab() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[#6b7280]">Nome do Setor</TableHead>
                 <TableHead className="text-[#6b7280]">Pertence a (Setor Pai)</TableHead>
+                <TableHead className="text-[#6b7280]">Gestor Responsável</TableHead>
                 <TableHead className="text-[#6b7280] w-[150px]">Status</TableHead>
                 <TableHead className="text-right text-[#6b7280] w-[100px]">Ações</TableHead>
               </TableRow>
@@ -278,7 +284,7 @@ export default function SetoresTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center">
+                  <TableCell colSpan={5} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
                       <span>Carregando setores...</span>
@@ -287,7 +293,7 @@ export default function SetoresTab() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-48 text-center text-[#6b7280]">
+                  <TableCell colSpan={5} className="h-48 text-center text-[#6b7280]">
                     Nenhum setor encontrado com os filtros atuais.
                   </TableCell>
                 </TableRow>
@@ -297,6 +303,9 @@ export default function SetoresTab() {
                     <TableCell className="font-medium text-foreground">{sector.nome}</TableCell>
                     <TableCell className="text-[#6b7280]">
                       {getParentName(sector.setor_pai_id)}
+                    </TableCell>
+                    <TableCell className="text-[#6b7280]">
+                      {sector.gestor ? sector.gestor.nome : '-'}
                     </TableCell>
                     <TableCell>
                       {sector.ativo ? (

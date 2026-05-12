@@ -113,7 +113,9 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
+      const { data: setoresData } = await supabase
+        .from('setores')
+        .select('id, nome, setor_pai_id, gestor_id')
 
       if (setoresData) setSetores(setoresData)
 
@@ -172,7 +174,8 @@ export default function Avaliacoes() {
         .from('avaliacoes')
         .select(`
           *,
-          colaborador:colaborador_id(id, nome)
+          colaborador:colaborador_id(id, nome),
+          gestor:gestor_id(id, nome)
         `)
         .order('created_at', { ascending: false })
 
@@ -417,15 +420,59 @@ export default function Avaliacoes() {
     }
   }
 
+  const getGestorForColaborador = (colabId: string) => {
+    let gestorAtribuidoId = null
+    const colab = colaboradores.find((c) => c.id === colabId)
+
+    if (!colab) return null
+
+    const sortedSetores = (colab.historico_setores || []).sort(
+      (a: any, b: any) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+    )
+    const latestSetorId = sortedSetores[0]?.setor_id
+
+    if (colab.eh_gestor) {
+      if (latestSetorId) {
+        const setor = setores.find((s) => s.id === latestSetorId)
+        if (setor?.setor_pai_id) {
+          const parentSetor = setores.find((s) => s.id === setor.setor_pai_id)
+          if (parentSetor?.gestor_id) {
+            gestorAtribuidoId = parentSetor.gestor_id
+          }
+        }
+      }
+    } else {
+      if (latestSetorId) {
+        let currentSetorId = latestSetorId
+        while (currentSetorId && !gestorAtribuidoId) {
+          const setor = setores.find((s) => s.id === currentSetorId)
+          if (setor) {
+            if (setor.gestor_id && setor.gestor_id !== colabId) {
+              gestorAtribuidoId = setor.gestor_id
+              break
+            }
+            currentSetorId = setor.setor_pai_id
+          } else {
+            break
+          }
+        }
+      }
+    }
+    return gestorAtribuidoId
+  }
+
   const handleCreateEvaluation = async () => {
     if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
 
+    const gestor_id = getGestorForColaborador(newEvaluation.colaboradorId)
+
     try {
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
+        gestor_id,
         ciclo: 'Avaliação Manual',
         tipo_ciclo: null,
         data_limite: newEvaluation.dataLimite,
@@ -1015,6 +1062,7 @@ export default function Avaliacoes() {
             <TableHeader>
               <TableRow>
                 <TableHead>Colaborador</TableHead>
+                <TableHead>Avaliador</TableHead>
                 <TableHead>Ciclo</TableHead>
                 <TableHead>Tipo de Ciclo</TableHead>
                 <TableHead>Data de Vencimento</TableHead>
@@ -1025,13 +1073,13 @@ export default function Avaliacoes() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8">
+                  <TableCell colSpan={7} className="text-center py-8">
                     Carregando avaliações...
                   </TableCell>
                 </TableRow>
               ) : filteredAvaliacoes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     Nenhuma avaliação encontrada.
                   </TableCell>
                 </TableRow>
@@ -1048,6 +1096,9 @@ export default function Avaliacoes() {
                       onClick={() => openEvaluation(av)}
                     >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {av.gestor?.nome || '-'}
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           {av.ciclo}
@@ -1349,6 +1400,13 @@ export default function Avaliacoes() {
                     : `Preencha as notas de 1 a 10. A avaliação será concluída ao ser salva.`}
                 </DialogDescription>
                 <div className="text-sm text-muted-foreground mt-2 flex flex-wrap items-center gap-y-2 gap-x-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  <span className="flex items-center gap-1">
+                    Avaliador:{' '}
+                    <strong className="text-slate-700">
+                      {selectedAvaliacao?.gestor?.nome || 'N/A'}
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline">|</span>
                   <span className="flex items-center gap-1">
                     Ciclo:{' '}
                     <strong className="text-slate-700">{selectedAvaliacao?.ciclo || 'N/A'}</strong>
