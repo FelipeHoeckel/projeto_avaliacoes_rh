@@ -170,6 +170,21 @@ type SetorHistory = {
   setores?: { id: string; nome: string }
 }
 
+const defaultWizardData = {
+  nome: '',
+  cpf: '',
+  email: '',
+  telefone: '',
+  eh_gestor: false,
+  data_contratacao: '',
+  data_desligamento: '',
+  status_contrato: 'Ativo',
+  setor_id: '',
+  cargo_id: '',
+  necessita_experiencia: false,
+  ciclos_experiencia_ids: [] as string[],
+}
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -189,6 +204,8 @@ export default function ColaboradoresTab() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
   const [formData, setFormData] = useState<FormData>(emptyForm)
+  const [wizardStep, setWizardStep] = useState(1)
+  const [wizardData, setWizardData] = useState(defaultWizardData)
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
@@ -418,11 +435,187 @@ export default function ColaboradoresTab() {
       loadAllHistories(colab.id)
     } else {
       setFormData({ ...emptyForm })
+      setWizardStep(1)
+      setWizardData(defaultWizardData)
       setContracts([])
       setCargoHistories([])
       setSetorHistories([])
     }
     setIsDialogOpen(true)
+  }
+
+  const handleNextWizardStep = async () => {
+    if (wizardStep === 1) {
+      if (!wizardData.nome.trim() || !wizardData.cpf || !wizardData.email || !wizardData.telefone) {
+        toast({
+          title: 'Atenção',
+          description: 'Preencha todos os campos obrigatórios da Etapa 1.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const rawCpf = wizardData.cpf.replace(/\D/g, '')
+      if (!isValidCPF(rawCpf)) {
+        toast({
+          title: 'Atenção',
+          description: 'CPF com formato inválido.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (!isValidEmail(wizardData.email)) {
+        toast({
+          title: 'Atenção',
+          description: 'E-mail com formato inválido.',
+          variant: 'destructive',
+        })
+        return
+      }
+      setSaving(true)
+      const { data: existing } = await supabase
+        .from('colaboradores')
+        .select('id')
+        .eq('cpf', rawCpf)
+        .maybeSingle()
+      setSaving(false)
+      if (existing) {
+        toast({
+          title: 'Atenção',
+          description: 'Já existe um colaborador cadastrado com este CPF.',
+          variant: 'destructive',
+        })
+        return
+      }
+    } else if (wizardStep === 2) {
+      if (!wizardData.data_contratacao) {
+        toast({
+          title: 'Atenção',
+          description: 'Data de Início é obrigatória.',
+          variant: 'destructive',
+        })
+        return
+      }
+    } else if (wizardStep === 3) {
+      if (!wizardData.setor_id) {
+        toast({ title: 'Atenção', description: 'Selecione um setor.', variant: 'destructive' })
+        return
+      }
+      if (wizardData.eh_gestor) {
+        setSaving(true)
+        const hasGestor = await checkSectorHasActiveGestor(wizardData.setor_id)
+        setSaving(false)
+        if (hasGestor) {
+          toast({
+            title: 'Validação',
+            description: 'Este setor já possui um gestor responsável.',
+            variant: 'destructive',
+          })
+          return
+        }
+      }
+    } else if (wizardStep === 4) {
+      if (!wizardData.cargo_id) {
+        toast({ title: 'Atenção', description: 'Selecione um cargo.', variant: 'destructive' })
+        return
+      }
+    }
+    setWizardStep((s) => s + 1)
+  }
+
+  const handleSaveWizard = async () => {
+    if (wizardData.necessita_experiencia && wizardData.ciclos_experiencia_ids.length === 0) {
+      toast({
+        title: 'Atenção',
+        description: 'Selecione pelo menos um ciclo de experiência.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSaving(true)
+
+    const payloadColab = {
+      nome: wizardData.nome.trim(),
+      cpf: wizardData.cpf.replace(/\D/g, ''),
+      email: wizardData.email.trim(),
+      telefone: wizardData.telefone.replace(/\D/g, ''),
+      eh_gestor: wizardData.eh_gestor,
+    }
+
+    const { data: colabData, error: colabError } = await supabase
+      .from('colaboradores')
+      .insert([payloadColab])
+      .select('id')
+      .single()
+
+    if (colabError || !colabData) {
+      toast({ title: 'Erro', description: 'Falha ao salvar colaborador.', variant: 'destructive' })
+      setSaving(false)
+      return
+    }
+
+    const colabId = colabData.id
+
+    const payloadContract = {
+      colaborador_id: colabId,
+      data_contratacao: wizardData.data_contratacao,
+      data_desligamento: wizardData.data_desligamento || null,
+      status: wizardData.status_contrato,
+    }
+    await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_contratos', record: payloadContract },
+    })
+
+    const payloadSetor = {
+      colaborador_id: colabId,
+      setor_id: wizardData.setor_id,
+      data_ingresso: wizardData.data_contratacao,
+      status: 'Ativo',
+      necessita_experiencia: wizardData.necessita_experiencia,
+      atualiza_data_ciclo_recorrente: false,
+      ciclos_experiencia_ids: wizardData.necessita_experiencia
+        ? wizardData.ciclos_experiencia_ids
+        : [],
+    }
+    const { data: resSetor } = await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_setores', record: payloadSetor },
+    })
+    if (payloadSetor.necessita_experiencia) {
+      await supabase.functions.invoke('create-experience-evaluations', {
+        body: { table: 'historico_setores', record: resSetor?.data || payloadSetor },
+      })
+    }
+    await supabase.functions.invoke('create-recurrent-evaluations', {
+      body: { table: 'historico_setores', record: resSetor?.data || payloadSetor },
+    })
+
+    const payloadCargo = {
+      colaborador_id: colabId,
+      descritivo_funcao_id: wizardData.cargo_id,
+      data_ingresso: wizardData.data_contratacao,
+      status: 'Ativo',
+      necessita_experiencia: wizardData.necessita_experiencia,
+      atualiza_data_ciclo_recorrente: false,
+      ciclos_experiencia_ids: wizardData.necessita_experiencia
+        ? wizardData.ciclos_experiencia_ids
+        : [],
+    }
+    const { data: resCargo } = await supabase.functions.invoke('manage-history', {
+      body: { table: 'historico_cargos', record: payloadCargo },
+    })
+    if (payloadCargo.necessita_experiencia) {
+      await supabase.functions.invoke('create-experience-evaluations', {
+        body: { table: 'historico_cargos', record: resCargo?.data || payloadCargo },
+      })
+    }
+    await supabase.functions.invoke('create-recurrent-evaluations', {
+      body: { table: 'historico_cargos', record: resCargo?.data || payloadCargo },
+    })
+
+    toast({ title: 'Sucesso', description: 'Colaborador cadastrado com sucesso.' })
+    setIsDialogOpen(false)
+    fetchData()
+    setSaving(false)
   }
 
   const handleSave = async () => {
@@ -1043,271 +1236,784 @@ export default function ColaboradoresTab() {
             </DialogTitle>
           </DialogHeader>
 
-          <Tabs
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="flex-1 flex flex-col overflow-hidden"
-          >
-            <div className="px-6 pt-4 shrink-0 bg-background">
-              <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-4 bg-muted/40 p-1 h-auto sm:h-10">
-                <TabsTrigger
-                  value="details"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
-                >
-                  Dados Pessoais
-                </TabsTrigger>
-                <TabsTrigger
-                  value="contracts"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
-                >
-                  Contratos
-                </TabsTrigger>
-                <TabsTrigger
-                  value="cargos"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
-                >
-                  Hist. Cargos
-                </TabsTrigger>
-                <TabsTrigger
-                  value="setores"
-                  className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
-                >
-                  Hist. Setores
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
-              <TabsContent
-                value="details"
-                className="m-0 space-y-6 animate-fade-in focus-visible:outline-none"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-2 md:col-span-2">
-                    <Label className="text-[#6b7280]">
-                      Nome Completo <span className="text-[#ea5543]">*</span>
-                    </Label>
-                    <Input
-                      value={formData.nome}
-                      onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
-                      placeholder="Ex: Carlos Eduardo"
-                      className="focus-visible:ring-[#ea5543]"
-                    />
+          {!formData.id ? (
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
+                <div className="max-w-2xl mx-auto border rounded-xl shadow-sm bg-card p-6 relative">
+                  <div className="flex items-center justify-between mb-8">
+                    <div className="flex space-x-2 w-full">
+                      {[1, 2, 3, 4, 5].map((step) => (
+                        <div key={step} className="flex-1">
+                          <div
+                            className={cn(
+                              'h-2 rounded-full transition-colors',
+                              wizardStep >= step ? 'bg-[#ea5543]' : 'bg-muted',
+                            )}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">
-                      CPF <span className="text-[#ea5543]">*</span>
-                    </Label>
-                    <Input
-                      value={formData.cpf}
-                      onChange={(e) =>
-                        setFormData({ ...formData, cpf: applyCPFMask(e.target.value) })
-                      }
-                      placeholder="000.000.000-00"
-                      maxLength={14}
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Telefone</Label>
-                    <Input
-                      value={formData.telefone}
-                      onChange={(e) =>
-                        setFormData({ ...formData, telefone: applyPhoneMask(e.target.value) })
-                      }
-                      placeholder="(00) 00000-0000"
-                      maxLength={15}
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label className="text-[#6b7280]">E-mail</Label>
-                    <Input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="nome@empresa.com"
-                      className="focus-visible:ring-[#ea5543]"
-                    />
-                  </div>
-
-                  <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
-                    <Label className="text-lg font-semibold text-foreground">Alocação Atual</Label>
-                    <p className="text-sm text-muted-foreground mt-0.5">
-                      Derivado automaticamente do histórico ativo do colaborador.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Cargo Atual</Label>
-                    <Input
-                      readOnly
-                      disabled
-                      value={
-                        latestFormCargo?.descritivos_funcao?.nome ||
-                        'Nenhum cargo registrado ou ativo'
-                      }
-                      className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[#6b7280]">Setor Atual</Label>
-                    <Input
-                      readOnly
-                      disabled
-                      value={latestFormSetor?.setores?.nome || 'Nenhum setor registrado ou ativo'}
-                      className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
-                    />
-                  </div>
-
-                  <div className="flex items-center space-x-3 pt-2 md:col-span-2">
-                    <Switch
-                      id="eh_gestor"
-                      checked={formData.eh_gestor}
-                      onCheckedChange={async (checked) => {
-                        if (checked && latestFormCargo) {
-                          const selectedCargo = cargos.find(
-                            (c) => c.id === latestFormCargo.descritivo_funcao_id,
-                          )
-                          if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
-                            toast({
-                              title: 'Atenção',
-                              description:
-                                'O cargo atual do colaborador não é de gestão. Altere o histórico de cargos primeiro.',
-                              className:
-                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-                            })
-                            return
-                          }
-                        }
-
-                        if (!checked && latestFormCargo) {
-                          const selectedCargo = cargos.find(
-                            (c) => c.id === latestFormCargo.descritivo_funcao_id,
-                          )
-                          if (selectedCargo && selectedCargo.eh_cargo_gestao) {
-                            toast({
-                              title: 'Atenção',
-                              description:
-                                'O cargo atual do colaborador é de gestão. Altere o histórico de cargos primeiro.',
-                              className:
-                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-                            })
-                            return
-                          }
-                        }
-
-                        if (checked && latestFormSetor) {
-                          const hasGestor = await checkSectorHasActiveGestor(
-                            latestFormSetor.setor_id,
-                            formData.id,
-                          )
-                          if (hasGestor) {
-                            toast({
-                              title: 'Validação',
-                              description:
-                                'Este setor já possui um gestor responsável. Um setor pode ter apenas um gestor.',
-                              className:
-                                'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
-                            })
-                            return
-                          }
-                        }
-
-                        setFormData({ ...formData, eh_gestor: checked })
-                      }}
-                      className="data-[state=checked]:bg-[#ea5543]"
-                    />
-                    <Label htmlFor="eh_gestor" className="text-sm font-medium cursor-pointer">
-                      É Gestor?
-                    </Label>
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent
-                value="contracts"
-                className="m-0 animate-fade-in focus-visible:outline-none h-full"
-              >
-                {!formData.id ? (
-                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
-                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
-                    <p>Salve os dados pessoais do colaborador primeiro</p>
-                    <p className="text-sm">para gerenciar seu histórico de contratos.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label className="text-lg font-semibold text-foreground">Contratos</Label>
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                          Gerencie o histórico de vínculos do colaborador.
+                  {wizardStep === 1 && (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-lg font-semibold text-foreground">
+                          Etapa 1: Dados Pessoais
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Preencha as informações básicas do colaborador.
                         </p>
                       </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setContractFormData({
-                            data_contratacao: '',
-                            data_desligamento: '',
-                            status: 'Ativo',
-                          })
-                          setIsContractDialogOpen(true)
-                        }}
-                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                      >
-                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
-                      </Button>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="space-y-2 md:col-span-2">
+                          <Label>
+                            Nome Completo <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Input
+                            value={wizardData.nome}
+                            onChange={(e) => setWizardData({ ...wizardData, nome: e.target.value })}
+                            placeholder="Ex: Carlos Eduardo"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>
+                            CPF <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Input
+                            value={wizardData.cpf}
+                            onChange={(e) =>
+                              setWizardData({ ...wizardData, cpf: applyCPFMask(e.target.value) })
+                            }
+                            placeholder="000.000.000-00"
+                            maxLength={14}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>
+                            Telefone <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Input
+                            value={wizardData.telefone}
+                            onChange={(e) =>
+                              setWizardData({
+                                ...wizardData,
+                                telefone: applyPhoneMask(e.target.value),
+                              })
+                            }
+                            placeholder="(00) 00000-0000"
+                            maxLength={15}
+                          />
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label>
+                            E-mail <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Input
+                            type="email"
+                            value={wizardData.email}
+                            onChange={(e) =>
+                              setWizardData({ ...wizardData, email: e.target.value })
+                            }
+                            placeholder="nome@empresa.com"
+                          />
+                        </div>
+                        <div className="flex items-center space-x-3 pt-2 md:col-span-2 border-t mt-2">
+                          <Switch
+                            id="wiz_eh_gestor"
+                            checked={wizardData.eh_gestor}
+                            onCheckedChange={(checked) =>
+                              setWizardData({ ...wizardData, eh_gestor: checked, cargo_id: '' })
+                            }
+                            className="data-[state=checked]:bg-[#ea5543]"
+                          />
+                          <Label
+                            htmlFor="wiz_eh_gestor"
+                            className="cursor-pointer font-medium text-foreground"
+                          >
+                            É Gestor?
+                          </Label>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {wizardStep === 2 && (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-lg font-semibold text-foreground">
+                          Etapa 2: Contratação
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Defina as datas e status do contrato.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="space-y-2">
+                          <Label>
+                            Data de Início <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Input
+                            type="date"
+                            value={wizardData.data_contratacao}
+                            onChange={(e) =>
+                              setWizardData({ ...wizardData, data_contratacao: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Data de Fim</Label>
+                          <Input
+                            type="date"
+                            value={wizardData.data_desligamento}
+                            onChange={(e) =>
+                              setWizardData({ ...wizardData, data_desligamento: e.target.value })
+                            }
+                            disabled={wizardData.status_contrato !== 'Inativo'}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Desabilitado até que o status seja Inativo.
+                          </p>
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label>
+                            Status <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <Select
+                            value={wizardData.status_contrato}
+                            onValueChange={(v) =>
+                              setWizardData({
+                                ...wizardData,
+                                status_contrato: v,
+                                data_desligamento:
+                                  v === 'Ativo' ? '' : wizardData.data_desligamento,
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Ativo">Ativo</SelectItem>
+                              <SelectItem value="Inativo">Inativo</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {wizardStep === 3 && (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-lg font-semibold text-foreground">Etapa 3: Setor</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Selecione o setor de alocação inicial.
+                        </p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>
+                          Selecionar Setor <span className="text-[#ea5543]">*</span>
+                        </Label>
+                        <Select
+                          value={wizardData.setor_id}
+                          onValueChange={(v) => setWizardData({ ...wizardData, setor_id: v })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione um setor" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {setores.map((s) => (
+                              <SelectItem key={s.id} value={s.id}>
+                                {s.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+
+                  {wizardStep === 4 && (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-lg font-semibold text-foreground">Etapa 4: Cargo</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Selecione o cargo inicial (filtrado pela opção "É Gestor").
+                        </p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>
+                          Selecionar Cargo <span className="text-[#ea5543]">*</span>
+                        </Label>
+                        <Select
+                          value={wizardData.cargo_id}
+                          onValueChange={(v) => setWizardData({ ...wizardData, cargo_id: v })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione um cargo" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {cargos
+                              .filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                              .map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.nome}
+                                </SelectItem>
+                              ))}
+                            {cargos.filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                              .length === 0 && (
+                              <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                                Nenhum cargo disponível.
+                              </div>
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+
+                  {wizardStep === 5 && (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-lg font-semibold text-foreground">Etapa 5: Ciclos</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Defina os ciclos de experiência para o colaborador.
+                        </p>
+                      </div>
+                      <div className="space-y-4">
+                        <div className="flex items-center space-x-3">
+                          <Switch
+                            id="wiz_nec_exp"
+                            checked={wizardData.necessita_experiencia}
+                            onCheckedChange={(checked) =>
+                              setWizardData({
+                                ...wizardData,
+                                necessita_experiencia: checked,
+                                ciclos_experiencia_ids: checked
+                                  ? wizardData.ciclos_experiencia_ids
+                                  : [],
+                              })
+                            }
+                            className="data-[state=checked]:bg-[#ea5543]"
+                          />
+                          <Label
+                            htmlFor="wiz_nec_exp"
+                            className="cursor-pointer font-medium text-foreground"
+                          >
+                            Necessidade de Experiência
+                          </Label>
+                        </div>
+
+                        <div
+                          className={cn(
+                            'space-y-2 transition-opacity',
+                            !wizardData.necessita_experiencia && 'opacity-50 pointer-events-none',
+                          )}
+                        >
+                          <Label>
+                            Ciclos <span className="text-[#ea5543]">*</span>
+                          </Label>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              asChild
+                              disabled={!wizardData.necessita_experiencia}
+                            >
+                              <Button
+                                variant="outline"
+                                className="w-full justify-between font-normal"
+                              >
+                                Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
+                              {ciclosExperiencia.map((ciclo) => {
+                                const isSelected = wizardData.ciclos_experiencia_ids.includes(
+                                  ciclo.id,
+                                )
+                                return (
+                                  <DropdownMenuCheckboxItem
+                                    key={ciclo.id}
+                                    checked={isSelected}
+                                    onCheckedChange={(checked) => {
+                                      const current = wizardData.ciclos_experiencia_ids
+                                      setWizardData({
+                                        ...wizardData,
+                                        ciclos_experiencia_ids: checked
+                                          ? [...current, ciclo.id]
+                                          : current.filter((id) => id !== ciclo.id),
+                                      })
+                                    }}
+                                  >
+                                    {ciclo.nome}
+                                  </DropdownMenuCheckboxItem>
+                                )
+                              })}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          {wizardData.ciclos_experiencia_ids.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {wizardData.ciclos_experiencia_ids.map((id) => {
+                                const c = ciclosExperiencia.find((x) => x.id === id)
+                                return c ? (
+                                  <Badge
+                                    key={id}
+                                    className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium"
+                                  >
+                                    {c.nome}
+                                  </Badge>
+                                ) : null
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0 flex justify-between items-center">
+                <div>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      wizardStep > 1 ? setWizardStep((s) => s - 1) : setIsDialogOpen(false)
+                    }
+                    disabled={saving}
+                    className="text-[#6b7280]"
+                  >
+                    {wizardStep > 1 ? 'Voltar' : 'Cancelar'}
+                  </Button>
+                </div>
+                <div>
+                  {wizardStep < 5 ? (
+                    <Button
+                      onClick={handleNextWizardStep}
+                      disabled={saving}
+                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                    >
+                      Próximo
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleSaveWizard}
+                      disabled={saving}
+                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                    >
+                      {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Salvar Colaborador
+                    </Button>
+                  )}
+                </div>
+              </DialogFooter>
+            </div>
+          ) : (
+            <Tabs
+              value={activeTab}
+              onValueChange={setActiveTab}
+              className="flex-1 flex flex-col overflow-hidden"
+            >
+              <div className="px-6 pt-4 shrink-0 bg-background">
+                <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-4 bg-muted/40 p-1 h-auto sm:h-10">
+                  <TabsTrigger
+                    value="details"
+                    className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                  >
+                    Dados Pessoais
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="contracts"
+                    className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                  >
+                    Contratos
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="cargos"
+                    className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                  >
+                    Hist. Cargos
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="setores"
+                    className="data-[state=active]:text-[#ea5543] data-[state=active]:shadow-sm transition-all"
+                  >
+                    Hist. Setores
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
+                <TabsContent
+                  value="details"
+                  className="m-0 space-y-6 animate-fade-in focus-visible:outline-none"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-2 md:col-span-2">
+                      <Label className="text-[#6b7280]">
+                        Nome Completo <span className="text-[#ea5543]">*</span>
+                      </Label>
+                      <Input
+                        value={formData.nome}
+                        onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                        placeholder="Ex: Carlos Eduardo"
+                        className="focus-visible:ring-[#ea5543]"
+                      />
                     </div>
 
-                    <div className="border border-border rounded-md overflow-hidden bg-background">
-                      <Table>
-                        <TableHeader className="bg-muted/30">
-                          <TableRow>
-                            <TableHead className="font-medium">Data Contratação</TableHead>
-                            <TableHead className="font-medium">Data Desligamento</TableHead>
-                            <TableHead className="font-medium w-[120px]">Status</TableHead>
-                            <TableHead className="font-medium text-right w-[100px]">
-                              Ações
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {loadingContracts ? (
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">
+                        CPF <span className="text-[#ea5543]">*</span>
+                      </Label>
+                      <Input
+                        value={formData.cpf}
+                        onChange={(e) =>
+                          setFormData({ ...formData, cpf: applyCPFMask(e.target.value) })
+                        }
+                        placeholder="000.000.000-00"
+                        maxLength={14}
+                        className="focus-visible:ring-[#ea5543]"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Telefone</Label>
+                      <Input
+                        value={formData.telefone}
+                        onChange={(e) =>
+                          setFormData({ ...formData, telefone: applyPhoneMask(e.target.value) })
+                        }
+                        placeholder="(00) 00000-0000"
+                        maxLength={15}
+                        className="focus-visible:ring-[#ea5543]"
+                      />
+                    </div>
+
+                    <div className="space-y-2 md:col-span-2">
+                      <Label className="text-[#6b7280]">E-mail</Label>
+                      <Input
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        placeholder="nome@empresa.com"
+                        className="focus-visible:ring-[#ea5543]"
+                      />
+                    </div>
+
+                    <div className="space-y-2 border-t border-[#f9c3ad]/30 pt-4 md:col-span-2">
+                      <Label className="text-lg font-semibold text-foreground">
+                        Alocação Atual
+                      </Label>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Derivado automaticamente do histórico ativo do colaborador.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Cargo Atual</Label>
+                      <Input
+                        readOnly
+                        disabled
+                        value={
+                          latestFormCargo?.descritivos_funcao?.nome ||
+                          'Nenhum cargo registrado ou ativo'
+                        }
+                        className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[#6b7280]">Setor Atual</Label>
+                      <Input
+                        readOnly
+                        disabled
+                        value={latestFormSetor?.setores?.nome || 'Nenhum setor registrado ou ativo'}
+                        className="bg-muted text-muted-foreground cursor-not-allowed border-dashed"
+                      />
+                    </div>
+
+                    <div className="flex items-center space-x-3 pt-2 md:col-span-2">
+                      <Switch
+                        id="eh_gestor"
+                        checked={formData.eh_gestor}
+                        onCheckedChange={async (checked) => {
+                          if (checked && latestFormCargo) {
+                            const selectedCargo = cargos.find(
+                              (c) => c.id === latestFormCargo.descritivo_funcao_id,
+                            )
+                            if (selectedCargo && !selectedCargo.eh_cargo_gestao) {
+                              toast({
+                                title: 'Atenção',
+                                description:
+                                  'O cargo atual do colaborador não é de gestão. Altere o histórico de cargos primeiro.',
+                                className:
+                                  'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+                              })
+                              return
+                            }
+                          }
+
+                          if (!checked && latestFormCargo) {
+                            const selectedCargo = cargos.find(
+                              (c) => c.id === latestFormCargo.descritivo_funcao_id,
+                            )
+                            if (selectedCargo && selectedCargo.eh_cargo_gestao) {
+                              toast({
+                                title: 'Atenção',
+                                description:
+                                  'O cargo atual do colaborador é de gestão. Altere o histórico de cargos primeiro.',
+                                className:
+                                  'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+                              })
+                              return
+                            }
+                          }
+
+                          if (checked && latestFormSetor) {
+                            const hasGestor = await checkSectorHasActiveGestor(
+                              latestFormSetor.setor_id,
+                              formData.id,
+                            )
+                            if (hasGestor) {
+                              toast({
+                                title: 'Validação',
+                                description:
+                                  'Este setor já possui um gestor responsável. Um setor pode ter apenas um gestor.',
+                                className:
+                                  'bg-[#ea5543] text-white border-[#ee725f] shadow-[0_4px_12px_rgba(249,195,173,0.3)]',
+                              })
+                              return
+                            }
+                          }
+
+                          setFormData({ ...formData, eh_gestor: checked })
+                        }}
+                        className="data-[state=checked]:bg-[#ea5543]"
+                      />
+                      <Label htmlFor="eh_gestor" className="text-sm font-medium cursor-pointer">
+                        É Gestor?
+                      </Label>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent
+                  value="contracts"
+                  className="m-0 animate-fade-in focus-visible:outline-none h-full"
+                >
+                  {!formData.id ? (
+                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                      <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                      <p>Salve os dados pessoais do colaborador primeiro</p>
+                      <p className="text-sm">para gerenciar seu histórico de contratos.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-lg font-semibold text-foreground">Contratos</Label>
+                          <p className="text-sm text-muted-foreground mt-0.5">
+                            Gerencie o histórico de vínculos do colaborador.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setContractFormData({
+                              data_contratacao: '',
+                              data_desligamento: '',
+                              status: 'Ativo',
+                            })
+                            setIsContractDialogOpen(true)
+                          }}
+                          className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                        >
+                          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Contrato
+                        </Button>
+                      </div>
+
+                      <div className="border border-border rounded-md overflow-hidden bg-background">
+                        <Table>
+                          <TableHeader className="bg-muted/30">
                             <TableRow>
-                              <TableCell colSpan={4} className="h-24 text-center">
-                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
-                              </TableCell>
+                              <TableHead className="font-medium">Data Contratação</TableHead>
+                              <TableHead className="font-medium">Data Desligamento</TableHead>
+                              <TableHead className="font-medium w-[120px]">Status</TableHead>
+                              <TableHead className="font-medium text-right w-[100px]">
+                                Ações
+                              </TableHead>
                             </TableRow>
-                          ) : contracts.length === 0 ? (
+                          </TableHeader>
+                          <TableBody>
+                            {loadingContracts ? (
+                              <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">
+                                  <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
+                                </TableCell>
+                              </TableRow>
+                            ) : contracts.length === 0 ? (
+                              <TableRow>
+                                <TableCell
+                                  colSpan={4}
+                                  className="text-center py-8 text-muted-foreground"
+                                >
+                                  Nenhum contrato registrado para este colaborador.
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              contracts.map((contract) => {
+                                const isAtivo = contract.status === 'Ativo'
+                                return (
+                                  <TableRow
+                                    key={contract.id}
+                                    className="hover:bg-muted/50 group transition-colors"
+                                  >
+                                    <TableCell className="font-medium">
+                                      {formatDate(contract.data_contratacao)}
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                      {formatDate(contract.data_desligamento)}
+                                    </TableCell>
+                                    <TableCell>
+                                      {isAtivo ? (
+                                        <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                          Ativo
+                                        </Badge>
+                                      ) : (
+                                        <Badge
+                                          variant="secondary"
+                                          className="text-muted-foreground border-none shadow-none font-medium"
+                                        >
+                                          Inativo
+                                        </Badge>
+                                      )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                          onClick={() => {
+                                            setContractFormData(contract)
+                                            setIsContractDialogOpen(true)
+                                          }}
+                                        >
+                                          <Edit2 className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                          onClick={() => setContractToDelete(contract.id!)}
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                      </div>
+                                    </TableCell>
+                                  </TableRow>
+                                )
+                              })
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent
+                  value="cargos"
+                  className="m-0 animate-fade-in focus-visible:outline-none h-full"
+                >
+                  {!formData.id ? (
+                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                      <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                      <p>Salve os dados pessoais do colaborador primeiro</p>
+                      <p className="text-sm">para gerenciar seu histórico de cargos.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-lg font-semibold text-foreground">
+                            Histórico de Cargos
+                          </Label>
+                          <p className="text-sm text-muted-foreground mt-0.5">
+                            Gerencie as movimentações de cargo do colaborador.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setCargoHistFormData({
+                              data_ingresso: '',
+                              descritivo_funcao_id: '',
+                              status: 'Ativo',
+                              necessita_experiencia: false,
+                              atualiza_data_ciclo_recorrente: false,
+                              ciclos_experiencia_ids: [],
+                            })
+                            setIsCargoHistDialogOpen(true)
+                          }}
+                          className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                        >
+                          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
+                        </Button>
+                      </div>
+
+                      <div className="border border-border rounded-md overflow-hidden bg-background">
+                        <Table>
+                          <TableHeader className="bg-muted/30">
                             <TableRow>
-                              <TableCell
-                                colSpan={4}
-                                className="text-center py-8 text-muted-foreground"
-                              >
-                                Nenhum contrato registrado para este colaborador.
-                              </TableCell>
+                              <TableHead className="font-medium">Data de Ingresso</TableHead>
+                              <TableHead className="font-medium">Cargo</TableHead>
+                              <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
+                              <TableHead className="font-medium w-[120px]">Status</TableHead>
+                              <TableHead className="font-medium text-right w-[100px]">
+                                Ações
+                              </TableHead>
                             </TableRow>
-                          ) : (
-                            contracts.map((contract) => {
-                              const isAtivo = contract.status === 'Ativo'
-                              return (
+                          </TableHeader>
+                          <TableBody>
+                            {loadingCargoHist ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                  <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
+                                </TableCell>
+                              </TableRow>
+                            ) : cargoHistories.length === 0 ? (
+                              <TableRow>
+                                <TableCell
+                                  colSpan={5}
+                                  className="text-center py-8 text-muted-foreground"
+                                >
+                                  Nenhum histórico de cargo registrado.
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              cargoHistories.map((hist) => (
                                 <TableRow
-                                  key={contract.id}
+                                  key={hist.id}
                                   className="hover:bg-muted/50 group transition-colors"
                                 >
                                   <TableCell className="font-medium">
-                                    {formatDate(contract.data_contratacao)}
+                                    {formatDate(hist.data_ingresso)}
                                   </TableCell>
-                                  <TableCell className="text-muted-foreground">
-                                    {formatDate(contract.data_desligamento)}
+                                  <TableCell>{hist.descritivos_funcao?.nome || '-'}</TableCell>
+                                  <TableCell>
+                                    {hist.necessita_experiencia ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                                      >
+                                        Sim
+                                      </Badge>
+                                    ) : (
+                                      <span className="text-muted-foreground text-sm">Não</span>
+                                    )}
                                   </TableCell>
                                   <TableCell>
-                                    {isAtivo ? (
+                                    {hist.status === 'Ativo' ? (
                                       <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
                                         Ativo
                                       </Badge>
@@ -1327,8 +2033,16 @@ export default function ColaboradoresTab() {
                                         size="icon"
                                         className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
                                         onClick={() => {
-                                          setContractFormData(contract)
-                                          setIsContractDialogOpen(true)
+                                          setCargoHistFormData({
+                                            ...hist,
+                                            necessita_experiencia:
+                                              hist.necessita_experiencia || false,
+                                            atualiza_data_ciclo_recorrente:
+                                              hist.atualiza_data_ciclo_recorrente || false,
+                                            ciclos_experiencia_ids:
+                                              hist.ciclos_experiencia_ids || [],
+                                          })
+                                          setIsCargoHistDialogOpen(true)
                                         }}
                                       >
                                         <Edit2 className="w-4 h-4" />
@@ -1337,347 +2051,203 @@ export default function ColaboradoresTab() {
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                        onClick={() => setContractToDelete(contract.id!)}
+                                        onClick={() => setCargoHistToDelete(hist.id!)}
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </Button>
                                     </div>
                                   </TableCell>
                                 </TableRow>
-                              )
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent
+                  value="setores"
+                  className="m-0 animate-fade-in focus-visible:outline-none h-full"
+                >
+                  {!formData.id ? (
+                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
+                      <Briefcase className="w-12 h-12 mb-4 text-muted" />
+                      <p>Salve os dados pessoais do colaborador primeiro</p>
+                      <p className="text-sm">para gerenciar seu histórico de setores.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-lg font-semibold text-foreground">
+                            Histórico de Setores
+                          </Label>
+                          <p className="text-sm text-muted-foreground mt-0.5">
+                            Gerencie as alocações de setor do colaborador.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSetorHistFormData({
+                              data_ingresso: '',
+                              setor_id: '',
+                              status: 'Ativo',
+                              necessita_experiencia: false,
+                              atualiza_data_ciclo_recorrente: false,
+                              ciclos_experiencia_ids: [],
                             })
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </div>
-                )}
-              </TabsContent>
-
-              <TabsContent
-                value="cargos"
-                className="m-0 animate-fade-in focus-visible:outline-none h-full"
-              >
-                {!formData.id ? (
-                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
-                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
-                    <p>Salve os dados pessoais do colaborador primeiro</p>
-                    <p className="text-sm">para gerenciar seu histórico de cargos.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label className="text-lg font-semibold text-foreground">
-                          Histórico de Cargos
-                        </Label>
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                          Gerencie as movimentações de cargo do colaborador.
-                        </p>
+                            setIsSetorHistDialogOpen(true)
+                          }}
+                          className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                        >
+                          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
+                        </Button>
                       </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setCargoHistFormData({
-                            data_ingresso: '',
-                            descritivo_funcao_id: '',
-                            status: 'Ativo',
-                            necessita_experiencia: false,
-                            atualiza_data_ciclo_recorrente: false,
-                            ciclos_experiencia_ids: [],
-                          })
-                          setIsCargoHistDialogOpen(true)
-                        }}
-                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                      >
-                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
-                      </Button>
-                    </div>
 
-                    <div className="border border-border rounded-md overflow-hidden bg-background">
-                      <Table>
-                        <TableHeader className="bg-muted/30">
-                          <TableRow>
-                            <TableHead className="font-medium">Data de Ingresso</TableHead>
-                            <TableHead className="font-medium">Cargo</TableHead>
-                            <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
-                            <TableHead className="font-medium w-[120px]">Status</TableHead>
-                            <TableHead className="font-medium text-right w-[100px]">
-                              Ações
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {loadingCargoHist ? (
+                      <div className="border border-border rounded-md overflow-hidden bg-background">
+                        <Table>
+                          <TableHeader className="bg-muted/30">
                             <TableRow>
-                              <TableCell colSpan={5} className="h-24 text-center">
-                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
-                              </TableCell>
+                              <TableHead className="font-medium">Data de Ingresso</TableHead>
+                              <TableHead className="font-medium">Setor</TableHead>
+                              <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
+                              <TableHead className="font-medium w-[120px]">Status</TableHead>
+                              <TableHead className="font-medium text-right w-[100px]">
+                                Ações
+                              </TableHead>
                             </TableRow>
-                          ) : cargoHistories.length === 0 ? (
-                            <TableRow>
-                              <TableCell
-                                colSpan={5}
-                                className="text-center py-8 text-muted-foreground"
-                              >
-                                Nenhum histórico de cargo registrado.
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            cargoHistories.map((hist) => (
-                              <TableRow
-                                key={hist.id}
-                                className="hover:bg-muted/50 group transition-colors"
-                              >
-                                <TableCell className="font-medium">
-                                  {formatDate(hist.data_ingresso)}
-                                </TableCell>
-                                <TableCell>{hist.descritivos_funcao?.nome || '-'}</TableCell>
-                                <TableCell>
-                                  {hist.necessita_experiencia ? (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
-                                    >
-                                      Sim
-                                    </Badge>
-                                  ) : (
-                                    <span className="text-muted-foreground text-sm">Não</span>
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  {hist.status === 'Ativo' ? (
-                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
-                                      Ativo
-                                    </Badge>
-                                  ) : (
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-muted-foreground border-none shadow-none font-medium"
-                                    >
-                                      Inativo
-                                    </Badge>
-                                  )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                      onClick={() => {
-                                        setCargoHistFormData({
-                                          ...hist,
-                                          necessita_experiencia:
-                                            hist.necessita_experiencia || false,
-                                          atualiza_data_ciclo_recorrente:
-                                            hist.atualiza_data_ciclo_recorrente || false,
-                                          ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
-                                        })
-                                        setIsCargoHistDialogOpen(true)
-                                      }}
-                                    >
-                                      <Edit2 className="w-4 h-4" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                      onClick={() => setCargoHistToDelete(hist.id!)}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </Button>
-                                  </div>
+                          </TableHeader>
+                          <TableBody>
+                            {loadingSetorHist ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                  <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
                                 </TableCell>
                               </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </div>
-                )}
-              </TabsContent>
-
-              <TabsContent
-                value="setores"
-                className="m-0 animate-fade-in focus-visible:outline-none h-full"
-              >
-                {!formData.id ? (
-                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
-                    <Briefcase className="w-12 h-12 mb-4 text-muted" />
-                    <p>Salve os dados pessoais do colaborador primeiro</p>
-                    <p className="text-sm">para gerenciar seu histórico de setores.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label className="text-lg font-semibold text-foreground">
-                          Histórico de Setores
-                        </Label>
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                          Gerencie as alocações de setor do colaborador.
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSetorHistFormData({
-                            data_ingresso: '',
-                            setor_id: '',
-                            status: 'Ativo',
-                            necessita_experiencia: false,
-                            atualiza_data_ciclo_recorrente: false,
-                            ciclos_experiencia_ids: [],
-                          })
-                          setIsSetorHistDialogOpen(true)
-                        }}
-                        className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                      >
-                        <Plus className="w-4 h-4 mr-1.5" /> Adicionar Histórico
-                      </Button>
-                    </div>
-
-                    <div className="border border-border rounded-md overflow-hidden bg-background">
-                      <Table>
-                        <TableHeader className="bg-muted/30">
-                          <TableRow>
-                            <TableHead className="font-medium">Data de Ingresso</TableHead>
-                            <TableHead className="font-medium">Setor</TableHead>
-                            <TableHead className="font-medium w-[100px]">Nec. Exp.</TableHead>
-                            <TableHead className="font-medium w-[120px]">Status</TableHead>
-                            <TableHead className="font-medium text-right w-[100px]">
-                              Ações
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {loadingSetorHist ? (
-                            <TableRow>
-                              <TableCell colSpan={5} className="h-24 text-center">
-                                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#ea5543]" />
-                              </TableCell>
-                            </TableRow>
-                          ) : setorHistories.length === 0 ? (
-                            <TableRow>
-                              <TableCell
-                                colSpan={5}
-                                className="text-center py-8 text-muted-foreground"
-                              >
-                                Nenhum histórico de setor registrado.
-                              </TableCell>
-                            </TableRow>
-                          ) : (
-                            setorHistories.map((hist) => (
-                              <TableRow
-                                key={hist.id}
-                                className="hover:bg-muted/50 group transition-colors"
-                              >
-                                <TableCell className="font-medium">
-                                  {formatDate(hist.data_ingresso)}
-                                </TableCell>
-                                <TableCell>{hist.setores?.nome || '-'}</TableCell>
-                                <TableCell>
-                                  {hist.necessita_experiencia ? (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
-                                    >
-                                      Sim
-                                    </Badge>
-                                  ) : (
-                                    <span className="text-muted-foreground text-sm">Não</span>
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  {hist.status === 'Ativo' ? (
-                                    <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
-                                      Ativo
-                                    </Badge>
-                                  ) : (
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-muted-foreground border-none shadow-none font-medium"
-                                    >
-                                      Inativo
-                                    </Badge>
-                                  )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
-                                      onClick={() => {
-                                        setSetorHistFormData({
-                                          ...hist,
-                                          necessita_experiencia:
-                                            hist.necessita_experiencia || false,
-                                          atualiza_data_ciclo_recorrente:
-                                            hist.atualiza_data_ciclo_recorrente || false,
-                                          ciclos_experiencia_ids: hist.ciclos_experiencia_ids || [],
-                                        })
-                                        setIsSetorHistDialogOpen(true)
-                                      }}
-                                    >
-                                      <Edit2 className="w-4 h-4" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                      onClick={() => setSetorHistToDelete(hist.id!)}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </Button>
-                                  </div>
+                            ) : setorHistories.length === 0 ? (
+                              <TableRow>
+                                <TableCell
+                                  colSpan={5}
+                                  className="text-center py-8 text-muted-foreground"
+                                >
+                                  Nenhum histórico de setor registrado.
                                 </TableCell>
                               </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
+                            ) : (
+                              setorHistories.map((hist) => (
+                                <TableRow
+                                  key={hist.id}
+                                  className="hover:bg-muted/50 group transition-colors"
+                                >
+                                  <TableCell className="font-medium">
+                                    {formatDate(hist.data_ingresso)}
+                                  </TableCell>
+                                  <TableCell>{hist.setores?.nome || '-'}</TableCell>
+                                  <TableCell>
+                                    {hist.necessita_experiencia ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[#ea5543] border-[#f9c3ad]/50 bg-[#f9c3ad]/10"
+                                      >
+                                        Sim
+                                      </Badge>
+                                    ) : (
+                                      <span className="text-muted-foreground text-sm">Não</span>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    {hist.status === 'Ativo' ? (
+                                      <Badge className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none shadow-none font-medium">
+                                        Ativo
+                                      </Badge>
+                                    ) : (
+                                      <Badge
+                                        variant="secondary"
+                                        className="text-muted-foreground border-none shadow-none font-medium"
+                                      >
+                                        Inativo
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-[#ea5543] hover:bg-[#f9c3ad]/30"
+                                        onClick={() => {
+                                          setSetorHistFormData({
+                                            ...hist,
+                                            necessita_experiencia:
+                                              hist.necessita_experiencia || false,
+                                            atualiza_data_ciclo_recorrente:
+                                              hist.atualiza_data_ciclo_recorrente || false,
+                                            ciclos_experiencia_ids:
+                                              hist.ciclos_experiencia_ids || [],
+                                          })
+                                          setIsSetorHistDialogOpen(true)
+                                        }}
+                                      >
+                                        <Edit2 className="w-4 h-4" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                        onClick={() => setSetorHistToDelete(hist.id!)}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </Button>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </TabsContent>
-            </div>
+                  )}
+                </TabsContent>
+              </div>
 
-            {activeTab === 'details' && (
-              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                  disabled={saving}
-                  className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-                >
-                  {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  {formData.id ? 'Salvar Alterações' : 'Cadastrar Colaborador'}
-                </Button>
-              </DialogFooter>
-            )}
+              {activeTab === 'details' && (
+                <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsDialogOpen(false)}
+                    disabled={saving}
+                    className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    onClick={handleSave}
+                    disabled={saving}
+                    className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                  >
+                    {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    {formData.id ? 'Salvar Alterações' : 'Cadastrar Colaborador'}
+                  </Button>
+                </DialogFooter>
+              )}
 
-            {activeTab !== 'details' && (
-              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                  className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
-                >
-                  Fechar
-                </Button>
-              </DialogFooter>
-            )}
-          </Tabs>
+              {activeTab !== 'details' && (
+                <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsDialogOpen(false)}
+                    className="text-[#6b7280] hover:bg-[#f9c3ad]/20 hover:text-[#ea5543] border-transparent"
+                  >
+                    Fechar
+                  </Button>
+                </DialogFooter>
+              )}
+            </Tabs>
+          )}
         </DialogContent>
       </Dialog>
 
