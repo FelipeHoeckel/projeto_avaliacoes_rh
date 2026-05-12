@@ -120,7 +120,9 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
+      const { data: setoresData } = await supabase
+        .from('setores')
+        .select('id, nome, setor_pai_id, gestor_id')
 
       if (setoresData) setSetores(setoresData)
 
@@ -137,15 +139,33 @@ export default function Avaliacoes() {
         fetchNotificacoes(currentColabId)
       }
 
+      const { data: histSetores } = await supabase
+        .from('historico_setores')
+        .select('colaborador_id, setor_id, data_ingresso')
+
+      const localColabSectorMap: Record<string, string> = {}
+      if (histSetores) {
+        const grouped: Record<string, any[]> = {}
+        histSetores.forEach((h) => {
+          if (!grouped[h.colaborador_id]) grouped[h.colaborador_id] = []
+          grouped[h.colaborador_id].push(h)
+        })
+
+        for (const cId in grouped) {
+          const sorted = grouped[cId].sort(
+            (a, b) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+          )
+          localColabSectorMap[cId] = sorted[0].setor_id
+        }
+        setColabSectorMap(localColabSectorMap)
+      }
+
       const { data: cols } = await supabase
         .from('colaboradores')
         .select(`
           id, 
           nome, 
           eh_gestor, 
-          gestor_id, 
-          setor_id, 
-          cargo_id,
           status,
           historico_contratos ( data_desligamento, data_contratacao ),
           historico_setores ( setor_id, data_ingresso ),
@@ -171,7 +191,7 @@ export default function Avaliacoes() {
               (a: any, b: any) =>
                 new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
             )
-            const latestSectorId = sortedSectors[0]?.setor_id || m.setor_id
+            const latestSectorId = sortedSectors[0]?.setor_id || localColabSectorMap[m.id]
 
             if (latestSectorId && !managersMap[latestSectorId]) {
               managersMap[latestSectorId] = { id: m.id, nome: m.nome }
@@ -179,27 +199,6 @@ export default function Avaliacoes() {
           }
         })
         setActiveManagersMap(managersMap)
-      }
-
-      const { data: histSetores } = await supabase
-        .from('historico_setores')
-        .select('colaborador_id, setor_id, data_ingresso')
-
-      if (histSetores) {
-        const map: Record<string, string> = {}
-        const grouped: Record<string, any[]> = {}
-        histSetores.forEach((h) => {
-          if (!grouped[h.colaborador_id]) grouped[h.colaborador_id] = []
-          grouped[h.colaborador_id].push(h)
-        })
-
-        for (const cId in grouped) {
-          const sorted = grouped[cId].sort(
-            (a, b) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
-          )
-          map[cId] = sorted[0].setor_id
-        }
-        setColabSectorMap(map)
       }
 
       let avQuery = supabase
@@ -213,8 +212,11 @@ export default function Avaliacoes() {
 
       if (profile.role !== 'Admin' && profile.role !== 'RH') {
         if (currentColabId) {
+          const mySectors =
+            setoresData?.filter((s) => s.gestor_id === currentColabId).map((s) => s.id) || []
           const managedIds =
-            cols?.filter((c) => c.gestor_id === currentColabId).map((c) => c.id) || []
+            cols?.filter((c) => mySectors.includes(localColabSectorMap[c.id])).map((c) => c.id) ||
+            []
           if (managedIds.length > 0) {
             const managedIdsStr = managedIds.join(',')
             avQuery = avQuery.or(
@@ -249,8 +251,7 @@ export default function Avaliacoes() {
   const getEvaluatedManager = (av: any) => {
     if (!av) return null
     const colabId = av.colaborador_id
-    const sectorId =
-      colabSectorMap[colabId] || colaboradores.find((c) => c.id === colabId)?.setor_id
+    const sectorId = colabSectorMap[colabId]
 
     let computedManager = null
     if (sectorId && activeManagersMap[sectorId]) {
@@ -278,7 +279,7 @@ export default function Avaliacoes() {
     const colab = colaboradores.find((c) => c.id === colabId)
     if (!colab) return null
 
-    const sectorId = colabSectorMap[colabId] || colab.setor_id
+    const sectorId = colabSectorMap[colabId]
     if (!sectorId) return null
 
     if (colab.eh_gestor) {
@@ -307,7 +308,7 @@ export default function Avaliacoes() {
     const sortedCargos = (colab.historico_cargos || []).sort(
       (a: any, b: any) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
     )
-    return sortedCargos[0]?.descritivo_funcao_id || colab.cargo_id
+    return sortedCargos[0]?.descritivo_funcao_id
   }
 
   const getCurrentCriterios = (colabId?: string) => {
