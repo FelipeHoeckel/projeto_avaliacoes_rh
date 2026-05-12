@@ -12,7 +12,9 @@ import {
   ArrowUpDown,
   ChevronUp,
   ChevronDown,
+  AlertCircle,
 } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -185,6 +187,16 @@ const defaultWizardData = {
   ciclos_experiencia_ids: [] as string[],
 }
 
+function ErrorMsg({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <div className="flex items-center gap-1.5 text-destructive mt-1 text-sm animate-in fade-in slide-in-from-top-1">
+      <AlertCircle className="w-4 h-4 shrink-0" />
+      <span>{message}</span>
+    </div>
+  )
+}
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -206,6 +218,7 @@ export default function ColaboradoresTab() {
   const [formData, setFormData] = useState<FormData>(emptyForm)
   const [wizardStep, setWizardStep] = useState(1)
   const [wizardData, setWizardData] = useState(defaultWizardData)
+  const [wizardErrors, setWizardErrors] = useState<Record<string, string>>({})
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
@@ -437,6 +450,7 @@ export default function ColaboradoresTab() {
       setFormData({ ...emptyForm })
       setWizardStep(1)
       setWizardData(defaultWizardData)
+      setWizardErrors({})
       setContracts([])
       setCargoHistories([])
       setSetorHistories([])
@@ -445,32 +459,26 @@ export default function ColaboradoresTab() {
   }
 
   const handleNextWizardStep = async () => {
+    const errors: Record<string, string> = {}
     if (wizardStep === 1) {
-      if (!wizardData.nome.trim() || !wizardData.cpf || !wizardData.email || !wizardData.telefone) {
-        toast({
-          title: 'Atenção',
-          description: 'Preencha todos os campos obrigatórios da Etapa 1.',
-          variant: 'destructive',
-        })
-        return
-      }
+      if (!wizardData.nome.trim()) errors.nome = 'O Nome é obrigatório.'
+      if (!wizardData.cpf) errors.cpf = 'O CPF é obrigatório.'
+      if (!wizardData.email) errors.email = 'O E-mail é obrigatório.'
+      if (!wizardData.telefone) errors.telefone = 'O Telefone é obrigatório.'
+
       const rawCpf = wizardData.cpf.replace(/\D/g, '')
-      if (!isValidCPF(rawCpf)) {
-        toast({
-          title: 'Atenção',
-          description: 'CPF com formato inválido.',
-          variant: 'destructive',
-        })
+      if (rawCpf && !isValidCPF(rawCpf)) {
+        errors.cpf = 'CPF com formato inválido.'
+      }
+      if (wizardData.email && !isValidEmail(wizardData.email)) {
+        errors.email = 'E-mail com formato inválido.'
+      }
+
+      if (Object.keys(errors).length > 0) {
+        setWizardErrors(errors)
         return
       }
-      if (!isValidEmail(wizardData.email)) {
-        toast({
-          title: 'Atenção',
-          description: 'E-mail com formato inválido.',
-          variant: 'destructive',
-        })
-        return
-      }
+
       setSaving(true)
       const { data: existing } = await supabase
         .from('colaboradores')
@@ -478,26 +486,21 @@ export default function ColaboradoresTab() {
         .eq('cpf', rawCpf)
         .maybeSingle()
       setSaving(false)
+
       if (existing) {
-        toast({
-          title: 'Atenção',
-          description: 'Já existe um colaborador cadastrado com este CPF.',
-          variant: 'destructive',
-        })
+        setWizardErrors({ cpf: 'Já existe um colaborador cadastrado com este CPF.' })
         return
       }
     } else if (wizardStep === 2) {
-      if (!wizardData.data_contratacao) {
-        toast({
-          title: 'Atenção',
-          description: 'Data de Início é obrigatória.',
-          variant: 'destructive',
-        })
+      if (!wizardData.data_contratacao) errors.data_contratacao = 'Data de Início é obrigatória.'
+      if (Object.keys(errors).length > 0) {
+        setWizardErrors(errors)
         return
       }
     } else if (wizardStep === 3) {
-      if (!wizardData.setor_id) {
-        toast({ title: 'Atenção', description: 'Selecione um setor.', variant: 'destructive' })
+      if (!wizardData.setor_id) errors.setor_id = 'Selecione um setor.'
+      if (Object.keys(errors).length > 0) {
+        setWizardErrors(errors)
         return
       }
       if (wizardData.eh_gestor) {
@@ -505,32 +508,29 @@ export default function ColaboradoresTab() {
         const hasGestor = await checkSectorHasActiveGestor(wizardData.setor_id)
         setSaving(false)
         if (hasGestor) {
-          toast({
-            title: 'Validação',
-            description: 'Este setor já possui um gestor responsável.',
-            variant: 'destructive',
-          })
+          setWizardErrors({ setor_id: 'Este setor já possui um gestor responsável.' })
           return
         }
       }
     } else if (wizardStep === 4) {
-      if (!wizardData.cargo_id) {
-        toast({ title: 'Atenção', description: 'Selecione um cargo.', variant: 'destructive' })
+      if (!wizardData.cargo_id) errors.cargo_id = 'Selecione um cargo.'
+      if (Object.keys(errors).length > 0) {
+        setWizardErrors(errors)
         return
       }
     }
+    setWizardErrors({})
     setWizardStep((s) => s + 1)
   }
 
   const handleSaveWizard = async () => {
+    const errors: Record<string, string> = {}
     if (wizardData.necessita_experiencia && wizardData.ciclos_experiencia_ids.length === 0) {
-      toast({
-        title: 'Atenção',
-        description: 'Selecione pelo menos um ciclo de experiência.',
-        variant: 'destructive',
-      })
+      errors.ciclos = 'Selecione pelo menos um ciclo de experiência.'
+      setWizardErrors(errors)
       return
     }
+    setWizardErrors({})
 
     setSaving(true)
 
@@ -1239,15 +1239,15 @@ export default function ColaboradoresTab() {
           {!formData.id ? (
             <div className="flex-1 flex flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
-                <div className="max-w-2xl mx-auto border rounded-xl shadow-sm bg-card p-6 relative">
+                <div className="max-w-2xl mx-auto border border-border rounded-xl shadow-sm bg-card p-6 relative">
                   <div className="flex items-center justify-between mb-8">
                     <div className="flex space-x-2 w-full">
                       {[1, 2, 3, 4, 5].map((step) => (
                         <div key={step} className="flex-1">
                           <div
                             className={cn(
-                              'h-2 rounded-full transition-colors',
-                              wizardStep >= step ? 'bg-[#ea5543]' : 'bg-muted',
+                              'h-2 rounded-full transition-colors duration-300',
+                              wizardStep >= step ? 'bg-primary' : 'bg-muted',
                             )}
                           />
                         </div>
@@ -1256,8 +1256,8 @@ export default function ColaboradoresTab() {
                   </div>
 
                   {wizardStep === 1 && (
-                    <div className="space-y-6 animate-fade-in">
-                      <div className="border-b pb-4 mb-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="border-b border-border pb-4 mb-4">
                         <h3 className="text-lg font-semibold text-foreground">
                           Etapa 1: Dados Pessoais
                         </h3>
@@ -1265,71 +1265,116 @@ export default function ColaboradoresTab() {
                           Preencha as informações básicas do colaborador.
                         </p>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2 md:col-span-2">
-                          <Label>
-                            Nome Completo <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_nome" className="text-[14px]">
+                            Nome Completo <span className="text-destructive">*</span>
                           </Label>
                           <Input
+                            id="wiz_nome"
+                            aria-label="Nome Completo"
+                            className={cn(
+                              'text-[16px]',
+                              wizardErrors.nome &&
+                                'border-destructive focus-visible:ring-destructive',
+                            )}
                             value={wizardData.nome}
-                            onChange={(e) => setWizardData({ ...wizardData, nome: e.target.value })}
+                            onChange={(e) => {
+                              setWizardData({ ...wizardData, nome: e.target.value })
+                              if (wizardErrors.nome) setWizardErrors({ ...wizardErrors, nome: '' })
+                            }}
                             placeholder="Ex: Carlos Eduardo"
                           />
+                          <ErrorMsg message={wizardErrors.nome} />
                         </div>
+
                         <div className="space-y-2">
-                          <Label>
-                            CPF <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_cpf" className="text-[14px]">
+                            CPF <span className="text-destructive">*</span>
                           </Label>
                           <Input
+                            id="wiz_cpf"
+                            aria-label="CPF"
+                            className={cn(
+                              'text-[16px]',
+                              wizardErrors.cpf &&
+                                'border-destructive focus-visible:ring-destructive',
+                            )}
                             value={wizardData.cpf}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setWizardData({ ...wizardData, cpf: applyCPFMask(e.target.value) })
-                            }
+                              if (wizardErrors.cpf) setWizardErrors({ ...wizardErrors, cpf: '' })
+                            }}
                             placeholder="000.000.000-00"
                             maxLength={14}
                           />
+                          <ErrorMsg message={wizardErrors.cpf} />
                         </div>
+
                         <div className="space-y-2">
-                          <Label>
-                            Telefone <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_telefone" className="text-[14px]">
+                            Telefone <span className="text-destructive">*</span>
                           </Label>
                           <Input
+                            id="wiz_telefone"
+                            aria-label="Telefone"
+                            className={cn(
+                              'text-[16px]',
+                              wizardErrors.telefone &&
+                                'border-destructive focus-visible:ring-destructive',
+                            )}
                             value={wizardData.telefone}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setWizardData({
                                 ...wizardData,
                                 telefone: applyPhoneMask(e.target.value),
                               })
-                            }
+                              if (wizardErrors.telefone)
+                                setWizardErrors({ ...wizardErrors, telefone: '' })
+                            }}
                             placeholder="(00) 00000-0000"
                             maxLength={15}
                           />
+                          <ErrorMsg message={wizardErrors.telefone} />
                         </div>
+
                         <div className="space-y-2 md:col-span-2">
-                          <Label>
-                            E-mail <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_email" className="text-[14px]">
+                            E-mail <span className="text-destructive">*</span>
                           </Label>
                           <Input
+                            id="wiz_email"
                             type="email"
+                            aria-label="E-mail"
+                            className={cn(
+                              'text-[16px]',
+                              wizardErrors.email &&
+                                'border-destructive focus-visible:ring-destructive',
+                            )}
                             value={wizardData.email}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setWizardData({ ...wizardData, email: e.target.value })
-                            }
+                              if (wizardErrors.email)
+                                setWizardErrors({ ...wizardErrors, email: '' })
+                            }}
                             placeholder="nome@empresa.com"
                           />
+                          <ErrorMsg message={wizardErrors.email} />
                         </div>
-                        <div className="flex items-center space-x-3 pt-2 md:col-span-2 border-t mt-2">
+
+                        <div className="flex items-center space-x-3 pt-4 md:col-span-2 border-t border-border mt-2">
                           <Switch
                             id="wiz_eh_gestor"
+                            aria-label="É Gestor?"
                             checked={wizardData.eh_gestor}
                             onCheckedChange={(checked) =>
                               setWizardData({ ...wizardData, eh_gestor: checked, cargo_id: '' })
                             }
-                            className="data-[state=checked]:bg-[#ea5543]"
+                            className="data-[state=checked]:bg-primary"
                           />
                           <Label
                             htmlFor="wiz_eh_gestor"
-                            className="cursor-pointer font-medium text-foreground"
+                            className="cursor-pointer font-medium text-foreground text-[14px]"
                           >
                             É Gestor?
                           </Label>
@@ -1339,8 +1384,8 @@ export default function ColaboradoresTab() {
                   )}
 
                   {wizardStep === 2 && (
-                    <div className="space-y-6 animate-fade-in">
-                      <div className="border-b pb-4 mb-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="border-b border-border pb-4 mb-4">
                         <h3 className="text-lg font-semibold text-foreground">
                           Etapa 2: Contratação
                         </h3>
@@ -1348,23 +1393,38 @@ export default function ColaboradoresTab() {
                           Defina as datas e status do contrato.
                         </p>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label>
-                            Data de Início <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_data_inicio" className="text-[14px]">
+                            Data de Início <span className="text-destructive">*</span>
                           </Label>
                           <Input
+                            id="wiz_data_inicio"
                             type="date"
+                            aria-label="Data de Início"
+                            className={cn(
+                              'text-[16px]',
+                              wizardErrors.data_contratacao &&
+                                'border-destructive focus-visible:ring-destructive',
+                            )}
                             value={wizardData.data_contratacao}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setWizardData({ ...wizardData, data_contratacao: e.target.value })
-                            }
+                              if (wizardErrors.data_contratacao)
+                                setWizardErrors({ ...wizardErrors, data_contratacao: '' })
+                            }}
                           />
+                          <ErrorMsg message={wizardErrors.data_contratacao} />
                         </div>
                         <div className="space-y-2">
-                          <Label>Data de Fim</Label>
+                          <Label htmlFor="wiz_data_fim" className="text-[14px]">
+                            Data de Fim
+                          </Label>
                           <Input
+                            id="wiz_data_fim"
                             type="date"
+                            aria-label="Data de Fim"
+                            className="text-[16px]"
                             value={wizardData.data_desligamento}
                             onChange={(e) =>
                               setWizardData({ ...wizardData, data_desligamento: e.target.value })
@@ -1376,8 +1436,8 @@ export default function ColaboradoresTab() {
                           </p>
                         </div>
                         <div className="space-y-2 md:col-span-2">
-                          <Label>
-                            Status <span className="text-[#ea5543]">*</span>
+                          <Label htmlFor="wiz_status" className="text-[14px]">
+                            Status <span className="text-destructive">*</span>
                           </Label>
                           <Select
                             value={wizardData.status_contrato}
@@ -1390,7 +1450,11 @@ export default function ColaboradoresTab() {
                               })
                             }
                           >
-                            <SelectTrigger>
+                            <SelectTrigger
+                              id="wiz_status"
+                              aria-label="Status do Contrato"
+                              className="text-[16px]"
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -1404,78 +1468,112 @@ export default function ColaboradoresTab() {
                   )}
 
                   {wizardStep === 3 && (
-                    <div className="space-y-6 animate-fade-in">
-                      <div className="border-b pb-4 mb-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="border-b border-border pb-4 mb-4">
                         <h3 className="text-lg font-semibold text-foreground">Etapa 3: Setor</h3>
                         <p className="text-sm text-muted-foreground">
                           Selecione o setor de alocação inicial.
                         </p>
                       </div>
                       <div className="space-y-2">
-                        <Label>
-                          Selecionar Setor <span className="text-[#ea5543]">*</span>
+                        <Label htmlFor="wiz_setor" className="text-[14px]">
+                          Selecionar Setor <span className="text-destructive">*</span>
                         </Label>
-                        <Select
-                          value={wizardData.setor_id}
-                          onValueChange={(v) => setWizardData({ ...wizardData, setor_id: v })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione um setor" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {setores.map((s) => (
-                              <SelectItem key={s.id} value={s.id}>
-                                {s.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        {loading ? (
+                          <Skeleton className="h-10 w-full rounded-md" />
+                        ) : (
+                          <Select
+                            value={wizardData.setor_id}
+                            onValueChange={(v) => {
+                              setWizardData({ ...wizardData, setor_id: v })
+                              if (wizardErrors.setor_id)
+                                setWizardErrors({ ...wizardErrors, setor_id: '' })
+                            }}
+                          >
+                            <SelectTrigger
+                              id="wiz_setor"
+                              aria-label="Selecionar Setor"
+                              className={cn(
+                                'text-[16px]',
+                                wizardErrors.setor_id &&
+                                  'border-destructive focus:ring-destructive',
+                              )}
+                            >
+                              <SelectValue placeholder="Selecione um setor" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {setores.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.nome}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <ErrorMsg message={wizardErrors.setor_id} />
                       </div>
                     </div>
                   )}
 
                   {wizardStep === 4 && (
-                    <div className="space-y-6 animate-fade-in">
-                      <div className="border-b pb-4 mb-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="border-b border-border pb-4 mb-4">
                         <h3 className="text-lg font-semibold text-foreground">Etapa 4: Cargo</h3>
                         <p className="text-sm text-muted-foreground">
                           Selecione o cargo inicial (filtrado pela opção "É Gestor").
                         </p>
                       </div>
                       <div className="space-y-2">
-                        <Label>
-                          Selecionar Cargo <span className="text-[#ea5543]">*</span>
+                        <Label htmlFor="wiz_cargo" className="text-[14px]">
+                          Selecionar Cargo <span className="text-destructive">*</span>
                         </Label>
-                        <Select
-                          value={wizardData.cargo_id}
-                          onValueChange={(v) => setWizardData({ ...wizardData, cargo_id: v })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione um cargo" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {cargos
-                              .filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
-                              .map((c) => (
-                                <SelectItem key={c.id} value={c.id}>
-                                  {c.nome}
-                                </SelectItem>
-                              ))}
-                            {cargos.filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
-                              .length === 0 && (
-                              <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                                Nenhum cargo disponível.
-                              </div>
-                            )}
-                          </SelectContent>
-                        </Select>
+                        {loading ? (
+                          <Skeleton className="h-10 w-full rounded-md" />
+                        ) : (
+                          <Select
+                            value={wizardData.cargo_id}
+                            onValueChange={(v) => {
+                              setWizardData({ ...wizardData, cargo_id: v })
+                              if (wizardErrors.cargo_id)
+                                setWizardErrors({ ...wizardErrors, cargo_id: '' })
+                            }}
+                          >
+                            <SelectTrigger
+                              id="wiz_cargo"
+                              aria-label="Selecionar Cargo"
+                              className={cn(
+                                'text-[16px]',
+                                wizardErrors.cargo_id &&
+                                  'border-destructive focus:ring-destructive',
+                              )}
+                            >
+                              <SelectValue placeholder="Selecione um cargo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {cargos
+                                .filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                                .map((c) => (
+                                  <SelectItem key={c.id} value={c.id}>
+                                    {c.nome}
+                                  </SelectItem>
+                                ))}
+                              {cargos.filter((c) => c.eh_cargo_gestao === wizardData.eh_gestor)
+                                .length === 0 && (
+                                <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                                  Nenhum cargo disponível.
+                                </div>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <ErrorMsg message={wizardErrors.cargo_id} />
                       </div>
                     </div>
                   )}
 
                   {wizardStep === 5 && (
-                    <div className="space-y-6 animate-fade-in">
-                      <div className="border-b pb-4 mb-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="border-b border-border pb-4 mb-4">
                         <h3 className="text-lg font-semibold text-foreground">Etapa 5: Ciclos</h3>
                         <p className="text-sm text-muted-foreground">
                           Defina os ciclos de experiência para o colaborador.
@@ -1485,8 +1583,9 @@ export default function ColaboradoresTab() {
                         <div className="flex items-center space-x-3">
                           <Switch
                             id="wiz_nec_exp"
+                            aria-label="Necessidade de Experiência"
                             checked={wizardData.necessita_experiencia}
-                            onCheckedChange={(checked) =>
+                            onCheckedChange={(checked) => {
                               setWizardData({
                                 ...wizardData,
                                 necessita_experiencia: checked,
@@ -1494,12 +1593,14 @@ export default function ColaboradoresTab() {
                                   ? wizardData.ciclos_experiencia_ids
                                   : [],
                               })
-                            }
-                            className="data-[state=checked]:bg-[#ea5543]"
+                              if (!checked && wizardErrors.ciclos)
+                                setWizardErrors({ ...wizardErrors, ciclos: '' })
+                            }}
+                            className="data-[state=checked]:bg-primary"
                           />
                           <Label
                             htmlFor="wiz_nec_exp"
-                            className="cursor-pointer font-medium text-foreground"
+                            className="cursor-pointer font-medium text-foreground text-[14px]"
                           >
                             Necessidade de Experiência
                           </Label>
@@ -1507,58 +1608,71 @@ export default function ColaboradoresTab() {
 
                         <div
                           className={cn(
-                            'space-y-2 transition-opacity',
-                            !wizardData.necessita_experiencia && 'opacity-50 pointer-events-none',
+                            'space-y-2 transition-opacity duration-200',
+                            !wizardData.necessita_experiencia &&
+                              'opacity-50 pointer-events-none grayscale',
                           )}
                         >
-                          <Label>
-                            Ciclos <span className="text-[#ea5543]">*</span>
+                          <Label className="text-[14px]">
+                            Ciclos <span className="text-destructive">*</span>
                           </Label>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              asChild
-                              disabled={!wizardData.necessita_experiencia}
-                            >
-                              <Button
-                                variant="outline"
-                                className="w-full justify-between font-normal"
+                          {loading ? (
+                            <Skeleton className="h-10 w-full rounded-md" />
+                          ) : (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                asChild
+                                disabled={!wizardData.necessita_experiencia}
                               >
-                                Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
-                              {ciclosExperiencia.map((ciclo) => {
-                                const isSelected = wizardData.ciclos_experiencia_ids.includes(
-                                  ciclo.id,
-                                )
-                                return (
-                                  <DropdownMenuCheckboxItem
-                                    key={ciclo.id}
-                                    checked={isSelected}
-                                    onCheckedChange={(checked) => {
-                                      const current = wizardData.ciclos_experiencia_ids
-                                      setWizardData({
-                                        ...wizardData,
-                                        ciclos_experiencia_ids: checked
-                                          ? [...current, ciclo.id]
-                                          : current.filter((id) => id !== ciclo.id),
-                                      })
-                                    }}
-                                  >
-                                    {ciclo.nome}
-                                  </DropdownMenuCheckboxItem>
-                                )
-                              })}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                                <Button
+                                  variant="outline"
+                                  aria-label="Selecionar Ciclos"
+                                  className={cn(
+                                    'w-full justify-between font-normal text-[16px]',
+                                    wizardErrors.ciclos && 'border-destructive',
+                                  )}
+                                >
+                                  Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
+                                {ciclosExperiencia.map((ciclo) => {
+                                  const isSelected = wizardData.ciclos_experiencia_ids.includes(
+                                    ciclo.id,
+                                  )
+                                  return (
+                                    <DropdownMenuCheckboxItem
+                                      key={ciclo.id}
+                                      checked={isSelected}
+                                      onCheckedChange={(checked) => {
+                                        const current = wizardData.ciclos_experiencia_ids
+                                        setWizardData({
+                                          ...wizardData,
+                                          ciclos_experiencia_ids: checked
+                                            ? [...current, ciclo.id]
+                                            : current.filter((id) => id !== ciclo.id),
+                                        })
+                                        if (wizardErrors.ciclos)
+                                          setWizardErrors({ ...wizardErrors, ciclos: '' })
+                                      }}
+                                    >
+                                      {ciclo.nome}
+                                    </DropdownMenuCheckboxItem>
+                                  )
+                                })}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                          <ErrorMsg message={wizardErrors.ciclos} />
+
                           {wizardData.ciclos_experiencia_ids.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-2">
+                            <div className="flex flex-wrap gap-2 mt-3">
                               {wizardData.ciclos_experiencia_ids.map((id) => {
                                 const c = ciclosExperiencia.find((x) => x.id === id)
                                 return c ? (
                                   <Badge
                                     key={id}
-                                    className="bg-[#f9c3ad]/30 text-[#ea5543] hover:bg-[#f9c3ad]/50 border-none font-medium"
+                                    className="bg-primary/10 text-primary hover:bg-primary/20 border-primary/20 font-medium px-2 py-1 text-sm"
                                   >
                                     {c.nome}
                                   </Badge>
@@ -1572,7 +1686,7 @@ export default function ColaboradoresTab() {
                   )}
                 </div>
               </div>
-              <DialogFooter className="p-6 pt-4 border-t border-[#f9c3ad]/30 bg-muted/10 shrink-0 flex justify-between items-center">
+              <DialogFooter className="p-6 pt-4 border-t border-border bg-muted/10 shrink-0 flex justify-between items-center">
                 <div>
                   <Button
                     variant="outline"
@@ -1580,7 +1694,7 @@ export default function ColaboradoresTab() {
                       wizardStep > 1 ? setWizardStep((s) => s - 1) : setIsDialogOpen(false)
                     }
                     disabled={saving}
-                    className="text-[#6b7280]"
+                    className="text-secondary-foreground border-border hover:bg-secondary/50 disabled:opacity-50 disabled:bg-muted"
                   >
                     {wizardStep > 1 ? 'Voltar' : 'Cancelar'}
                   </Button>
@@ -1590,7 +1704,7 @@ export default function ColaboradoresTab() {
                     <Button
                       onClick={handleNextWizardStep}
                       disabled={saving}
-                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-50 disabled:bg-muted disabled:text-muted-foreground"
                     >
                       Próximo
                     </Button>
@@ -1598,7 +1712,7 @@ export default function ColaboradoresTab() {
                     <Button
                       onClick={handleSaveWizard}
                       disabled={saving}
-                      className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-50 disabled:bg-muted disabled:text-muted-foreground"
                     >
                       {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                       Salvar Colaborador
