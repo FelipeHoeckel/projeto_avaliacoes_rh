@@ -8,23 +8,13 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Cabeçalho de autorização ausente.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
+    const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     const payload = await req.json()
-    const { table, record } = payload
+    const { type = 'INSERT', table, record, old_record } = payload
 
     if (!table || !record || !record.colaborador_id || !record.data_ingresso) {
       return new Response(
@@ -37,7 +27,7 @@ Deno.serve(async (req: Request) => {
     }
 
     console.log(
-      `Iniciando create-experience-evaluations com table=${table} colaborador_id=${record.colaborador_id}`,
+      `Iniciando create-experience-evaluations com type=${type} colaborador_id=${record.colaborador_id}`,
     )
 
     if (!record.necessita_experiencia) {
@@ -53,8 +43,10 @@ Deno.serve(async (req: Request) => {
       )
     }
 
+    console.log('Necessidade de experiência detectada')
+
     const ciclosIds = record.ciclos_experiencia_ids || []
-    console.log(`Necessidade de experiência detectada, ciclos=${ciclosIds.length}`)
+    console.log(`ciclos=${ciclosIds.length}`)
 
     if (!Array.isArray(ciclosIds) || ciclosIds.length === 0) {
       return new Response(
@@ -80,7 +72,7 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    console.log(`eh_gestor=${colaborador.eh_gestor}`)
+    console.log(`Colaborador encontrado: eh_gestor=${colaborador.eh_gestor}`)
 
     let criadas = 0
 
