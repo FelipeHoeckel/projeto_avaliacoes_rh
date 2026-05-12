@@ -201,7 +201,7 @@ export default function ColaboradoresTab() {
           historico_contratos(id, data_contratacao, data_desligamento, status),
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, ciclos_experiencia_ids, descritivos_funcao(id, nome, eh_cargo_gestao)),
           historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, ciclos_experiencia_ids, setores(id, nome)),
-          proximas_avaliacoes(proxima_data_avaliacao, status)
+          avaliacoes!avaliacoes_colaborador_id_fkey(data_limite, status, ciclo)
         `)
         .order('nome'),
       supabase
@@ -244,20 +244,18 @@ export default function ColaboradoresTab() {
         const activeSetor =
           sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
-        const rastreamentos = (c.proximas_avaliacoes || [])
-          .filter((r: any) => r.status === 'Pendente' && r.proxima_data_avaliacao)
-          .sort((a: any, b: any) =>
-            a.proxima_data_avaliacao.localeCompare(b.proxima_data_avaliacao),
-          )
+        const avaliacoesPendente = (c.avaliacoes || [])
+          .filter((r: any) => r.status === 'Pendente' && r.data_limite)
+          .sort((a: any, b: any) => a.data_limite.localeCompare(b.data_limite))
 
-        const nextEval = rastreamentos[0] || null
+        const nextEval = avaliacoesPendente[0] || null
 
         return {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
-          nextEvaluationDate: nextEval?.proxima_data_avaliacao || null,
-          nextEvaluationCycle: null,
+          nextEvaluationDate: nextEval?.data_limite || null,
+          nextEvaluationCycle: nextEval?.ciclo || null,
         }
       })
       setColaboradores(mapped)
