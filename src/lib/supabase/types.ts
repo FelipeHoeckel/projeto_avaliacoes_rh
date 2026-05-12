@@ -722,83 +722,6 @@ export type Database = {
           },
         ]
       }
-      permissoes_usuario: {
-        Row: {
-          created_at: string
-          funcionalidade: string
-          id: string
-          permissao: boolean
-          setor_id: string | null
-          usuario_id: string
-        }
-        Insert: {
-          created_at?: string
-          funcionalidade: string
-          id?: string
-          permissao?: boolean
-          setor_id?: string | null
-          usuario_id: string
-        }
-        Update: {
-          created_at?: string
-          funcionalidade?: string
-          id?: string
-          permissao?: boolean
-          setor_id?: string | null
-          usuario_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'permissoes_usuario_setor_id_fkey'
-            columns: ['setor_id']
-            isOneToOne: false
-            referencedRelation: 'setores'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'permissoes_usuario_usuario_id_fkey'
-            columns: ['usuario_id']
-            isOneToOne: false
-            referencedRelation: 'usuarios'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      proximas_avaliacoes: {
-        Row: {
-          colaborador_id: string
-          data_atualizacao: string
-          data_criacao: string
-          id: string
-          proxima_data_avaliacao: string
-          status: string
-        }
-        Insert: {
-          colaborador_id: string
-          data_atualizacao?: string
-          data_criacao?: string
-          id?: string
-          proxima_data_avaliacao: string
-          status?: string
-        }
-        Update: {
-          colaborador_id?: string
-          data_atualizacao?: string
-          data_criacao?: string
-          id?: string
-          proxima_data_avaliacao?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'proximas_avaliacoes_colaborador_id_fkey'
-            columns: ['colaborador_id']
-            isOneToOne: false
-            referencedRelation: 'colaboradores'
-            referencedColumns: ['id']
-          },
-        ]
-      }
       respostas_avaliacao: {
         Row: {
           avaliacao_id: string
@@ -1233,20 +1156,6 @@ export const Constants = {
 //   progresso: integer (not null, default: 0)
 //   data_limite: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
-// Table: permissoes_usuario
-//   id: uuid (not null, default: gen_random_uuid())
-//   usuario_id: uuid (not null)
-//   setor_id: uuid (nullable)
-//   funcionalidade: character varying (not null)
-//   permissao: boolean (not null, default: false)
-//   created_at: timestamp with time zone (not null, default: now())
-// Table: proximas_avaliacoes
-//   id: uuid (not null, default: gen_random_uuid())
-//   colaborador_id: uuid (not null)
-//   proxima_data_avaliacao: date (not null)
-//   status: character varying (not null, default: 'Pendente'::character varying)
-//   data_criacao: timestamp with time zone (not null, default: now())
-//   data_atualizacao: timestamp with time zone (not null, default: now())
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1327,14 +1236,6 @@ export const Constants = {
 //   FOREIGN KEY pdis_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY pdis_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY pdis_pkey: PRIMARY KEY (id)
-// Table: permissoes_usuario
-//   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
-//   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
-//   FOREIGN KEY permissoes_usuario_usuario_id_fkey: FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
-// Table: proximas_avaliacoes
-//   CHECK chk_proximas_avaliacoes_status: CHECK (((status)::text = ANY ((ARRAY['Pendente'::character varying, 'Concluído'::character varying, 'Cancelado'::character varying])::text[])))
-//   FOREIGN KEY proximas_avaliacoes_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
-//   PRIMARY KEY proximas_avaliacoes_pkey: PRIMARY KEY (id)
 // Table: respostas_avaliacao
 //   UNIQUE respostas_avaliacao_avaliacao_id_criterio_id_key: UNIQUE (avaliacao_id, criterio_id)
 //   FOREIGN KEY respostas_avaliacao_avaliacao_id_fkey: FOREIGN KEY (avaliacao_id) REFERENCES avaliacoes(id) ON DELETE CASCADE
@@ -1475,26 +1376,6 @@ export const Constants = {
 //   Policy "rls_pdis_select" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 //   Policy "rls_pdis_update" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
-// Table: permissoes_usuario
-//   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
-//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
-//   Policy "Admins deletam" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
-//   Policy "Admins inserem" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
-//   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
-// Table: proximas_avaliacoes
-//   Policy "Allow authenticated users to delete proximas_avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to insert proximas_avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: true
-//   Policy "Allow authenticated users to read proximas_avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
-//   Policy "Allow authenticated users to update proximas_avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
 // Table: respostas_avaliacao
@@ -1974,24 +1855,44 @@ export const Constants = {
 //   CREATE OR REPLACE FUNCTION public.trigger_update_gestor_id_setor()
 //    RETURNS trigger
 //    LANGUAGE plpgsql
+//    SECURITY DEFINER
 //   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
 //   BEGIN
 //     IF NEW.status = 'Ativo' THEN
-//       PERFORM
-//         net.http_post(
-//           url := current_setting('app.supabase_url') || '/functions/v1/update-gestor-id-setor',
-//           headers := jsonb_build_object(
-//             'Content-Type', 'application/json',
-//             'Authorization', 'Bearer ' || current_setting('app.supabase_service_role_key')
-//           ),
-//           body := jsonb_build_object(
-//             'type', TG_OP,
-//             'table', TG_TABLE_NAME,
-//             'record', row_to_json(NEW),
-//             'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE NULL END
-//           )
-//         );
+//       webhook_url := coalesce(
+//         current_setting('supabase.url', true),
+//         current_setting('app.settings.supabase_url', true),
+//         'http://localhost:54321'
+//       ) || '/functions/v1/update-gestor-id-setor';
+//
+//       headers_json := jsonb_build_object(
+//         'Content-Type', 'application/json',
+//         'Authorization', 'Bearer ' || coalesce(
+//           current_setting('supabase.service_role_key', true),
+//           current_setting('app.settings.service_role_key', true),
+//           'anon'
+//         )
+//       );
+//
+//       body_json := jsonb_build_object(
+//         'type', TG_OP,
+//         'table', TG_TABLE_NAME,
+//         'record', row_to_json(NEW),
+//         'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END
+//       );
+//
+//       BEGIN
+//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//       EXCEPTION WHEN OTHERS THEN
+//         RAISE NOTICE 'Falha ao chamar o webhook update-gestor-id-setor: %', SQLERRM;
+//       END;
 //     END IF;
+//
 //     RETURN NEW;
 //   END;
 //   $function$
@@ -2200,10 +2101,6 @@ export const Constants = {
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
-// Table: permissoes_usuario
-//   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
-// Table: proximas_avaliacoes
-//   trg_proximas_avaliacoes_data_atualizacao: CREATE TRIGGER trg_proximas_avaliacoes_data_atualizacao BEFORE UPDATE ON public.proximas_avaliacoes FOR EACH ROW EXECUTE FUNCTION update_proximas_avaliacoes_data_atualizacao()
 // Table: respostas_avaliacao
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
@@ -2254,11 +2151,6 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_colaborador ON public.notificacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_notificacoes_lida ON public.notificacoes USING btree (lida)
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
-// Table: permissoes_usuario
-//   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
-// Table: proximas_avaliacoes
-//   CREATE INDEX idx_proximas_avaliacoes_colaborador ON public.proximas_avaliacoes USING btree (colaborador_id)
-//   CREATE INDEX idx_proximas_avaliacoes_status ON public.proximas_avaliacoes USING btree (status)
 // Table: respostas_avaliacao
 //   CREATE INDEX idx_respostas_avaliacao_avaliacao ON public.respostas_avaliacao USING btree (avaliacao_id)
 //   CREATE INDEX idx_respostas_avaliacao_criterio ON public.respostas_avaliacao USING btree (criterio_id)
