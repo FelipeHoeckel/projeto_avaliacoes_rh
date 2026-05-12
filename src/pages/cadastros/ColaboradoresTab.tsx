@@ -534,83 +534,34 @@ export default function ColaboradoresTab() {
 
     setSaving(true)
 
-    const payloadColab = {
+    const payload = {
       nome: wizardData.nome.trim(),
       cpf: wizardData.cpf.replace(/\D/g, ''),
       email: wizardData.email.trim(),
       telefone: wizardData.telefone.replace(/\D/g, ''),
       eh_gestor: wizardData.eh_gestor,
+      data_inicio: wizardData.data_contratacao,
+      data_fim: wizardData.data_desligamento || undefined,
+      status: wizardData.status_contrato,
+      setor_id: wizardData.setor_id,
+      cargo_id: wizardData.cargo_id,
+      necessidade_experiencia: wizardData.necessita_experiencia,
+      ciclos_selecionados: wizardData.ciclos_experiencia_ids,
     }
 
-    const { data: colabData, error: colabError } = await supabase
-      .from('colaboradores')
-      .insert([payloadColab])
-      .select('id')
-      .single()
+    const { data, error } = await supabase.functions.invoke('create-colaborador-completo', {
+      body: payload,
+    })
 
-    if (colabError || !colabData) {
-      toast({ title: 'Erro', description: 'Falha ao salvar colaborador.', variant: 'destructive' })
+    if (error || data?.error) {
+      toast({
+        title: 'Erro',
+        description: error?.message || data?.error || 'Falha ao salvar colaborador.',
+        variant: 'destructive',
+      })
       setSaving(false)
       return
     }
-
-    const colabId = colabData.id
-
-    const payloadContract = {
-      colaborador_id: colabId,
-      data_contratacao: wizardData.data_contratacao,
-      data_desligamento: wizardData.data_desligamento || null,
-      status: wizardData.status_contrato,
-    }
-    await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_contratos', record: payloadContract },
-    })
-
-    const payloadSetor = {
-      colaborador_id: colabId,
-      setor_id: wizardData.setor_id,
-      data_ingresso: wizardData.data_contratacao,
-      status: 'Ativo',
-      necessita_experiencia: wizardData.necessita_experiencia,
-      atualiza_data_ciclo_recorrente: false,
-      ciclos_experiencia_ids: wizardData.necessita_experiencia
-        ? wizardData.ciclos_experiencia_ids
-        : [],
-    }
-    const { data: resSetor } = await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_setores', record: payloadSetor },
-    })
-    if (payloadSetor.necessita_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_setores', record: resSetor?.data || payloadSetor },
-      })
-    }
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_setores', record: resSetor?.data || payloadSetor },
-    })
-
-    const payloadCargo = {
-      colaborador_id: colabId,
-      descritivo_funcao_id: wizardData.cargo_id,
-      data_ingresso: wizardData.data_contratacao,
-      status: 'Ativo',
-      necessita_experiencia: wizardData.necessita_experiencia,
-      atualiza_data_ciclo_recorrente: false,
-      ciclos_experiencia_ids: wizardData.necessita_experiencia
-        ? wizardData.ciclos_experiencia_ids
-        : [],
-    }
-    const { data: resCargo } = await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_cargos', record: payloadCargo },
-    })
-    if (payloadCargo.necessita_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_cargos', record: resCargo?.data || payloadCargo },
-      })
-    }
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_cargos', record: resCargo?.data || payloadCargo },
-    })
 
     toast({ title: 'Sucesso', description: 'Colaborador cadastrado com sucesso.' })
     setIsDialogOpen(false)
