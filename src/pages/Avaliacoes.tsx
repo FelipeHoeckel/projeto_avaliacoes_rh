@@ -161,7 +161,7 @@ export default function Avaliacoes() {
           eh_gestor, 
           status,
           historico_contratos ( data_desligamento, data_contratacao ),
-          historico_setores ( setor_id, data_ingresso ),
+          historico_setores ( setor_id, data_ingresso, status ),
           historico_cargos ( descritivo_funcao_id, data_ingresso )
         `)
         .order('nome')
@@ -426,7 +426,8 @@ export default function Avaliacoes() {
 
     if (!colab) return null
 
-    const sortedSetores = (colab.historico_setores || []).sort(
+    const activeSetores = (colab.historico_setores || []).filter((hs: any) => hs.status === 'Ativo')
+    const sortedSetores = activeSetores.sort(
       (a: any, b: any) => new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
     )
     const latestSetorId = sortedSetores[0]?.setor_id
@@ -435,9 +436,18 @@ export default function Avaliacoes() {
       if (latestSetorId) {
         const setor = setores.find((s) => s.id === latestSetorId)
         if (setor?.setor_pai_id) {
-          const parentSetor = setores.find((s) => s.id === setor.setor_pai_id)
-          if (parentSetor?.gestor_id) {
-            gestorAtribuidoId = parentSetor.gestor_id
+          const parentManagers = colaboradores.filter(
+            (c) =>
+              c.eh_gestor &&
+              c.status === 'Ativo' &&
+              c.id !== colabId &&
+              c.historico_setores?.some(
+                (hs: any) => hs.setor_id === setor.setor_pai_id && hs.status === 'Ativo',
+              ),
+          )
+
+          if (parentManagers.length > 0) {
+            gestorAtribuidoId = parentManagers[0].id
           }
         }
       }
@@ -447,10 +457,21 @@ export default function Avaliacoes() {
         while (currentSetorId && !gestorAtribuidoId) {
           const setor = setores.find((s) => s.id === currentSetorId)
           if (setor) {
-            if (setor.gestor_id && setor.gestor_id !== colabId) {
-              gestorAtribuidoId = setor.gestor_id
+            const sectorManagers = colaboradores.filter(
+              (c) =>
+                c.eh_gestor &&
+                c.status === 'Ativo' &&
+                c.id !== colabId &&
+                c.historico_setores?.some(
+                  (hs: any) => hs.setor_id === currentSetorId && hs.status === 'Ativo',
+                ),
+            )
+
+            if (sectorManagers.length > 0) {
+              gestorAtribuidoId = sectorManagers[0].id
               break
             }
+
             currentSetorId = setor.setor_pai_id
           } else {
             break
@@ -459,6 +480,13 @@ export default function Avaliacoes() {
       }
     }
     return gestorAtribuidoId
+  }
+
+  const getAvaliadorName = (colabId: string) => {
+    const gestorId = getGestorForColaborador(colabId)
+    if (!gestorId) return '-'
+    const gestor = colaboradores.find((c) => c.id === gestorId)
+    return gestor?.nome || '-'
   }
 
   const handleCreateEvaluation = async () => {
@@ -1097,7 +1125,7 @@ export default function Avaliacoes() {
                     >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
                       <TableCell className="text-muted-foreground">
-                        {av.gestor?.nome || '-'}
+                        {getAvaliadorName(av.colaborador_id)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
@@ -1403,7 +1431,9 @@ export default function Avaliacoes() {
                   <span className="flex items-center gap-1">
                     Avaliador:{' '}
                     <strong className="text-slate-700">
-                      {selectedAvaliacao?.gestor?.nome || 'N/A'}
+                      {selectedAvaliacao
+                        ? getAvaliadorName(selectedAvaliacao.colaborador_id)
+                        : 'N/A'}
                     </strong>
                   </span>
                   <span className="text-slate-300 hidden sm:inline">|</span>

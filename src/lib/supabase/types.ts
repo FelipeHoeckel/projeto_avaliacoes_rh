@@ -1673,6 +1673,84 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION native_assign_gestor_to_setor()
+//   CREATE OR REPLACE FUNCTION public.native_assign_gestor_to_setor()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_eh_gestor boolean;
+//       v_status_colab character varying;
+//       v_old_eh_gestor boolean;
+//       v_old_status_colab character varying;
+//   BEGIN
+//       -- Check if it's an active sector record
+//       IF NEW.status = 'Ativo' THEN
+//           -- Get the collaborator's role
+//           SELECT eh_gestor, status INTO v_eh_gestor, v_status_colab
+//           FROM public.colaboradores
+//           WHERE id = NEW.colaborador_id;
+//
+//           IF v_eh_gestor = true AND v_status_colab = 'Ativo' THEN
+//               -- Set the gestor_id for the sector
+//               UPDATE public.setores SET gestor_id = NEW.colaborador_id WHERE id = NEW.setor_id;
+//           END IF;
+//       END IF;
+//
+//       -- If UPDATE and the collaborator changed (very rare but possible)
+//       IF TG_OP = 'UPDATE' AND OLD.colaborador_id IS DISTINCT FROM NEW.colaborador_id THEN
+//           SELECT eh_gestor, status INTO v_old_eh_gestor, v_old_status_colab
+//           FROM public.colaboradores
+//           WHERE id = OLD.colaborador_id;
+//
+//           IF v_old_eh_gestor = true AND v_old_status_colab = 'Ativo' THEN
+//               -- Remove if they were the gestor
+//               UPDATE public.setores SET gestor_id = NULL
+//               WHERE id = OLD.setor_id AND gestor_id = OLD.colaborador_id;
+//           END IF;
+//       END IF;
+//
+//       RETURN NEW;
+//   END;
+//   $function$
+//
+// FUNCTION native_update_gestor_id_setor()
+//   CREATE OR REPLACE FUNCTION public.native_update_gestor_id_setor()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_setor_id uuid;
+//   BEGIN
+//       -- If they lost the gestor role, remove them from sectors
+//       IF TG_OP = 'UPDATE' AND OLD.eh_gestor = true AND NEW.eh_gestor = false THEN
+//           UPDATE public.setores SET gestor_id = NULL WHERE gestor_id = NEW.id;
+//       END IF;
+//
+//       -- If they gained the gestor role (or were just inserted as a gestor)
+//       IF NEW.eh_gestor = true AND NEW.status = 'Ativo' THEN
+//           -- Find their active sector
+//           SELECT setor_id INTO v_setor_id
+//           FROM public.historico_setores
+//           WHERE colaborador_id = NEW.id AND status = 'Ativo'
+//           ORDER BY created_at DESC LIMIT 1;
+//
+//           IF v_setor_id IS NOT NULL THEN
+//               UPDATE public.setores SET gestor_id = NEW.id WHERE id = v_setor_id;
+//           END IF;
+//       END IF;
+//
+//       -- If they were deactivated
+//       IF TG_OP = 'UPDATE' AND OLD.status = 'Ativo' AND NEW.status != 'Ativo' THEN
+//           UPDATE public.setores SET gestor_id = NULL WHERE gestor_id = NEW.id;
+//       END IF;
+//
+//       RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_assign_gestor_to_setor_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_assign_gestor_to_setor_webhook()
 //    RETURNS trigger
@@ -1980,7 +2058,7 @@ export const Constants = {
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
-//   trigger_update_gestor_id_setor_insert_update: CREATE TRIGGER trigger_update_gestor_id_setor_insert_update AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_update_gestor_id_setor()
+//   trg_native_update_gestor_id_setor: CREATE TRIGGER trg_native_update_gestor_id_setor AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION native_update_gestor_id_setor()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: dimensoes_avaliacao
@@ -1991,10 +2069,10 @@ export const Constants = {
 // Table: historico_contratos
 //   trg_audit_historico_contratos: CREATE TRIGGER trg_audit_historico_contratos AFTER INSERT OR DELETE OR UPDATE ON public.historico_contratos FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: historico_setores
-//   trg_assign_gestor_to_setor: CREATE TRIGGER trg_assign_gestor_to_setor AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_assign_gestor_to_setor_webhook()
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
+//   trg_native_assign_gestor_to_setor: CREATE TRIGGER trg_native_assign_gestor_to_setor AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION native_assign_gestor_to_setor()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: respostas_avaliacao

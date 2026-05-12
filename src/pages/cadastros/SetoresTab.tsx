@@ -81,10 +81,21 @@ export default function SetoresTab() {
   const fetchSectors = async () => {
     setLoading(true)
 
-    const { data: resSectors, error } = await supabase
-      .from('setores')
-      .select('*, gestor:colaboradores(nome)')
-      .order('nome')
+    const { data: resSectors, error } = await supabase.from('setores').select('*').order('nome')
+
+    const { data: gestoresAtivos } = await supabase
+      .from('historico_setores')
+      .select('setor_id, colaboradores!inner(nome, eh_gestor, status)')
+      .eq('status', 'Ativo')
+      .eq('colaboradores.eh_gestor', true)
+      .eq('colaboradores.status', 'Ativo')
+
+    const gestoresMap: Record<string, string> = {}
+    gestoresAtivos?.forEach((g: any) => {
+      if (g.colaboradores) {
+        gestoresMap[g.setor_id] = g.colaboradores.nome
+      }
+    })
 
     if (error) {
       toast({
@@ -93,7 +104,12 @@ export default function SetoresTab() {
         variant: 'destructive',
       })
     } else {
-      setSectors(resSectors || [])
+      const mappedSectors =
+        resSectors?.map((s) => ({
+          ...s,
+          gestor: { nome: gestoresMap[s.id] || '-' },
+        })) || []
+      setSectors(mappedSectors)
     }
     setLoading(false)
   }
