@@ -36,6 +36,8 @@ Deno.serve(async (req: Request) => {
       atualizar_data_base_recorrente,
     } = body
 
+    console.log(`Iniciando update-setor-cargo-colaborador com colaborador_id=${colaborador_id}`)
+
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
         status: 400,
@@ -121,7 +123,8 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const todayObj = new Date()
+    const today = todayObj.toISOString().split('T')[0]
     let hsData = null
     let hcData = null
 
@@ -177,6 +180,42 @@ Deno.serve(async (req: Request) => {
       hcData = inserted
     }
 
+    if (atualizar_data_base_recorrente) {
+      console.log('Recalculando data_limite com base em data_mudanca')
+      const data_base = todayObj
+
+      if (ciclos_selecionados && Array.isArray(ciclos_selecionados)) {
+        for (const ciclo_id of ciclos_selecionados) {
+          const { data: ciclo } = await supabase
+            .from('ciclos_avaliacao')
+            .select('nome, dias')
+            .eq('id', ciclo_id)
+            .single()
+
+          if (ciclo && typeof ciclo.dias === 'number') {
+            const dataLimite = new Date(data_base)
+            dataLimite.setUTCDate(dataLimite.getUTCDate() + ciclo.dias)
+            const dataLimiteStr = dataLimite.toISOString().split('T')[0]
+
+            console.log(`Ciclo ${ciclo_id} data_limite=${dataLimiteStr}`)
+
+            await supabase
+              .from('avaliacoes')
+              .update({ data_limite: dataLimiteStr, data_vencimento: dataLimiteStr })
+              .eq('colaborador_id', colaborador_id)
+              .eq('ciclo', ciclo.nome)
+              .eq('status', 'Pendente')
+          }
+        }
+      }
+    } else {
+      console.log('Mantendo data_limite anterior')
+    }
+
+    await supabase.functions.invoke('update-proxima-avaliacao', {
+      body: { colaborador_id },
+    })
+
     if (necessidade_experiencia) {
       if (hsData) {
         await supabase.functions.invoke('create-experience-evaluations', {
@@ -200,10 +239,6 @@ Deno.serve(async (req: Request) => {
         body: { table: 'historico_cargos', record: hcData },
       })
     }
-
-    await supabase.functions.invoke('update-proxima-avaliacao', {
-      body: { colaborador_id },
-    })
 
     return new Response(
       JSON.stringify({ data: { message: 'Atualização concluída com sucesso.' } }),
