@@ -454,7 +454,11 @@ export default function ColaboradoresTab() {
 
     if (wizardData.id) {
       const currentCargo = cargos.find((c) => c.id === wizardData.cargo_id)
-      if (currentCargo && currentCargo.eh_cargo_gestao !== wizardData.eh_gestor) {
+      if (
+        currentCargo &&
+        currentCargo.eh_cargo_gestao !== wizardData.eh_gestor &&
+        !wizardData.novo_cargo_id
+      ) {
         setSaving(false)
         setWizardStep(4)
         setWizardErrors({
@@ -463,57 +467,37 @@ export default function ColaboradoresTab() {
         return
       }
 
-      const { error: colabErr } = await supabase
-        .from('colaboradores')
-        .update({
-          nome: wizardData.nome.trim(),
-          email: wizardData.email.trim() || null,
-          telefone: wizardData.telefone.replace(/\D/g, '') || null,
-          eh_gestor: wizardData.eh_gestor,
-        })
-        .eq('id', wizardData.id)
+      const payload = {
+        colaborador_id: wizardData.id,
+        nome: wizardData.nome.trim(),
+        cpf: wizardData.cpf.replace(/\D/g, ''),
+        email: wizardData.email.trim() || null,
+        telefone: wizardData.telefone.replace(/\D/g, '') || null,
+        eh_gestor: wizardData.eh_gestor,
+        data_fim: wizardData.data_desligamento || undefined,
+        status: wizardData.status_contrato,
+        novo_setor_id: wizardData.novo_setor_id || undefined,
+        novo_cargo_id: wizardData.novo_cargo_id || undefined,
+        necessidade_experiencia: wizardData.necessita_experiencia,
+        ciclos_selecionados: wizardData.necessita_experiencia
+          ? wizardData.ciclos_experiencia_ids
+          : [],
+        atualizar_data_base_recorrente: false,
+      }
 
-      if (colabErr) {
+      const { data, error } = await supabase.functions.invoke('update-colaborador-completo', {
+        body: payload,
+      })
+
+      if (error || data?.error) {
         toast({
           title: 'Erro',
-          description: 'Falha ao atualizar colaborador.',
+          description: error?.message || data?.error || 'Falha ao atualizar colaborador.',
           variant: 'destructive',
         })
         setSaving(false)
         return
       }
-
-      if (wizardData.contract_id) {
-        await supabase
-          .from('historico_contratos')
-          .update({
-            data_desligamento: wizardData.data_desligamento || null,
-            status: wizardData.status_contrato,
-          })
-          .eq('id', wizardData.contract_id)
-      }
-
-      await supabase
-        .from('historico_setores')
-        .update({
-          necessita_experiencia: wizardData.necessita_experiencia,
-          ciclos_experiencia_ids: wizardData.necessita_experiencia
-            ? wizardData.ciclos_experiencia_ids
-            : [],
-        })
-        .eq('colaborador_id', wizardData.id)
-        .eq('status', 'Ativo')
-
-      await supabase
-        .from('historico_cargos')
-        .update({
-          necessita_experiencia: wizardData.necessita_experiencia,
-          ciclos_experiencia_ids: wizardData.necessita_experiencia
-            ? wizardData.ciclos_experiencia_ids
-            : [],
-        })
-        .eq('colaborador_id', wizardData.id)
-        .eq('status', 'Ativo')
 
       toast({ title: 'Sucesso', description: 'Colaborador atualizado com sucesso.' })
       setIsDialogOpen(false)
