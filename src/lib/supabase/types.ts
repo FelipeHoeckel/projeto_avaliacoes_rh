@@ -1970,6 +1970,32 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_update_gestor_id_setor()
+//   CREATE OR REPLACE FUNCTION public.trigger_update_gestor_id_setor()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   BEGIN
+//     IF NEW.status = 'Ativo' THEN
+//       PERFORM
+//         net.http_post(
+//           url := current_setting('app.supabase_url') || '/functions/v1/update-gestor-id-setor',
+//           headers := jsonb_build_object(
+//             'Content-Type', 'application/json',
+//             'Authorization', 'Bearer ' || current_setting('app.supabase_service_role_key')
+//           ),
+//           body := jsonb_build_object(
+//             'type', TG_OP,
+//             'table', TG_TABLE_NAME,
+//             'record', row_to_json(NEW),
+//             'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE NULL END
+//           )
+//         );
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_update_proxima_avaliacao_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao_webhook()
 //    RETURNS trigger
@@ -2157,6 +2183,7 @@ export const Constants = {
 //   trg_update_proxima_avaliacao_update: CREATE TRIGGER trg_update_proxima_avaliacao_update AFTER UPDATE OF status, data_vencimento ON public.avaliacoes FOR EACH ROW WHEN ((((old.status)::text IS DISTINCT FROM (new.status)::text) OR (old.data_vencimento IS DISTINCT FROM new.data_vencimento))) EXECUTE FUNCTION trigger_update_proxima_avaliacao_webhook()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+//   trigger_update_gestor_id_setor_insert_update: CREATE TRIGGER trigger_update_gestor_id_setor_insert_update AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION trigger_update_gestor_id_setor()
 // Table: criterios_avaliacao_colaborador
 //   trg_audit_criterios_avaliacao_colaborador: CREATE TRIGGER trg_audit_criterios_avaliacao_colaborador AFTER INSERT OR DELETE OR UPDATE ON public.criterios_avaliacao_colaborador FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: descritivos_funcao

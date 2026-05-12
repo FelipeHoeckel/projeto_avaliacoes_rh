@@ -31,6 +31,7 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     const authHeader = req.headers.get('Authorization')
 
     if (!authHeader) {
@@ -53,122 +54,108 @@ Deno.serve(async (req: Request) => {
       cpf,
       email,
       telefone,
+      data_contratacao,
       eh_gestor,
+      setor_id,
+      cargo_id,
+
+      // Fallbacks para manter compatibilidade com front-end (criação completa com etapas de ciclo)
       data_inicio,
       data_fim,
       status,
-      setor_id,
-      cargo_id,
       necessidade_experiencia,
       ciclos_selecionados,
     } = body
 
-    // 1. Validar campos obrigatórios
-    if (!nome || !cpf || !email || !telefone || !data_inicio || !setor_id || !cargo_id) {
-      return new Response(
-        JSON.stringify({ error: 'Todos os campos obrigatórios devem ser preenchidos.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
+    const dataIngresso = data_contratacao || data_inicio
+    const isGestor = eh_gestor === true || eh_gestor === 'true'
+
+    console.log(`Iniciando create-colaborador-completo com nome=${nome} eh_gestor=${isGestor}`)
+
+    // 2. Validar campos obrigatorios. Se invalido: Log "Validacao falhou: [campo]" e retornar erro 400.
+    if (!nome) {
+      console.log('Validacao falhou: nome')
+      return new Response(JSON.stringify({ error: 'O campo nome é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!cpf) {
+      console.log('Validacao falhou: cpf')
+      return new Response(JSON.stringify({ error: 'O campo cpf é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!email) {
+      console.log('Validacao falhou: email')
+      return new Response(JSON.stringify({ error: 'O campo email é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!telefone) {
+      console.log('Validacao falhou: telefone')
+      return new Response(JSON.stringify({ error: 'O campo telefone é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!dataIngresso) {
+      console.log('Validacao falhou: data_contratacao')
+      return new Response(JSON.stringify({ error: 'O campo data_contratacao é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!setor_id) {
+      console.log('Validacao falhou: setor_id')
+      return new Response(JSON.stringify({ error: 'O campo setor_id é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!cargo_id) {
+      console.log('Validacao falhou: cargo_id')
+      return new Response(JSON.stringify({ error: 'O campo cargo_id é obrigatório.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     const rawCpf = cpf.replace(/\D/g, '')
-
-    // 2. Validar formato CPF
     if (!isValidCPF(rawCpf)) {
+      console.log('Validacao falhou: cpf invalido')
       return new Response(JSON.stringify({ error: 'CPF inválido.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    // 3. Validar formato e-mail
     if (!isValidEmail(email)) {
+      console.log('Validacao falhou: email invalido')
       return new Response(JSON.stringify({ error: 'E-mail com formato inválido.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    // 4. Validar que data_fim >= data_inicio
-    if (data_fim && new Date(data_fim) < new Date(data_inicio)) {
-      return new Response(
-        JSON.stringify({ error: 'A data de fim não pode ser anterior à data de início.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    // 5. Validar necessidade de experiência
-    if (necessidade_experiencia && (!ciclos_selecionados || ciclos_selecionados.length === 0)) {
-      return new Response(
-        JSON.stringify({ error: 'Selecione pelo menos um ciclo de experiência.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    // 6. Validar Setor
-    const { data: setor, error: setorErr } = await supabase
-      .from('setores')
-      .select('id, ativo')
-      .eq('id', setor_id)
-      .single()
-    if (setorErr || !setor || !setor.ativo) {
-      return new Response(JSON.stringify({ error: 'Setor inválido ou inativo.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    // 7. Validar Cargo
-    const { data: cargo, error: cargoErr } = await supabase
-      .from('descritivos_funcao')
-      .select('id, ativo, eh_cargo_gestao')
-      .eq('id', cargo_id)
-      .single()
-    if (cargoErr || !cargo || !cargo.ativo) {
-      return new Response(JSON.stringify({ error: 'Cargo inválido ou inativo.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    if (cargo.eh_cargo_gestao !== eh_gestor) {
-      return new Response(
-        JSON.stringify({
-          error: 'Incompatibilidade: a opção "É Gestor" não corresponde ao cargo selecionado.',
-        }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    // Verificar se CPF já existe
     const { data: existingCpf } = await supabase
       .from('colaboradores')
       .select('id')
       .eq('cpf', rawCpf)
       .maybeSingle()
     if (existingCpf) {
+      console.log('Validacao falhou: cpf duplicado')
       return new Response(
         JSON.stringify({ error: 'Já existe um colaborador cadastrado com este CPF.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
-    // 1. Inserir em colaboradores
+    console.log('Campos validados com sucesso')
+
+    // 4. Criar colaborador em "colaboradores"
     const { data: colab, error: colabError } = await supabase
       .from('colaboradores')
       .insert({
@@ -176,7 +163,7 @@ Deno.serve(async (req: Request) => {
         cpf: rawCpf,
         email: email.trim(),
         telefone: telefone.replace(/\D/g, ''),
-        eh_gestor,
+        eh_gestor: isGestor,
         status: 'Ativo',
       })
       .select('id')
@@ -186,22 +173,26 @@ Deno.serve(async (req: Request) => {
       throw new Error('Falha ao inserir colaborador: ' + (colabError?.message || ''))
     }
 
-    const colabId = colab.id
+    const colaborador_id = colab.id
 
-    // 2. Inserir em historico_contratos
+    console.log(`Colaborador criado com sucesso: colaborador_id=${colaborador_id}`)
+
+    // Tabela dependente: histórico de contratos
     const { error: contratoErr } = await supabase.from('historico_contratos').insert({
-      colaborador_id: colabId,
-      data_contratacao: data_inicio,
+      colaborador_id,
+      data_contratacao: dataIngresso,
       data_desligamento: data_fim || null,
       status: status || 'Ativo',
     })
     if (contratoErr) throw new Error('Falha ao inserir contrato: ' + contratoErr.message)
 
-    // 3. Inserir em historico_setores
+    console.log(`Inserindo em historico_setores com setor_id=${setor_id}`)
+
+    // 7. Inserir em historico_setores
     const payloadSetor = {
-      colaborador_id: colabId,
+      colaborador_id,
       setor_id,
-      data_ingresso: data_inicio,
+      data_ingresso: dataIngresso,
       status: 'Ativo',
       necessita_experiencia: necessidade_experiencia || false,
       ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
@@ -213,11 +204,15 @@ Deno.serve(async (req: Request) => {
       .single()
     if (hsErr) throw new Error('Falha ao vincular setor: ' + hsErr.message)
 
-    // 4. Inserir em historico_cargos
+    console.log('Registro em historico_setores criado com sucesso')
+
+    console.log(`Inserindo em historico_cargos com cargo_id=${cargo_id}`)
+
+    // 10. Inserir em historico_cargos
     const payloadCargo = {
-      colaborador_id: colabId,
+      colaborador_id,
       descritivo_funcao_id: cargo_id,
-      data_ingresso: data_inicio,
+      data_ingresso: dataIngresso,
       status: 'Ativo',
       necessita_experiencia: necessidade_experiencia || false,
       ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
@@ -229,37 +224,87 @@ Deno.serve(async (req: Request) => {
       .single()
     if (hcErr) throw new Error('Falha ao vincular cargo: ' + hcErr.message)
 
-    // 7. Chamar Edge Functions complementares
-    if (necessidade_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_setores', record: hsData },
-      })
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_cargos', record: hcData },
-      })
+    console.log('Registro em historico_cargos criado com sucesso')
+
+    // 12. Se eh_gestor = true, chamar update-gestor-id-setor
+    if (isGestor) {
+      console.log('Colaborador é gestor, chamando update-gestor-id-setor')
+
+      const payloadGestor = {
+        type: 'INSERT',
+        table: 'colaboradores',
+        record: {
+          id: colaborador_id,
+          eh_gestor: true,
+          status: 'Ativo',
+        },
+      }
+
+      try {
+        const responseGestor = await fetch(`${supabaseUrl}/functions/v1/update-gestor-id-setor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${supabaseServiceKey}`,
+          },
+          body: JSON.stringify(payloadGestor),
+        })
+
+        if (!responseGestor.ok) {
+          console.error('Erro na resposta de update-gestor-id-setor: ', await responseGestor.text())
+        } else {
+          console.log('update-gestor-id-setor retornou com sucesso')
+        }
+      } catch (fetchErr) {
+        console.error('Falha ao invocar update-gestor-id-setor via fetch:', fetchErr)
+      }
     }
 
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_setores', record: hsData },
-    })
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_cargos', record: hcData },
-    })
+    console.log(`Colaborador criado com sucesso: colaborador_id=${colaborador_id}`)
 
-    // 6. Chamar update-proxima-avaliacao
-    await supabase.functions.invoke('update-proxima-avaliacao', {
-      body: { record: colab },
-    })
+    // Integrações complementares
+    if (necessidade_experiencia) {
+      await supabase.functions
+        .invoke('create-experience-evaluations', {
+          body: { table: 'historico_setores', record: hsData },
+        })
+        .catch((e) => console.error(e))
+      await supabase.functions
+        .invoke('create-experience-evaluations', {
+          body: { table: 'historico_cargos', record: hcData },
+        })
+        .catch((e) => console.error(e))
+    }
 
-    return new Response(JSON.stringify({ data: { colaborador_id: colabId } }), {
+    await supabase.functions
+      .invoke('create-recurrent-evaluations', {
+        body: { table: 'historico_setores', record: hsData },
+      })
+      .catch((e) => console.error(e))
+    await supabase.functions
+      .invoke('create-recurrent-evaluations', {
+        body: { table: 'historico_cargos', record: hcData },
+      })
+      .catch((e) => console.error(e))
+
+    await supabase.functions
+      .invoke('update-proxima-avaliacao', {
+        body: { record: { id: colaborador_id } },
+      })
+      .catch((e) => console.error(e))
+
+    return new Response(JSON.stringify({ data: { colaborador_id } }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err: any) {
-    console.error('Erro na criação do colaborador completo:', err)
-    return new Response(JSON.stringify({ error: err.message || 'Ocorreu um erro interno.' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    console.error('Erro COMPLETO:', err)
+    return new Response(
+      JSON.stringify({ error: err.message || 'Ocorreu um erro interno ao criar colaborador.' }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    )
   }
 })
