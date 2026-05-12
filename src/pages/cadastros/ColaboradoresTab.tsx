@@ -193,348 +193,6 @@ function ErrorMsg({ message }: { message?: string }) {
     <div className="flex items-center gap-1.5 text-destructive mt-1 text-sm animate-in fade-in slide-in-from-top-1">
       <AlertCircle className="w-4 h-4 shrink-0" />
       <span>{message}</span>
-      {/* Modal Mudar Setor */}
-      <Dialog open={isMudarSetorOpen} onOpenChange={(open) => !saving && setIsMudarSetorOpen(open)}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              Mudar Setor e Cargo
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>
-                Novo Setor <span className="text-destructive">*</span>
-              </Label>
-              <Select
-                value={mudarSetorData.setor_id}
-                onValueChange={(v) => setMudarSetorData({ ...mudarSetorData, setor_id: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione o novo setor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {setores.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>
-                Novo Cargo <span className="text-destructive">*</span>
-              </Label>
-              <Select
-                value={mudarSetorData.cargo_id}
-                onValueChange={(v) => setMudarSetorData({ ...mudarSetorData, cargo_id: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione o novo cargo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cargos
-                    .filter((c) => c.eh_cargo_gestao === formData.eh_gestor)
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                  {cargos.filter((c) => c.eh_cargo_gestao === formData.eh_gestor).length === 0 && (
-                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                      Nenhum cargo disponível.
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-4 py-2 border-t mt-2">
-              <div className="flex items-start space-x-3">
-                <Switch
-                  id="mud_setor_nec_exp"
-                  checked={mudarSetorData.necessita_experiencia}
-                  onCheckedChange={(c) =>
-                    setMudarSetorData({
-                      ...mudarSetorData,
-                      necessita_experiencia: c,
-                      ciclos_experiencia_ids: c ? mudarSetorData.ciclos_experiencia_ids : [],
-                    })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
-                />
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_setor_nec_exp" className="cursor-pointer font-medium">
-                    Necessita Experiência
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Adiciona avaliações de experiência ao novo vínculo.
-                  </p>
-                </div>
-              </div>
-
-              {mudarSetorData.necessita_experiencia && (
-                <div className="w-full space-y-2 pl-1">
-                  <Label>
-                    Ciclos de Experiência <span className="text-destructive">*</span>
-                  </Label>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
-                      >
-                        Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
-                      {ciclosExperiencia.map((ciclo) => {
-                        const isSelected = mudarSetorData.ciclos_experiencia_ids.includes(ciclo.id)
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={ciclo.id}
-                            checked={isSelected}
-                            onCheckedChange={(checked) => {
-                              const current = mudarSetorData.ciclos_experiencia_ids
-                              setMudarSetorData({
-                                ...mudarSetorData,
-                                ciclos_experiencia_ids: checked
-                                  ? [...current, ciclo.id]
-                                  : current.filter((id) => id !== ciclo.id),
-                              })
-                            }}
-                          >
-                            {ciclo.nome}
-                          </DropdownMenuCheckboxItem>
-                        )
-                      })}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-
-                  {mudarSetorData.ciclos_experiencia_ids.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {mudarSetorData.ciclos_experiencia_ids.map((id) => {
-                        const c = ciclosExperiencia.find((x) => x.id === id)
-                        return c ? (
-                          <Badge
-                            key={id}
-                            variant="secondary"
-                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
-                          >
-                            {c.nome}
-                          </Badge>
-                        ) : null
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-start space-x-3 mt-2">
-                <Switch
-                  id="mud_setor_data_base"
-                  checked={mudarSetorData.atualiza_data_ciclo_recorrente}
-                  onCheckedChange={(c) =>
-                    setMudarSetorData({ ...mudarSetorData, atualiza_data_ciclo_recorrente: c })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
-                />
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_setor_data_base" className="cursor-pointer font-medium">
-                    Atualizar Data Base Recorrente
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Opcional. Reinicia a contagem de ciclos recorrentes usando a data de hoje como
-                    base.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsMudarSetorOpen(false)}
-              disabled={saving}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleMudarSetor}
-              disabled={saving}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-            >
-              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Confirmar Mudança
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal Mudar Cargo */}
-      <Dialog open={isMudarCargoOpen} onOpenChange={(open) => !saving && setIsMudarCargoOpen(open)}>
-        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
-              Mudar Cargo
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>
-                Novo Cargo <span className="text-destructive">*</span>
-              </Label>
-              <Select
-                value={mudarCargoData.cargo_id}
-                onValueChange={(v) => setMudarCargoData({ ...mudarCargoData, cargo_id: v })}
-              >
-                <SelectTrigger className="focus:ring-[#ea5543]">
-                  <SelectValue placeholder="Selecione o novo cargo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cargos
-                    .filter((c) => c.eh_cargo_gestao === formData.eh_gestor)
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                  {cargos.filter((c) => c.eh_cargo_gestao === formData.eh_gestor).length === 0 && (
-                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
-                      Nenhum cargo disponível.
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-4 py-2 border-t mt-2">
-              <div className="flex items-start space-x-3">
-                <Switch
-                  id="mud_cargo_nec_exp"
-                  checked={mudarCargoData.necessita_experiencia}
-                  onCheckedChange={(c) =>
-                    setMudarCargoData({
-                      ...mudarCargoData,
-                      necessita_experiencia: c,
-                      ciclos_experiencia_ids: c ? mudarCargoData.ciclos_experiencia_ids : [],
-                    })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
-                />
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_cargo_nec_exp" className="cursor-pointer font-medium">
-                    Necessita Experiência
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Adiciona avaliações de experiência ao novo vínculo.
-                  </p>
-                </div>
-              </div>
-
-              {mudarCargoData.necessita_experiencia && (
-                <div className="w-full space-y-2 pl-1">
-                  <Label>
-                    Ciclos de Experiência <span className="text-destructive">*</span>
-                  </Label>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
-                      >
-                        Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
-                      {ciclosExperiencia.map((ciclo) => {
-                        const isSelected = mudarCargoData.ciclos_experiencia_ids.includes(ciclo.id)
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={ciclo.id}
-                            checked={isSelected}
-                            onCheckedChange={(checked) => {
-                              const current = mudarCargoData.ciclos_experiencia_ids
-                              setMudarCargoData({
-                                ...mudarCargoData,
-                                ciclos_experiencia_ids: checked
-                                  ? [...current, ciclo.id]
-                                  : current.filter((id) => id !== ciclo.id),
-                              })
-                            }}
-                          >
-                            {ciclo.nome}
-                          </DropdownMenuCheckboxItem>
-                        )
-                      })}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-
-                  {mudarCargoData.ciclos_experiencia_ids.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {mudarCargoData.ciclos_experiencia_ids.map((id) => {
-                        const c = ciclosExperiencia.find((x) => x.id === id)
-                        return c ? (
-                          <Badge
-                            key={id}
-                            variant="secondary"
-                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
-                          >
-                            {c.nome}
-                          </Badge>
-                        ) : null
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-start space-x-3 mt-2">
-                <Switch
-                  id="mud_cargo_data_base"
-                  checked={mudarCargoData.atualiza_data_ciclo_recorrente}
-                  onCheckedChange={(c) =>
-                    setMudarCargoData({ ...mudarCargoData, atualiza_data_ciclo_recorrente: c })
-                  }
-                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
-                />
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="mud_cargo_data_base" className="cursor-pointer font-medium">
-                    Atualizar Data Base Recorrente
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Opcional. Reinicia a contagem de ciclos recorrentes usando a data de hoje como
-                    base.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsMudarCargoOpen(false)}
-              disabled={saving}
-              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleMudarCargo}
-              disabled={saving}
-              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-            >
-              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Confirmar Mudança
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
@@ -3445,6 +3103,349 @@ export default function ColaboradoresTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal Mudar Setor */}
+      <Dialog open={isMudarSetorOpen} onOpenChange={(open) => !saving && setIsMudarSetorOpen(open)}>
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              Mudar Setor e Cargo
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Novo Setor <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={mudarSetorData.setor_id}
+                onValueChange={(v) => setMudarSetorData({ ...mudarSetorData, setor_id: v })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione o novo setor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {setores.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>
+                Novo Cargo <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={mudarSetorData.cargo_id}
+                onValueChange={(v) => setMudarSetorData({ ...mudarSetorData, cargo_id: v })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione o novo cargo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cargos
+                    .filter((c) => c.eh_cargo_gestao === formData.eh_gestor)
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome}
+                      </SelectItem>
+                    ))}
+                  {cargos.filter((c) => c.eh_cargo_gestao === formData.eh_gestor).length === 0 && (
+                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                      Nenhum cargo disponível.
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-4 py-2 border-t mt-2">
+              <div className="flex items-start space-x-3">
+                <Switch
+                  id="mud_setor_nec_exp"
+                  checked={mudarSetorData.necessita_experiencia}
+                  onCheckedChange={(c) =>
+                    setMudarSetorData({
+                      ...mudarSetorData,
+                      necessita_experiencia: c,
+                      ciclos_experiencia_ids: c ? mudarSetorData.ciclos_experiencia_ids : [],
+                    })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="mud_setor_nec_exp" className="cursor-pointer font-medium">
+                    Necessita Experiência
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Adiciona avaliações de experiência ao novo vínculo.
+                  </p>
+                </div>
+              </div>
+
+              {mudarSetorData.necessita_experiencia && (
+                <div className="w-full space-y-2 pl-1">
+                  <Label>
+                    Ciclos de Experiência <span className="text-destructive">*</span>
+                  </Label>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
+                      >
+                        Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
+                      {ciclosExperiencia.map((ciclo) => {
+                        const isSelected = mudarSetorData.ciclos_experiencia_ids.includes(ciclo.id)
+                        return (
+                          <DropdownMenuCheckboxItem
+                            key={ciclo.id}
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              const current = mudarSetorData.ciclos_experiencia_ids
+                              setMudarSetorData({
+                                ...mudarSetorData,
+                                ciclos_experiencia_ids: checked
+                                  ? [...current, ciclo.id]
+                                  : current.filter((id) => id !== ciclo.id),
+                              })
+                            }}
+                          >
+                            {ciclo.nome}
+                          </DropdownMenuCheckboxItem>
+                        )
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {mudarSetorData.ciclos_experiencia_ids.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {mudarSetorData.ciclos_experiencia_ids.map((id) => {
+                        const c = ciclosExperiencia.find((x) => x.id === id)
+                        return c ? (
+                          <Badge
+                            key={id}
+                            variant="secondary"
+                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
+                          >
+                            {c.nome}
+                          </Badge>
+                        ) : null
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-start space-x-3 mt-2">
+                <Switch
+                  id="mud_setor_data_base"
+                  checked={mudarSetorData.atualiza_data_ciclo_recorrente}
+                  onCheckedChange={(c) =>
+                    setMudarSetorData({ ...mudarSetorData, atualiza_data_ciclo_recorrente: c })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="mud_setor_data_base" className="cursor-pointer font-medium">
+                    Atualizar Data Base Recorrente
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Opcional. Reinicia a contagem de ciclos recorrentes usando a data de hoje como
+                    base.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsMudarSetorOpen(false)}
+              disabled={saving}
+              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleMudarSetor}
+              disabled={saving}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Confirmar Mudança
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Mudar Cargo */}
+      <Dialog open={isMudarCargoOpen} onOpenChange={(open) => !saving && setIsMudarCargoOpen(open)}>
+        <DialogContent className="sm:max-w-[425px] border-[#ea5543]/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-1.5 h-5 bg-[#ea5543] rounded-sm" />
+              Mudar Cargo
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>
+                Novo Cargo <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={mudarCargoData.cargo_id}
+                onValueChange={(v) => setMudarCargoData({ ...mudarCargoData, cargo_id: v })}
+              >
+                <SelectTrigger className="focus:ring-[#ea5543]">
+                  <SelectValue placeholder="Selecione o novo cargo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cargos
+                    .filter((c) => c.eh_cargo_gestao === formData.eh_gestor)
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome}
+                      </SelectItem>
+                    ))}
+                  {cargos.filter((c) => c.eh_cargo_gestao === formData.eh_gestor).length === 0 && (
+                    <div className="py-2 px-2 text-sm text-muted-foreground text-center">
+                      Nenhum cargo disponível.
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-4 py-2 border-t mt-2">
+              <div className="flex items-start space-x-3">
+                <Switch
+                  id="mud_cargo_nec_exp"
+                  checked={mudarCargoData.necessita_experiencia}
+                  onCheckedChange={(c) =>
+                    setMudarCargoData({
+                      ...mudarCargoData,
+                      necessita_experiencia: c,
+                      ciclos_experiencia_ids: c ? mudarCargoData.ciclos_experiencia_ids : [],
+                    })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="mud_cargo_nec_exp" className="cursor-pointer font-medium">
+                    Necessita Experiência
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Adiciona avaliações de experiência ao novo vínculo.
+                  </p>
+                </div>
+              </div>
+
+              {mudarCargoData.necessita_experiencia && (
+                <div className="w-full space-y-2 pl-1">
+                  <Label>
+                    Ciclos de Experiência <span className="text-destructive">*</span>
+                  </Label>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-between font-normal focus:ring-[#ea5543]"
+                      >
+                        Selecionar Ciclos <ChevronDown className="h-4 w-4 opacity-50" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-[375px] max-h-60 overflow-y-auto p-2">
+                      {ciclosExperiencia.map((ciclo) => {
+                        const isSelected = mudarCargoData.ciclos_experiencia_ids.includes(ciclo.id)
+                        return (
+                          <DropdownMenuCheckboxItem
+                            key={ciclo.id}
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              const current = mudarCargoData.ciclos_experiencia_ids
+                              setMudarCargoData({
+                                ...mudarCargoData,
+                                ciclos_experiencia_ids: checked
+                                  ? [...current, ciclo.id]
+                                  : current.filter((id) => id !== ciclo.id),
+                              })
+                            }}
+                          >
+                            {ciclo.nome}
+                          </DropdownMenuCheckboxItem>
+                        )
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {mudarCargoData.ciclos_experiencia_ids.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {mudarCargoData.ciclos_experiencia_ids.map((id) => {
+                        const c = ciclosExperiencia.find((x) => x.id === id)
+                        return c ? (
+                          <Badge
+                            key={id}
+                            variant="secondary"
+                            className="bg-[#f9c3ad]/30 text-[#ea5543] border-none font-medium"
+                          >
+                            {c.nome}
+                          </Badge>
+                        ) : null
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-start space-x-3 mt-2">
+                <Switch
+                  id="mud_cargo_data_base"
+                  checked={mudarCargoData.atualiza_data_ciclo_recorrente}
+                  onCheckedChange={(c) =>
+                    setMudarCargoData({ ...mudarCargoData, atualiza_data_ciclo_recorrente: c })
+                  }
+                  className="data-[state=checked]:bg-[#ea5543] mt-0.5"
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="mud_cargo_data_base" className="cursor-pointer font-medium">
+                    Atualizar Data Base Recorrente
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Opcional. Reinicia a contagem de ciclos recorrentes usando a data de hoje como
+                    base.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsMudarCargoOpen(false)}
+              disabled={saving}
+              className="text-[#6b7280] hover:text-[#ea5543] hover:bg-[#ea5543]/10 border-transparent"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleMudarCargo}
+              disabled={saving}
+              className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Confirmar Mudança
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
