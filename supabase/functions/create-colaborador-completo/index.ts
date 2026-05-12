@@ -308,12 +308,6 @@ Deno.serve(async (req: Request) => {
       })
       .catch((e) => console.error(e))
 
-    await supabase.functions
-      .invoke('update-proxima-avaliacao', {
-        body: { record: { id: colaborador_id } },
-      })
-      .catch((e) => console.error(e))
-
     return new Response(JSON.stringify({ data: { colaborador_id } }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

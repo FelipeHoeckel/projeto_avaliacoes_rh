@@ -98,6 +98,7 @@ export type Database = {
           ciclo_recorrente: boolean
           colaborador_id: string
           created_at: string
+          data_limite: string | null
           data_ultima_edicao: string | null
           data_vencimento: string | null
           descricao: string | null
@@ -111,6 +112,7 @@ export type Database = {
           ciclo_recorrente?: boolean
           colaborador_id: string
           created_at?: string
+          data_limite?: string | null
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
           descricao?: string | null
@@ -124,6 +126,7 @@ export type Database = {
           ciclo_recorrente?: boolean
           colaborador_id?: string
           created_at?: string
+          data_limite?: string | null
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
           descricao?: string | null
@@ -196,6 +199,7 @@ export type Database = {
           email: string | null
           id: string
           nome: string
+          proxima_avaliacao: string | null
           status: string
           telefone: string | null
         }
@@ -206,6 +210,7 @@ export type Database = {
           email?: string | null
           id?: string
           nome: string
+          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -216,6 +221,7 @@ export type Database = {
           email?: string | null
           id?: string
           nome?: string
+          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -1045,6 +1051,7 @@ export const Constants = {
 //   tipo_ciclo: character varying (nullable)
 //   data_vencimento: date (nullable)
 //   descricao: text (nullable)
+//   data_limite: date (nullable)
 // Table: ciclos_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   nome: character varying (not null)
@@ -1065,6 +1072,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
+//   proxima_avaliacao: date (nullable)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)

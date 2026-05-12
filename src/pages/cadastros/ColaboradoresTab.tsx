@@ -258,7 +258,7 @@ export default function ColaboradoresTab() {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
-          nextEvaluationDate: c.proxima_avaliacao || nextEval?.data_vencimento || null,
+          nextEvaluationDate: nextEval?.data_vencimento || null,
           nextEvaluationCycle: nextEval?.ciclo || null,
         }
       })

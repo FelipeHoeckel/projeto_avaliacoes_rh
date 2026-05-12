@@ -236,14 +236,6 @@ Deno.serve(async (req: Request) => {
       console.log('Mantendo data_limite anterior')
     }
 
-    try {
-      await supabase.functions.invoke('update-proxima-avaliacao', {
-        body: { colaborador_id },
-      })
-    } catch (e: any) {
-      console.error('Erro ao chamar update-proxima-avaliacao:', e.message)
-    }
-
     if (necessidade_experiencia) {
       if (hsData) {
         try {

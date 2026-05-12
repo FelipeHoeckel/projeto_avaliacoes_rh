@@ -283,13 +283,6 @@ Deno.serve(async (req: Request) => {
         .eq('status', 'Ativo')
     }
 
-    // 8. Chamar Edge Function "update-proxima-avaliacao" para atualizar próxima avaliação.
-    await supabase.functions
-      .invoke('update-proxima-avaliacao', {
-        body: { record: { colaborador_id } },
-      })
-      .catch((e) => console.error('Error invoking update-proxima-avaliacao:', e))
-
     // 9. Chamar Edge Function "create-experience-evaluations" se necessidade_experiencia = true.
     if (necessidade_experiencia) {
       await supabase.functions
