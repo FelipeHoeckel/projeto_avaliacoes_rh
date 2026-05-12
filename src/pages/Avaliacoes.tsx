@@ -21,8 +21,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SelectGroup,
-  SelectLabel,
 } from '@/components/ui/select'
 import {
   Dialog,
@@ -65,14 +63,10 @@ export default function Avaliacoes() {
   const [setores, setSetores] = useState<any[]>([])
 
   const [colabSectorMap, setColabSectorMap] = useState<Record<string, string>>({})
-  const [activeManagersMap, setActiveManagersMap] = useState<
-    Record<string, { id: string; nome: string }>
-  >({})
 
   const [myColabId, setMyColabId] = useState<string | null>(null)
   const [filters, setFilters] = useState({
     colaborador: 'all',
-    gestor: 'all',
     ciclo: 'all',
     status: 'Pendente',
   })
@@ -89,7 +83,6 @@ export default function Avaliacoes() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newEvaluation, setNewEvaluation] = useState({
     colaboradorId: '',
-    gestorId: '',
     dataLimite: '',
     status: 'Pendente',
     descricao: '',
@@ -120,9 +113,7 @@ export default function Avaliacoes() {
     if (!profile) return
     setLoading(true)
     try {
-      const { data: setoresData } = await supabase
-        .from('setores')
-        .select('id, nome, setor_pai_id, gestor_id')
+      const { data: setoresData } = await supabase.from('setores').select('id, nome, setor_pai_id')
 
       if (setoresData) setSetores(setoresData)
 
@@ -175,58 +166,19 @@ export default function Avaliacoes() {
 
       if (cols) {
         setColaboradores(cols)
-
-        const managersMap: Record<string, { id: string; nome: string }> = {}
-        const activeManagers = cols.filter((c) => c.eh_gestor && c.status === 'Ativo')
-
-        activeManagers.forEach((m) => {
-          const sortedContracts = (m.historico_contratos || []).sort(
-            (a: any, b: any) =>
-              new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
-          )
-          const isTerminated = sortedContracts.length > 0 && !!sortedContracts[0].data_desligamento
-
-          if (!isTerminated) {
-            const sortedSectors = (m.historico_setores || []).sort(
-              (a: any, b: any) =>
-                new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
-            )
-            const latestSectorId = sortedSectors[0]?.setor_id || localColabSectorMap[m.id]
-
-            if (latestSectorId && !managersMap[latestSectorId]) {
-              managersMap[latestSectorId] = { id: m.id, nome: m.nome }
-            }
-          }
-        })
-        setActiveManagersMap(managersMap)
       }
 
       let avQuery = supabase
         .from('avaliacoes')
         .select(`
           *,
-          colaborador:colaborador_id(id, nome),
-          gestor:gestor_id(id, nome)
+          colaborador:colaborador_id(id, nome)
         `)
         .order('created_at', { ascending: false })
 
       if (profile.role !== 'Admin' && profile.role !== 'RH') {
         if (currentColabId) {
-          const mySectors =
-            setoresData?.filter((s) => s.gestor_id === currentColabId).map((s) => s.id) || []
-          const managedIds =
-            cols?.filter((c) => mySectors.includes(localColabSectorMap[c.id])).map((c) => c.id) ||
-            []
-          if (managedIds.length > 0) {
-            const managedIdsStr = managedIds.join(',')
-            avQuery = avQuery.or(
-              `colaborador_id.eq.${currentColabId},gestor_id.eq.${currentColabId},colaborador_id.in.(${managedIdsStr})`,
-            )
-          } else {
-            avQuery = avQuery.or(
-              `colaborador_id.eq.${currentColabId},gestor_id.eq.${currentColabId}`,
-            )
-          }
+          avQuery = avQuery.eq('colaborador_id', currentColabId)
         } else {
           avQuery = avQuery.eq('id', '00000000-0000-0000-0000-000000000000')
         }
@@ -248,57 +200,10 @@ export default function Avaliacoes() {
     }
   }
 
-  const getEvaluatedManager = (av: any) => {
-    if (!av) return null
-    const colabId = av.colaborador_id
-    const sectorId = colabSectorMap[colabId]
-
-    let computedManager = null
-    if (sectorId && activeManagersMap[sectorId]) {
-      computedManager = activeManagersMap[sectorId]
-    }
-
-    if (av.status === 'Concluído' && av.gestor_id) {
-      const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
-      return { id: av.gestor_id, nome }
-    }
-
-    if (computedManager) return computedManager
-
-    if (av.gestor_id) {
-      const nome = av.gestor?.nome || colaboradores.find((c) => c.id === av.gestor_id)?.nome
-      return { id: av.gestor_id, nome }
-    }
-
-    return null
-  }
-
-  const getGestorForCreation = (colabId: string) => {
-    if (!colabId) return null
-
-    const colab = colaboradores.find((c) => c.id === colabId)
-    if (!colab) return null
-
-    const sectorId = colabSectorMap[colabId]
-    if (!sectorId) return null
-
-    if (colab.eh_gestor) {
-      const sector = setores.find((s) => s.id === sectorId)
-      if (sector && sector.setor_pai_id) {
-        return activeManagersMap[sector.setor_pai_id] || null
-      }
-      return null
-    } else {
-      return activeManagersMap[sectorId] || null
-    }
-  }
-
   const handleColaboradorChange = (v: string) => {
-    const gestor = getGestorForCreation(v)
     setNewEvaluation((prev) => ({
       ...prev,
       colaboradorId: v,
-      gestorId: gestor ? gestor.id : prev.gestorId,
     }))
   }
 
@@ -363,11 +268,7 @@ export default function Avaliacoes() {
   }
 
   const openEvaluation = async (avaliacao: any) => {
-    const actualGestor = getEvaluatedManager(avaliacao)
-    const actualGestorId = actualGestor?.id
-
-    const canEdit =
-      profile?.role === 'Admin' || profile?.role === 'RH' || actualGestorId === myColabId
+    const canEdit = profile?.role === 'Admin' || profile?.role === 'RH'
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
@@ -418,9 +319,6 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
-      const actualGestor = getEvaluatedManager(selectedAvaliacao)
-      const actualGestorId = actualGestor?.id || null
-
       const newStatus =
         selectedAvaliacao.status === 'Pendente' ? 'Em Andamento' : selectedAvaliacao.status
 
@@ -428,7 +326,6 @@ export default function Avaliacoes() {
         .from('avaliacoes')
         .update({
           status: newStatus,
-          gestor_id: actualGestorId,
           data_ultima_edicao: new Date().toISOString(),
         })
         .eq('id', selectedAvaliacao.id)
@@ -482,14 +379,10 @@ export default function Avaliacoes() {
 
       await Promise.all(upsertPromises)
 
-      const actualGestor = getEvaluatedManager(selectedAvaliacao)
-      const actualGestorId = actualGestor?.id || null
-
       await supabase
         .from('avaliacoes')
         .update({
           status: 'Concluído',
-          gestor_id: actualGestorId,
           data_ultima_edicao: new Date().toISOString(),
         })
         .eq('id', selectedAvaliacao.id)
@@ -505,7 +398,6 @@ export default function Avaliacoes() {
       const updatedAv = {
         ...selectedAvaliacao,
         status: 'Concluído',
-        gestor_id: actualGestorId,
         data_ultima_edicao: new Date().toISOString(),
       }
       setSelectedAvaliacao(updatedAv)
@@ -526,7 +418,7 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.gestorId || !newEvaluation.dataLimite) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite) {
       toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
       return
     }
@@ -534,7 +426,6 @@ export default function Avaliacoes() {
     try {
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
-        gestor_id: newEvaluation.gestorId,
         ciclo: 'Avaliação Manual',
         tipo_ciclo: null,
         data_limite: newEvaluation.dataLimite,
@@ -553,7 +444,6 @@ export default function Avaliacoes() {
       setIsCreateModalOpen(false)
       setNewEvaluation({
         colaboradorId: '',
-        gestorId: '',
         dataLimite: '',
         status: 'Pendente',
         descricao: '',
@@ -704,13 +594,9 @@ export default function Avaliacoes() {
     const sorted = [...scores].sort((a, b) => a.score - b.score)
     const lowest = sorted[0]
 
-    const actualGestor = getEvaluatedManager(selectedAvaliacao)
-    const actualGestorId = actualGestor?.id || null
-
     try {
       const { error } = await supabase.from('pdis' as any).insert({
         colaborador_id: selectedAvaliacao.colaborador_id,
-        gestor_id: actualGestorId,
         objetivo: `Desenvolver competências em: ${lowest.name}`,
         descricao: `PDI gerado automaticamente a partir do ciclo ${selectedAvaliacao.ciclo}. Área de foco identificada com menor pontuação (${lowest.score.toFixed(1)}): ${lowest.name}.`,
         status: 'Em andamento',
@@ -734,11 +620,6 @@ export default function Avaliacoes() {
 
   const filteredAvaliacoes = avaliacoes.filter((av) => {
     if (filters.colaborador !== 'all' && av.colaborador_id !== filters.colaborador) return false
-
-    const actualGestor = getEvaluatedManager(av)
-    const actualGestorId = actualGestor?.id
-    if (filters.gestor !== 'all' && actualGestorId !== filters.gestor) return false
-
     if (filters.ciclo !== 'all' && av.ciclo !== filters.ciclo) return false
 
     if (filters.status !== 'all') {
@@ -1021,7 +902,7 @@ export default function Avaliacoes() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">Gestão de Avaliações</h1>
-        {(profile?.role === 'Admin' || profile?.role === 'RH' || profile?.role === 'Gestor') && (
+        {(profile?.role === 'Admin' || profile?.role === 'RH') && (
           <Button
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-[#ea5543] hover:bg-[#ee725f] text-white shadow-sm flex items-center gap-2"
@@ -1083,25 +964,6 @@ export default function Avaliacoes() {
           </Select>
 
           <Select
-            value={filters.gestor}
-            onValueChange={(v) => setFilters((f) => ({ ...f, gestor: v }))}
-          >
-            <SelectTrigger className="w-[250px]">
-              <SelectValue placeholder="Filtrar por Gestor" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Gestores</SelectItem>
-              {colaboradores
-                .filter((c) => c.eh_gestor)
-                .map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.nome}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-
-          <Select
             value={filters.ciclo}
             onValueChange={(v) => setFilters((f) => ({ ...f, ciclo: v }))}
           >
@@ -1153,7 +1015,6 @@ export default function Avaliacoes() {
             <TableHeader>
               <TableRow>
                 <TableHead>Colaborador</TableHead>
-                <TableHead>Gestor</TableHead>
                 <TableHead>Ciclo</TableHead>
                 <TableHead>Tipo de Ciclo</TableHead>
                 <TableHead>Data de Vencimento</TableHead>
@@ -1164,24 +1025,20 @@ export default function Avaliacoes() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={6} className="text-center py-8">
                     Carregando avaliações...
                   </TableCell>
                 </TableRow>
               ) : filteredAvaliacoes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     Nenhuma avaliação encontrada.
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredAvaliacoes.map((av) => {
-                  const actualGestor = getEvaluatedManager(av)
-                  const gestorNome = actualGestor?.nome
-                  const isManagerOfColab = actualGestor?.id === myColabId
-
                   const canEditAv =
-                    (profile?.role === 'Admin' || profile?.role === 'RH' || isManagerOfColab) &&
+                    (profile?.role === 'Admin' || profile?.role === 'RH') &&
                     av.status !== 'Concluído'
 
                   return (
@@ -1191,16 +1048,6 @@ export default function Avaliacoes() {
                       onClick={() => openEvaluation(av)}
                     >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
-                      <TableCell>
-                        {gestorNome ? (
-                          gestorNome
-                        ) : (
-                          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 max-w-[200px] leading-tight shadow-sm">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            Nenhum gestor responsável encontrado para este colaborador
-                          </div>
-                        )}
-                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           {av.ciclo}
@@ -1328,29 +1175,6 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
-                Gestor Responsável <span className="text-[#ea5543]">*</span>
-              </Label>
-              <Select
-                value={newEvaluation.gestorId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, gestorId: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione o gestor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {colaboradores
-                    .filter((c) => c.eh_gestor && c.status === 'Ativo')
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>
                 Data Limite <span className="text-[#ea5543]">*</span>
               </Label>
               <Input
@@ -1395,9 +1219,7 @@ export default function Avaliacoes() {
             </Button>
             <Button
               onClick={handleCreateEvaluation}
-              disabled={
-                !newEvaluation.colaboradorId || !newEvaluation.gestorId || !newEvaluation.dataLimite
-              }
+              disabled={!newEvaluation.colaboradorId || !newEvaluation.dataLimite}
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
               Confirmar
@@ -1528,13 +1350,6 @@ export default function Avaliacoes() {
                 </DialogDescription>
                 <div className="text-sm text-muted-foreground mt-2 flex flex-wrap items-center gap-y-2 gap-x-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <span className="flex items-center gap-1">
-                    Gestor Responsável:{' '}
-                    <strong className="text-slate-700">
-                      {getEvaluatedManager(selectedAvaliacao)?.nome || 'Não atribuído'}
-                    </strong>
-                  </span>
-                  <span className="text-slate-300 hidden sm:inline">|</span>
-                  <span className="flex items-center gap-1">
                     Ciclo:{' '}
                     <strong className="text-slate-700">{selectedAvaliacao?.ciclo || 'N/A'}</strong>
                   </span>
@@ -1583,12 +1398,6 @@ export default function Avaliacoes() {
                       dateStyle: 'short',
                       timeStyle: 'short',
                     })}
-                  </div>
-                )}
-                {selectedAvaliacao && !getEvaluatedManager(selectedAvaliacao) && (
-                  <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#ea5543] bg-[#f9c3ad]/20 border border-[#ee725f]/30 rounded-md px-2 py-1.5 leading-tight shadow-sm block">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    Atenção: Nenhum gestor responsável encontrado para este colaborador.
                   </div>
                 )}
               </div>

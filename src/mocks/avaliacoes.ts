@@ -18,7 +18,6 @@ export type Dimensao = {
 export type Avaliacao = {
   id: string
   colaborador: string
-  gestor: string
   ciclo: string
   dataLimite: string
   status: 'Concluído' | 'Atrasado'
@@ -29,7 +28,6 @@ export const mockAvaliacoes: Avaliacao[] = [
   {
     id: '1',
     colaborador: 'João Silva',
-    gestor: 'Maria Oliveira',
     ciclo: '90 dias',
     dataLimite: '2026-06-30',
     status: 'Concluído',
@@ -87,7 +85,6 @@ export const mockAvaliacoes: Avaliacao[] = [
   {
     id: '2',
     colaborador: 'Ana Souza',
-    gestor: 'Carlos Mendes',
     ciclo: '30 dias',
     dataLimite: '2026-03-31',
     status: 'Atrasado',
@@ -121,7 +118,6 @@ export const mockAvaliacoes: Avaliacao[] = [
   {
     id: '3',
     colaborador: 'Felipe Costa',
-    gestor: 'Maria Oliveira',
     ciclo: '365 dias',
     dataLimite: '2026-12-15',
     status: 'Atrasado',
