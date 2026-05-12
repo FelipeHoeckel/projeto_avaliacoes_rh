@@ -16,7 +16,7 @@
     "assign-gestor-to-setor": 1,
     "update-proxima-avaliacao": 5,
     "create-colaborador-completo": 1,
-    "update-setor-cargo-colaborador": 2,
+    "update-setor-cargo-colaborador": 3,
     "update-colaborador-completo": 1,
     "cleanup-database": 1
   }
