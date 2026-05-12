@@ -47,12 +47,29 @@ export function NodeDetailsModal({ node, isOpen, onClose }: Props) {
           setHistory(hist || [])
 
           if (node.type === 'manager') {
-            const { data: subs } = await supabase
-              .from('colaboradores')
-              .select('*, descritivos_funcao(nome, eh_cargo_gestao)')
+            const { data: histSetores } = await supabase
+              .from('historico_setores')
+              .select(
+                'colaboradores(*, historico_cargos(status, descritivos_funcao(nome, eh_cargo_gestao)))',
+              )
               .eq('setor_id', node.rawData.setor_id)
+              .eq('status', 'Ativo')
 
-            setSubordinates((subs || []).filter((s) => !s.descritivos_funcao?.eh_cargo_gestao))
+            const subs = (histSetores || [])
+              .map((hs: any) => {
+                const colab = hs.colaboradores
+                if (!colab) return null
+                const activeCargo =
+                  (colab.historico_cargos || []).find((c: any) => c.status === 'Ativo') ||
+                  (colab.historico_cargos || [])[0]
+                return {
+                  ...colab,
+                  descritivos_funcao: activeCargo?.descritivos_funcao || null,
+                }
+              })
+              .filter(Boolean)
+
+            setSubordinates(subs.filter((s: any) => !s.descritivos_funcao?.eh_cargo_gestao))
           }
         } else if (node.type === 'dept') {
           const subs =

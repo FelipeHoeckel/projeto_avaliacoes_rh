@@ -20,6 +20,7 @@ Deno.serve(async (req: Request) => {
       payload.colaborador_id || payload.record?.colaborador_id || payload.record?.id
     let setor_id = payload.setor_id
     let data_ingresso = payload.data_ingresso
+    let menor_data_avaliacao = payload.menor_data_avaliacao
 
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O campo colaborador_id é obrigatório.' }), {
@@ -164,15 +165,22 @@ Deno.serve(async (req: Request) => {
 
     const dias_ciclo = ciclo.dias || 0
 
-    const dataBase = new Date(data_ingresso + 'T12:00:00Z')
-    dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
-    const proxima_data_avaliacao = dataBase.toISOString().split('T')[0]
+    let proxima_data_avaliacao: string
+    let data_limite: string
 
-    console.log(
-      `data_ingresso=${data_ingresso} dias_ciclo=${dias_ciclo} proxima_data_avaliacao=${proxima_data_avaliacao}`,
-    )
-
-    const data_limite = proxima_data_avaliacao
+    if (menor_data_avaliacao) {
+      console.log(`Usando menor_data_avaliacao=${menor_data_avaliacao}`)
+      proxima_data_avaliacao = menor_data_avaliacao
+      data_limite = menor_data_avaliacao
+    } else {
+      const dataBase = new Date(data_ingresso + 'T12:00:00Z')
+      dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
+      proxima_data_avaliacao = dataBase.toISOString().split('T')[0]
+      data_limite = proxima_data_avaliacao
+      console.log(
+        `data_ingresso=${data_ingresso} dias_ciclo=${dias_ciclo} proxima_data_avaliacao=${proxima_data_avaliacao}`,
+      )
+    }
 
     console.log(`data_limite=${data_limite}`)
     console.log(
