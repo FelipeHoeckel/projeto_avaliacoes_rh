@@ -39,7 +39,6 @@ export default function EstruturaTab() {
         .select(
           `
           *,
-          descritivos_funcao(nome, eh_cargo_gestao),
           historico_cargos(data_ingresso, descritivos_funcao(nome, eh_cargo_gestao)),
           historico_setores(data_ingresso, setor_id)
         `,
@@ -70,7 +69,7 @@ export default function EstruturaTab() {
         return {
           ...emp,
           setor_id: latestSetor ? latestSetor.setor_id : emp.setor_id,
-          descritivos_funcao: latestCargo ? latestCargo.descritivos_funcao : emp.descritivos_funcao,
+          descritivos_funcao: latestCargo ? latestCargo.descritivos_funcao : undefined,
         }
       })
       setEmployees(derivedEmps)

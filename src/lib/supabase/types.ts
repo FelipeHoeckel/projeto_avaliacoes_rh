@@ -1930,6 +1930,82 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_update_proxima_avaliacao()
+//   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
+//     menor_data_avaliacao date;
+//   BEGIN
+//     -- Log: Iniciando trigger
+//     RAISE NOTICE 'Iniciando trigger_update_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
+//
+//     -- Buscar a menor data de avaliação possível (data_limite mais próxima)
+//     SELECT MIN(data_limite) INTO menor_data_avaliacao
+//     FROM avaliacoes
+//     WHERE colaborador_id = NEW.colaborador_id
+//       AND status = 'Pendente'
+//       AND data_limite IS NOT NULL;
+//
+//     -- Log: Resultado da busca
+//     IF menor_data_avaliacao IS NULL THEN
+//       RAISE NOTICE 'Nenhuma avaliação pendente encontrada para colaborador_id=%', NEW.colaborador_id;
+//     ELSE
+//       RAISE NOTICE 'Menor data de avaliação encontrada: %', menor_data_avaliacao;
+//     END IF;
+//
+//     -- Se não encontrar data de avaliação, retornar sem chamar webhook
+//     IF menor_data_avaliacao IS NULL THEN
+//       RAISE NOTICE 'Retornando sem chamar webhook - nenhuma avaliação pendente';
+//       RETURN NEW;
+//     END IF;
+//
+//     -- Construir URL do webhook
+//     webhook_url := coalesce(
+//       current_setting('supabase.url', true),
+//       current_setting('app.settings.supabase_url', true),
+//       'http://localhost:54321'
+//     ) || '/functions/v1/update-proxima-avaliacao';
+//
+//     -- Construir headers
+//     headers_json := jsonb_build_object(
+//       'Content-Type', 'application/json',
+//       'Authorization', 'Bearer ' || coalesce(
+//         current_setting('supabase.service_role_key', true),
+//         current_setting('app.settings.service_role_key', true),
+//         'anon'
+//       )
+//     );
+//
+//     -- Construir body com a menor data de avaliação
+//     body_json := jsonb_build_object(
+//       'type', TG_OP,
+//       'table', TG_TABLE_NAME,
+//       'record', row_to_json(NEW),
+//       'old_record', CASE WHEN TG_OP = 'UPDATE' THEN row_to_json(OLD) ELSE null END,
+//       'menor_data_avaliacao', menor_data_avaliacao
+//     );
+//
+//     -- Log: Chamando webhook
+//     RAISE NOTICE 'Chamando webhook update-proxima-avaliacao com menor_data_avaliacao=%', menor_data_avaliacao;
+//
+//     -- Chamar webhook
+//     BEGIN
+//       SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//       RAISE NOTICE 'Webhook chamado com sucesso - request_id=%', request_id;
+//     EXCEPTION WHEN OTHERS THEN
+//       RAISE NOTICE 'Falha ao chamar o webhook update-proxima-avaliacao: %', SQLERRM;
+//     END;
+//
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_update_proxima_avaliacao_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao_webhook()
 //    RETURNS trigger
@@ -2132,6 +2208,7 @@ export const Constants = {
 //   trg_audit_historico_setores: CREATE TRIGGER trg_audit_historico_setores AFTER INSERT OR DELETE OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_create_recurrent_evals_setores: CREATE TRIGGER trg_create_recurrent_evals_setores AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_create_recurrent_evaluations_webhook()
 //   trg_inativar_ciclo_anterior_setor: CREATE TRIGGER trg_inativar_ciclo_anterior_setor AFTER INSERT ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION inativar_ciclo_anterior_setor()
+//   trigger_update_proxima_avaliacao_insert_update: CREATE TRIGGER trigger_update_proxima_avaliacao_insert_update AFTER INSERT OR UPDATE ON public.historico_setores FOR EACH ROW EXECUTE FUNCTION trigger_update_proxima_avaliacao()
 // Table: permissoes_usuario
 //   trg_audit_permissoes_usuario: CREATE TRIGGER trg_audit_permissoes_usuario AFTER INSERT OR DELETE OR UPDATE ON public.permissoes_usuario FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: respostas_avaliacao
