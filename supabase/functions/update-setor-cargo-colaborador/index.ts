@@ -83,6 +83,8 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    console.log(`eh_gestor=${colaborador.eh_gestor}`)
+
     if (novo_setor_id) {
       const { data: setor, error: setorErr } = await supabase
         .from('setores')
@@ -212,32 +214,39 @@ Deno.serve(async (req: Request) => {
       console.log('Mantendo data_limite anterior')
     }
 
-    await supabase.functions.invoke('update-proxima-avaliacao', {
-      body: { colaborador_id },
-    })
+    try {
+      await supabase.functions.invoke('update-proxima-avaliacao', {
+        body: { colaborador_id },
+      })
+    } catch (e: any) {
+      console.error('Erro ao chamar update-proxima-avaliacao:', e.message)
+    }
 
     if (necessidade_experiencia) {
       if (hsData) {
-        await supabase.functions.invoke('create-experience-evaluations', {
-          body: { table: 'historico_setores', record: hsData },
-        })
+        try {
+          await supabase.functions.invoke('create-experience-evaluations', {
+            body: { table: 'historico_setores', record: hsData },
+          })
+        } catch (e: any) {
+          console.error(
+            'Erro ao chamar create-experience-evaluations para historico_setores:',
+            e.message,
+          )
+        }
       }
       if (hcData) {
-        await supabase.functions.invoke('create-experience-evaluations', {
-          body: { table: 'historico_cargos', record: hcData },
-        })
+        try {
+          await supabase.functions.invoke('create-experience-evaluations', {
+            body: { table: 'historico_cargos', record: hcData },
+          })
+        } catch (e: any) {
+          console.error(
+            'Erro ao chamar create-experience-evaluations para historico_cargos:',
+            e.message,
+          )
+        }
       }
-    }
-
-    if (hsData) {
-      await supabase.functions.invoke('create-recurrent-evaluations', {
-        body: { table: 'historico_setores', record: hsData },
-      })
-    }
-    if (hcData) {
-      await supabase.functions.invoke('create-recurrent-evaluations', {
-        body: { table: 'historico_cargos', record: hcData },
-      })
     }
 
     return new Response(
