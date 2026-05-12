@@ -83,6 +83,7 @@ export default function Avaliacoes() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newEvaluation, setNewEvaluation] = useState({
     colaboradorId: '',
+    gestorId: '',
     dataLimite: '',
     status: 'Pendente',
     descricao: '',
@@ -204,9 +205,11 @@ export default function Avaliacoes() {
   }
 
   const handleColaboradorChange = (v: string) => {
+    const defaultGestorId = getGestorForColaborador(v) || ''
     setNewEvaluation((prev) => ({
       ...prev,
       colaboradorId: v,
+      gestorId: defaultGestorId,
     }))
   }
 
@@ -436,18 +439,22 @@ export default function Avaliacoes() {
       if (latestSetorId) {
         const setor = setores.find((s) => s.id === latestSetorId)
         if (setor?.setor_pai_id) {
-          const parentManagers = colaboradores.filter(
-            (c) =>
-              c.eh_gestor &&
-              c.status === 'Ativo' &&
-              c.id !== colabId &&
-              c.historico_setores?.some(
-                (hs: any) => hs.setor_id === setor.setor_pai_id && hs.status === 'Ativo',
-              ),
-          )
-
-          if (parentManagers.length > 0) {
-            gestorAtribuidoId = parentManagers[0].id
+          const parentSetor = setores.find((s) => s.id === setor.setor_pai_id)
+          if (parentSetor?.gestor_id) {
+            gestorAtribuidoId = parentSetor.gestor_id
+          } else {
+            const parentManagers = colaboradores.filter(
+              (c) =>
+                c.eh_gestor &&
+                c.status === 'Ativo' &&
+                c.id !== colabId &&
+                c.historico_setores?.some(
+                  (hs: any) => hs.setor_id === setor.setor_pai_id && hs.status === 'Ativo',
+                ),
+            )
+            if (parentManagers.length > 0) {
+              gestorAtribuidoId = parentManagers[0].id
+            }
           }
         }
       }
@@ -457,6 +464,10 @@ export default function Avaliacoes() {
         while (currentSetorId && !gestorAtribuidoId) {
           const setor = setores.find((s) => s.id === currentSetorId)
           if (setor) {
+            if (setor.gestor_id && setor.gestor_id !== colabId) {
+              gestorAtribuidoId = setor.gestor_id
+              break
+            }
             const sectorManagers = colaboradores.filter(
               (c) =>
                 c.eh_gestor &&
@@ -490,17 +501,18 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite) {
-      toast({ title: 'Preencha os campos obrigatórios', variant: 'destructive' })
+    if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite || !newEvaluation.gestorId) {
+      toast({
+        title: 'Preencha os campos obrigatórios (Colaborador, Avaliador e Data Limite)',
+        variant: 'destructive',
+      })
       return
     }
-
-    const gestor_id = getGestorForColaborador(newEvaluation.colaboradorId)
 
     try {
       const { error } = await supabase.from('avaliacoes').insert({
         colaborador_id: newEvaluation.colaboradorId,
-        gestor_id,
+        gestor_id: newEvaluation.gestorId || null,
         ciclo: 'Avaliação Manual',
         tipo_ciclo: null,
         data_limite: newEvaluation.dataLimite,
@@ -519,6 +531,7 @@ export default function Avaliacoes() {
       setIsCreateModalOpen(false)
       setNewEvaluation({
         colaboradorId: '',
+        gestorId: '',
         dataLimite: '',
         status: 'Pendente',
         descricao: '',
@@ -709,6 +722,7 @@ export default function Avaliacoes() {
   const openEditModal = (av: any) => {
     setEditingEvaluation({
       ...av,
+      gestorId: av.gestor_id || '',
       dataVencimento: av.data_vencimento || av.data_limite,
       observacoes: av.descricao || '',
     })
@@ -721,6 +735,7 @@ export default function Avaliacoes() {
         .from('avaliacoes')
         .update({
           status: editingEvaluation.status,
+          gestor_id: editingEvaluation.gestorId || null,
           data_vencimento: editingEvaluation.dataVencimento,
           data_limite: editingEvaluation.dataVencimento,
           descricao: editingEvaluation.observacoes,
@@ -1125,7 +1140,7 @@ export default function Avaliacoes() {
                     >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
                       <TableCell className="text-muted-foreground">
-                        {getAvaliadorName(av.colaborador_id)}
+                        {av.gestor?.nome || getAvaliadorName(av.colaborador_id)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
@@ -1254,6 +1269,30 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
+                Avaliador <span className="text-[#ea5543]">*</span>
+              </Label>
+              <Select
+                value={newEvaluation.gestorId}
+                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, gestorId: v })}
+                disabled={!newEvaluation.colaboradorId}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um avaliador" />
+                </SelectTrigger>
+                <SelectContent>
+                  {colaboradores
+                    .filter((c) => c.status === 'Ativo')
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nome}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>
                 Data Limite <span className="text-[#ea5543]">*</span>
               </Label>
               <Input
@@ -1298,7 +1337,9 @@ export default function Avaliacoes() {
             </Button>
             <Button
               onClick={handleCreateEvaluation}
-              disabled={!newEvaluation.colaboradorId || !newEvaluation.dataLimite}
+              disabled={
+                !newEvaluation.colaboradorId || !newEvaluation.dataLimite || !newEvaluation.gestorId
+              }
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
               Confirmar
@@ -1324,6 +1365,29 @@ export default function Avaliacoes() {
                   disabled
                   className="bg-slate-50"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label>Avaliador</Label>
+                <Select
+                  value={editingEvaluation.gestorId || 'none'}
+                  onValueChange={(v) =>
+                    setEditingEvaluation({ ...editingEvaluation, gestorId: v === 'none' ? '' : v })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione um avaliador" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Nenhum</SelectItem>
+                    {colaboradores
+                      .filter((c) => c.status === 'Ativo')
+                      .map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.nome}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label>Tipo de Ciclo</Label>
@@ -1431,9 +1495,10 @@ export default function Avaliacoes() {
                   <span className="flex items-center gap-1">
                     Avaliador:{' '}
                     <strong className="text-slate-700">
-                      {selectedAvaliacao
-                        ? getAvaliadorName(selectedAvaliacao.colaborador_id)
-                        : 'N/A'}
+                      {selectedAvaliacao?.gestor?.nome ||
+                        (selectedAvaliacao
+                          ? getAvaliadorName(selectedAvaliacao.colaborador_id)
+                          : 'N/A')}
                     </strong>
                   </span>
                   <span className="text-slate-300 hidden sm:inline">|</span>
