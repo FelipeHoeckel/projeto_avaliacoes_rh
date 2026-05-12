@@ -98,7 +98,6 @@ export type Database = {
           ciclo_recorrente: boolean
           colaborador_id: string
           created_at: string
-          data_limite: string
           data_ultima_edicao: string | null
           data_vencimento: string | null
           descricao: string | null
@@ -112,7 +111,6 @@ export type Database = {
           ciclo_recorrente?: boolean
           colaborador_id: string
           created_at?: string
-          data_limite: string
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
           descricao?: string | null
@@ -126,7 +124,6 @@ export type Database = {
           ciclo_recorrente?: boolean
           colaborador_id?: string
           created_at?: string
-          data_limite?: string
           data_ultima_edicao?: string | null
           data_vencimento?: string | null
           descricao?: string | null
@@ -199,7 +196,6 @@ export type Database = {
           email: string | null
           id: string
           nome: string
-          proxima_avaliacao: string | null
           status: string
           telefone: string | null
         }
@@ -210,7 +206,6 @@ export type Database = {
           email?: string | null
           id?: string
           nome: string
-          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -221,7 +216,6 @@ export type Database = {
           email?: string | null
           id?: string
           nome?: string
-          proxima_avaliacao?: string | null
           status?: string
           telefone?: string | null
         }
@@ -1044,7 +1038,6 @@ export const Constants = {
 //   colaborador_id: uuid (not null)
 //   gestor_id: uuid (nullable)
 //   ciclo: character varying (not null)
-//   data_limite: date (not null)
 //   status: character varying (not null, default: 'Pendente'::character varying)
 //   created_at: timestamp with time zone (not null, default: now())
 //   data_ultima_edicao: timestamp with time zone (nullable)
@@ -1072,7 +1065,6 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
-//   proxima_avaliacao: date (nullable)
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -1971,8 +1963,7 @@ export const Constants = {
 //   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao()
 //    RETURNS trigger
 //    LANGUAGE plpgsql
-//   AS $function$
-//   DECLARE
+//   AS $function$DECLARE
 //     webhook_url text;
 //     body_json jsonb;
 //     headers_json jsonb;
@@ -1983,11 +1974,11 @@ export const Constants = {
 //     RAISE NOTICE 'Iniciando trigger_update_proxima_avaliacao para colaborador_id=%', NEW.colaborador_id;
 //
 //     -- Buscar a menor data de avaliação ainda não finalizada
-//     SELECT MIN(data_limite) INTO menor_data_avaliacao
+//     SELECT MIN(data_vencimento) INTO menor_data_avaliacao
 //     FROM avaliacoes
 //     WHERE colaborador_id = NEW.colaborador_id
 //       AND status != 'Finalizado'
-//       AND data_limite IS NOT NULL;
+//       AND data_vencimento IS NOT NULL;
 //
 //     -- Log: Resultado da busca
 //     IF menor_data_avaliacao IS NULL THEN
@@ -2035,8 +2026,7 @@ export const Constants = {
 //     END;
 //
 //     RETURN NEW;
-//   END;
-//   $function$
+//   END;$function$
 //
 // FUNCTION trigger_update_proxima_avaliacao_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_proxima_avaliacao_webhook()

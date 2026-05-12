@@ -203,7 +203,7 @@ export default function ColaboradoresTab() {
           historico_contratos(id, data_contratacao, data_desligamento, status),
           historico_cargos(id, data_ingresso, descritivo_funcao_id, status, necessita_experiencia, ciclos_experiencia_ids, descritivos_funcao(id, nome, eh_cargo_gestao)),
           historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, ciclos_experiencia_ids, setores(id, nome)),
-          avaliacoes!avaliacoes_colaborador_id_fkey(data_limite, status, ciclo)
+          avaliacoes!avaliacoes_colaborador_id_fkey(data_vencimento, status, ciclo)
         `)
         .eq('status', 'Ativo')
         .order('nome'),
@@ -249,8 +249,8 @@ export default function ColaboradoresTab() {
           sortedSetores.find((setor: any) => setor.status === 'Ativo') || sortedSetores[0] || null
 
         const avaliacoesPendente = (c.avaliacoes || [])
-          .filter((r: any) => r.status === 'Pendente' && r.data_limite)
-          .sort((a: any, b: any) => a.data_limite.localeCompare(b.data_limite))
+          .filter((r: any) => r.status === 'Pendente' && r.data_vencimento)
+          .sort((a: any, b: any) => a.data_vencimento.localeCompare(b.data_vencimento))
 
         const nextEval = avaliacoesPendente[0] || null
 
@@ -258,7 +258,7 @@ export default function ColaboradoresTab() {
           ...c,
           latestCargo: activeCargo,
           latestSetor: activeSetor,
-          nextEvaluationDate: c.proxima_avaliacao || nextEval?.data_limite || null,
+          nextEvaluationDate: c.proxima_avaliacao || nextEval?.data_vencimento || null,
           nextEvaluationCycle: nextEval?.ciclo || null,
         }
       })
