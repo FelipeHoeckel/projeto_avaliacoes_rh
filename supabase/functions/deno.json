@@ -13,10 +13,10 @@
     "process-sector-change": 2,
     "trigger-evaluations": 4,
     "process-new-hire": 1,
-    "assign-gestor-to-setor": 1,
+    "assign-gestor-to-setor": 2,
     "update-proxima-avaliacao": 5,
     "create-colaborador-completo": 1,
-    "update-setor-cargo-colaborador": 3,
+    "update-setor-cargo-colaborador": 4,
     "update-colaborador-completo": 1,
     "cleanup-database": 1
   }
