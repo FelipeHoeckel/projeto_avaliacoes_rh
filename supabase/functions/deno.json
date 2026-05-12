@@ -6,15 +6,15 @@
     "process-notifications": 2,
     "manage-history": 6,
     "trigger-recurrent-evaluations": 8,
-    "create-recurrent-evaluations": 22,
+    "create-recurrent-evaluations": 23,
     "recalculate-recurrent-triggers": 11,
-    "create-experience-evaluations": 13,
+    "create-experience-evaluations": 14,
     "process-function-change": 2,
     "process-sector-change": 2,
     "trigger-evaluations": 4,
     "process-new-hire": 1,
     "assign-gestor-to-setor": 1,
-    "update-proxima-avaliacao": 3,
+    "update-proxima-avaliacao": 4,
     "create-colaborador-completo": 1,
     "update-setor-cargo-colaborador": 1
   }
