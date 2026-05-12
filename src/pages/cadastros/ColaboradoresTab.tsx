@@ -1359,77 +1359,31 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-    const today = new Date().toISOString().split('T')[0]
 
-    const payloadSetor = {
+    const payload = {
       colaborador_id: formData.id!,
-      data_ingresso: today,
-      setor_id: mudarSetorData.setor_id,
-      status: 'Ativo',
-      necessita_experiencia: mudarSetorData.necessita_experiencia,
-      atualiza_data_ciclo_recorrente: mudarSetorData.atualiza_data_ciclo_recorrente,
-      ciclos_experiencia_ids: mudarSetorData.necessita_experiencia
+      novo_setor_id: mudarSetorData.setor_id,
+      novo_cargo_id: mudarSetorData.cargo_id,
+      necessidade_experiencia: mudarSetorData.necessita_experiencia,
+      ciclos_selecionados: mudarSetorData.necessita_experiencia
         ? mudarSetorData.ciclos_experiencia_ids
         : [],
+      atualizar_data_base_recorrente: mudarSetorData.atualiza_data_ciclo_recorrente,
     }
 
-    const resSetor = await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_setores', record: payloadSetor },
+    const res = await supabase.functions.invoke('update-setor-cargo-colaborador', {
+      body: payload,
     })
 
-    if (resSetor.error || resSetor.data?.error) {
+    if (res.error || res.data?.error) {
       toast({
         title: 'Erro',
-        description: resSetor.error?.message || resSetor.data?.error || 'Falha ao mudar setor.',
+        description: res.error?.message || res.data?.error || 'Falha ao mudar setor.',
         variant: 'destructive',
       })
       setSaving(false)
       return
     }
-
-    if (payloadSetor.necessita_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_setores', record: resSetor.data?.data || payloadSetor },
-      })
-    }
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_setores', record: resSetor.data?.data || payloadSetor },
-    })
-
-    const payloadCargo = {
-      colaborador_id: formData.id!,
-      data_ingresso: today,
-      descritivo_funcao_id: mudarSetorData.cargo_id,
-      status: 'Ativo',
-      necessita_experiencia: mudarSetorData.necessita_experiencia,
-      atualiza_data_ciclo_recorrente: mudarSetorData.atualiza_data_ciclo_recorrente,
-      ciclos_experiencia_ids: mudarSetorData.necessita_experiencia
-        ? mudarSetorData.ciclos_experiencia_ids
-        : [],
-    }
-
-    const resCargo = await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_cargos', record: payloadCargo },
-    })
-
-    if (resCargo.error || resCargo.data?.error) {
-      toast({
-        title: 'Erro',
-        description: resCargo.error?.message || resCargo.data?.error || 'Falha ao mudar cargo.',
-        variant: 'destructive',
-      })
-      setSaving(false)
-      return
-    }
-
-    if (payloadCargo.necessita_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_cargos', record: resCargo.data?.data || payloadCargo },
-      })
-    }
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_cargos', record: resCargo.data?.data || payloadCargo },
-    })
 
     toast({ title: 'Sucesso', description: 'Setor e cargo alterados com sucesso.' })
     setIsMudarSetorOpen(false)
@@ -1470,42 +1424,30 @@ export default function ColaboradoresTab() {
     }
 
     setSaving(true)
-    const today = new Date().toISOString().split('T')[0]
 
-    const payloadCargo = {
+    const payload = {
       colaborador_id: formData.id!,
-      data_ingresso: today,
-      descritivo_funcao_id: mudarCargoData.cargo_id,
-      status: 'Ativo',
-      necessita_experiencia: mudarCargoData.necessita_experiencia,
-      atualiza_data_ciclo_recorrente: mudarCargoData.atualiza_data_ciclo_recorrente,
-      ciclos_experiencia_ids: mudarCargoData.necessita_experiencia
+      novo_cargo_id: mudarCargoData.cargo_id,
+      necessidade_experiencia: mudarCargoData.necessita_experiencia,
+      ciclos_selecionados: mudarCargoData.necessita_experiencia
         ? mudarCargoData.ciclos_experiencia_ids
         : [],
+      atualizar_data_base_recorrente: mudarCargoData.atualiza_data_ciclo_recorrente,
     }
 
-    const resCargo = await supabase.functions.invoke('manage-history', {
-      body: { table: 'historico_cargos', record: payloadCargo },
+    const res = await supabase.functions.invoke('update-setor-cargo-colaborador', {
+      body: payload,
     })
 
-    if (resCargo.error || resCargo.data?.error) {
+    if (res.error || res.data?.error) {
       toast({
         title: 'Erro',
-        description: resCargo.error?.message || resCargo.data?.error || 'Falha ao mudar cargo.',
+        description: res.error?.message || res.data?.error || 'Falha ao mudar cargo.',
         variant: 'destructive',
       })
       setSaving(false)
       return
     }
-
-    if (payloadCargo.necessita_experiencia) {
-      await supabase.functions.invoke('create-experience-evaluations', {
-        body: { table: 'historico_cargos', record: resCargo.data?.data || payloadCargo },
-      })
-    }
-    await supabase.functions.invoke('create-recurrent-evaluations', {
-      body: { table: 'historico_cargos', record: resCargo.data?.data || payloadCargo },
-    })
 
     toast({ title: 'Sucesso', description: 'Cargo alterado com sucesso.' })
     setIsMudarCargoOpen(false)
