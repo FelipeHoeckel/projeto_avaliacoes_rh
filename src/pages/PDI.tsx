@@ -223,6 +223,7 @@ export default function PDI() {
           name: colaboradores.find((c) => c.id === selectedColab)?.nome || 'Colaborador',
           ciclo: currentEvalData.ciclo,
           dataFormatada: currentEvalData.dataFormatada,
+          labelX: currentEvalData.labelX,
         },
       ]
     : []
@@ -233,11 +234,7 @@ export default function PDI() {
       return (
         <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm">
           <p className="font-semibold mb-1">{data.name}</p>
-          {data.ciclo && (
-            <p className="text-xs text-muted-foreground mb-2">
-              {data.ciclo} - {data.dataFormatada}
-            </p>
-          )}
+          {data.labelX && <p className="text-xs text-muted-foreground mb-2">{data.labelX}</p>}
           <p className="text-muted-foreground">
             Performance: <span className="font-medium text-foreground">{data.x}</span>
           </p>
@@ -255,10 +252,7 @@ export default function PDI() {
       const data = payload[0].payload
       return (
         <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm min-w-[200px]">
-          <p className="font-semibold mb-1">{data.ciclo}</p>
-          <p className="text-muted-foreground mb-3 text-xs border-b pb-2">
-            Avaliado em: {data.dataFormatada}
-          </p>
+          <p className="font-semibold mb-3 border-b pb-2">{data.labelX}</p>
           {payload.map((entry: any) => (
             <div key={entry.dataKey} className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
@@ -323,12 +317,8 @@ export default function PDI() {
                 <h3 className="text-lg font-medium">Análise da Avaliação</h3>
                 {currentEvalData && (
                   <p className="text-sm text-muted-foreground mt-1">
-                    Ciclo:{' '}
-                    <span className="font-medium text-foreground">{currentEvalData.ciclo}</span> |
-                    Avaliado em:{' '}
-                    <span className="font-medium text-foreground">
-                      {currentEvalData.dataFormatada}
-                    </span>
+                    Avaliação:{' '}
+                    <span className="font-medium text-foreground">{currentEvalData.labelX}</span>
                   </p>
                 )}
               </div>
@@ -340,7 +330,7 @@ export default function PDI() {
                   <SelectContent>
                     {processedData.map((av) => (
                       <SelectItem key={av.id} value={av.id}>
-                        {av.ciclo}
+                        {av.labelX}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -481,7 +471,7 @@ export default function PDI() {
                   >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
-                      dataKey="ciclo"
+                      dataKey="labelX"
                       tickLine={false}
                       axisLine={false}
                       tick={{ fontSize: 12 }}
