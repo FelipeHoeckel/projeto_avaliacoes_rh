@@ -4,6 +4,7 @@
     "manage-users": 1,
     "notify-deadlines": 4,
     "process-notifications": 2,
+    "manage-history": 6,
     "trigger-recurrent-evaluations": 8,
     "create-recurrent-evaluations": 30,
     "recalculate-recurrent-triggers": 11,
