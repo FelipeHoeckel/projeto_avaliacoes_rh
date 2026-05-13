@@ -19,7 +19,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
@@ -150,15 +149,6 @@ export default function Layout() {
           </SidebarContent>
           <SidebarFooter className="p-4 border-t">
             <div className="flex items-center gap-3">
-              <Avatar className="h-8 w-8 border">
-                <AvatarImage
-                  src={`https://img.usecurling.com/ppl/thumbnail?seed=${profile?.id || '1'}`}
-                  alt={profile?.nome || 'User'}
-                />
-                <AvatarFallback>
-                  {profile?.nome?.substring(0, 2).toUpperCase() || 'US'}
-                </AvatarFallback>
-              </Avatar>
               <div className="flex flex-col overflow-hidden">
                 <span className="text-sm font-medium truncate">{profile?.nome || 'Usuário'}</span>
                 <span className="text-xs text-muted-foreground truncate">
@@ -192,16 +182,13 @@ export default function Layout() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-8 w-8 rounded-full ml-1">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage
-                        src={`https://img.usecurling.com/ppl/thumbnail?seed=${profile?.id || '1'}`}
-                        alt={profile?.nome || 'User'}
-                      />
-                      <AvatarFallback>
-                        {profile?.nome?.substring(0, 2).toUpperCase() || 'US'}
-                      </AvatarFallback>
-                    </Avatar>
+                  <Button
+                    variant="ghost"
+                    className="relative h-8 px-2 flex items-center gap-2 ml-1"
+                  >
+                    <span className="text-sm font-medium">
+                      {profile?.nome?.split(' ')[0] || 'Usuário'}
+                    </span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end" forceMount>
