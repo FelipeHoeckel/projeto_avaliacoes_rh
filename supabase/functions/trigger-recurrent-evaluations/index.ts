@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: avaliacoes } = await supabase
       .from('avaliacoes')
-      .select('id, colaborador_id, data_vencimento, created_at')
+      .select('id, colaborador_id, data_vencimento, created_at, status')
       .eq('tipo_ciclo', 'Recorrente')
 
     const today = new Date()
@@ -205,19 +205,21 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const evals = (avaliacoes || [])
-        .filter(
-          (a) =>
-            a.colaborador_id === colab.id && new Date(a.created_at).getTime() >= lastResetTimestamp,
-        )
+      const evals = (avaliacoes || []).filter(
+        (a) =>
+          a.colaborador_id === colab.id && new Date(a.created_at).getTime() >= lastResetTimestamp,
+      )
+
+      const concluidas = evals
+        .filter((a) => a.status === 'Concluído')
         .sort(
           (a, b) =>
             new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
         )
 
       let proximaData: Date
-      if (evals.length > 0) {
-        const latestEval = evals[0]
+      if (concluidas.length > 0) {
+        const latestEval = concluidas[0]
         proximaData = new Date((latestEval.data_vencimento || baseDateStr) + 'T12:00:00Z')
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       } else {
