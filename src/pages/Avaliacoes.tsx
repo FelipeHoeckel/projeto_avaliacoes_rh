@@ -435,61 +435,62 @@ export default function Avaliacoes() {
     )
     const latestSetorId = sortedSetores[0]?.setor_id
 
+    if (!latestSetorId) return null
+
+    const setor = setores.find((s) => s.id === latestSetorId)
+    if (!setor) return null
+
     if (colab.eh_gestor) {
-      if (latestSetorId) {
-        const setor = setores.find((s) => s.id === latestSetorId)
-        if (setor?.setor_pai_id) {
-          const parentSetor = setores.find((s) => s.id === setor.setor_pai_id)
-          if (parentSetor?.gestor_id) {
-            gestorAtribuidoId = parentSetor.gestor_id
-          } else {
-            const parentManagers = colaboradores.filter(
-              (c) =>
-                c.eh_gestor &&
-                c.status === 'Ativo' &&
-                c.id !== colabId &&
-                c.historico_setores?.some(
-                  (hs: any) => hs.setor_id === setor.setor_pai_id && hs.status === 'Ativo',
-                ),
+      if (setor.setor_pai_id) {
+        const parentSetor = setores.find((s) => s.id === setor.setor_pai_id)
+        if (parentSetor) {
+          if (parentSetor.gestor_id) {
+            const isManagerActive = colaboradores.some(
+              (c) => c.id === parentSetor.gestor_id && c.status === 'Ativo' && c.eh_gestor,
             )
-            if (parentManagers.length > 0) {
-              gestorAtribuidoId = parentManagers[0].id
+            if (isManagerActive) {
+              return parentSetor.gestor_id
             }
+          }
+          const parentManagers = colaboradores.filter(
+            (c) =>
+              c.eh_gestor &&
+              c.status === 'Ativo' &&
+              c.id !== colabId &&
+              c.historico_setores?.some(
+                (hs: any) => hs.setor_id === setor.setor_pai_id && hs.status === 'Ativo',
+              ),
+          )
+          if (parentManagers.length > 0) {
+            gestorAtribuidoId = parentManagers[0].id
           }
         }
       }
     } else {
-      if (latestSetorId) {
-        let currentSetorId = latestSetorId
-        while (currentSetorId && !gestorAtribuidoId) {
-          const setor = setores.find((s) => s.id === currentSetorId)
-          if (setor) {
-            if (setor.gestor_id && setor.gestor_id !== colabId) {
-              gestorAtribuidoId = setor.gestor_id
-              break
-            }
-            const sectorManagers = colaboradores.filter(
-              (c) =>
-                c.eh_gestor &&
-                c.status === 'Ativo' &&
-                c.id !== colabId &&
-                c.historico_setores?.some(
-                  (hs: any) => hs.setor_id === currentSetorId && hs.status === 'Ativo',
-                ),
-            )
-
-            if (sectorManagers.length > 0) {
-              gestorAtribuidoId = sectorManagers[0].id
-              break
-            }
-
-            currentSetorId = setor.setor_pai_id
-          } else {
-            break
-          }
+      if (setor.gestor_id) {
+        const isManagerActive = colaboradores.some(
+          (c) => c.id === setor.gestor_id && c.status === 'Ativo' && c.eh_gestor,
+        )
+        if (isManagerActive) {
+          return setor.gestor_id
         }
       }
+
+      const sectorManagers = colaboradores.filter(
+        (c) =>
+          c.eh_gestor &&
+          c.status === 'Ativo' &&
+          c.id !== colabId &&
+          c.historico_setores?.some(
+            (hs: any) => hs.setor_id === latestSetorId && hs.status === 'Ativo',
+          ),
+      )
+
+      if (sectorManagers.length > 0) {
+        gestorAtribuidoId = sectorManagers[0].id
+      }
     }
+
     return gestorAtribuidoId
   }
 
