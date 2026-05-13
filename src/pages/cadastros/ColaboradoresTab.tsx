@@ -189,6 +189,10 @@ export default function ColaboradoresTab() {
     atualiza_data_ciclo_recorrente: false,
   })
 
+  const isInactiveReadOnly = Boolean(
+    wizardData.id && wizardData.initial_status === 'Inativo' && !isNovaContratacao,
+  )
+
   const fetchData = async () => {
     setLoading(true)
     setErrorState(null)
@@ -1145,7 +1149,12 @@ export default function ColaboradoresTab() {
                         <Input
                           id="wiz_nome"
                           aria-label="Nome Completo"
-                          className={cn('text-base', wizardErrors.nome && 'border-destructive')}
+                          disabled={isInactiveReadOnly}
+                          className={cn(
+                            'text-base',
+                            wizardErrors.nome && 'border-destructive',
+                            isInactiveReadOnly && 'bg-muted cursor-not-allowed',
+                          )}
                           value={wizardData.nome}
                           onChange={(e) => {
                             setWizardData({ ...wizardData, nome: e.target.value })
@@ -1162,7 +1171,7 @@ export default function ColaboradoresTab() {
                         <Input
                           id="wiz_cpf"
                           aria-label="CPF"
-                          disabled={!!wizardData.id}
+                          disabled={!!wizardData.id || isInactiveReadOnly}
                           className={cn(
                             'text-base disabled:bg-muted disabled:cursor-not-allowed',
                             wizardErrors.cpf && 'border-destructive',
@@ -1184,7 +1193,12 @@ export default function ColaboradoresTab() {
                         <Input
                           id="wiz_telefone"
                           aria-label="Telefone"
-                          className={cn('text-base', wizardErrors.telefone && 'border-destructive')}
+                          disabled={isInactiveReadOnly}
+                          className={cn(
+                            'text-base',
+                            wizardErrors.telefone && 'border-destructive',
+                            isInactiveReadOnly && 'bg-muted cursor-not-allowed',
+                          )}
                           value={wizardData.telefone}
                           onChange={(e) => {
                             setWizardData({
@@ -1207,7 +1221,12 @@ export default function ColaboradoresTab() {
                           id="wiz_email"
                           type="email"
                           aria-label="E-mail"
-                          className={cn('text-base', wizardErrors.email && 'border-destructive')}
+                          disabled={isInactiveReadOnly}
+                          className={cn(
+                            'text-base',
+                            wizardErrors.email && 'border-destructive',
+                            isInactiveReadOnly && 'bg-muted cursor-not-allowed',
+                          )}
                           value={wizardData.email}
                           onChange={(e) => {
                             setWizardData({ ...wizardData, email: e.target.value })
@@ -1220,6 +1239,7 @@ export default function ColaboradoresTab() {
                       <div className="flex items-center space-x-3 pt-4 md:col-span-2 border-t border-border mt-2">
                         <Switch
                           id="wiz_eh_gestor"
+                          disabled={isInactiveReadOnly}
                           checked={wizardData.eh_gestor}
                           onCheckedChange={(checked) =>
                             setWizardData({ ...wizardData, eh_gestor: checked })
@@ -1690,7 +1710,7 @@ export default function ColaboradoresTab() {
                 {wizardStep < (wizardData.id && !isNovaContratacao ? 4 : 5) ? (
                   <Button
                     onClick={handleNextWizardStep}
-                    disabled={saving}
+                    disabled={saving || isInactiveReadOnly}
                     className={cn(
                       'bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]',
                       ((wizardStep === 3 &&
@@ -1709,7 +1729,7 @@ export default function ColaboradoresTab() {
                 ) : (
                   <Button
                     onClick={() => handleSaveWizard(false)}
-                    disabled={saving}
+                    disabled={saving || isInactiveReadOnly}
                     className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
                   >
                     {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
