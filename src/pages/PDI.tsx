@@ -346,7 +346,7 @@ export default function PDI() {
                 </CardHeader>
                 <CardContent>
                   <ChartContainer
-                    config={{ colab: { label: 'Colaborador', color: 'hsl(var(--primary))' } }}
+                    config={{ colab: { label: 'Colaborador', color: 'hsl(var(--chart-1))' } }}
                     className="h-[400px] w-full"
                   >
                     <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
@@ -420,7 +420,7 @@ export default function PDI() {
                 </CardHeader>
                 <CardContent>
                   <ChartContainer
-                    config={{ nota: { label: 'Nota Média', color: 'hsl(var(--primary))' } }}
+                    config={{ nota: { label: 'Nota Média', color: 'hsl(var(--chart-1))' } }}
                     className="h-[400px] w-full"
                   >
                     <RadarChart
@@ -460,8 +460,8 @@ export default function PDI() {
               <CardContent>
                 <ChartContainer
                   config={{
-                    perf: { label: 'Performance', color: 'hsl(var(--primary))' },
-                    pot: { label: 'Potencial', color: '#3b82f6' },
+                    performance: { label: 'Performance', color: 'hsl(var(--chart-1))' },
+                    potencial: { label: 'Potencial', color: 'hsl(var(--chart-5))' },
                   }}
                   className="h-[400px] w-full"
                 >
@@ -491,7 +491,7 @@ export default function PDI() {
                       type="monotone"
                       dataKey="performance"
                       name="Performance"
-                      stroke="var(--color-perf)"
+                      stroke="var(--color-performance)"
                       strokeWidth={3}
                       dot={{ r: 6, strokeWidth: 2 }}
                       activeDot={{ r: 8 }}
@@ -500,7 +500,7 @@ export default function PDI() {
                       type="monotone"
                       dataKey="potencial"
                       name="Potencial"
-                      stroke="var(--color-pot)"
+                      stroke="var(--color-potencial)"
                       strokeWidth={3}
                       dot={{ r: 6, strokeWidth: 2 }}
                       activeDot={{ r: 8 }}
