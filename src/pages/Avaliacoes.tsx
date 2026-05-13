@@ -68,7 +68,7 @@ export default function Avaliacoes() {
   const [filters, setFilters] = useState({
     colaborador: 'all',
     ciclo: 'all',
-    status: 'Pendente',
+    status: 'all',
   })
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<any>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
@@ -504,7 +504,7 @@ export default function Avaliacoes() {
   const handleCreateEvaluation = async () => {
     if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite || !newEvaluation.gestorId) {
       toast({
-        title: 'Preencha os campos obrigatórios (Colaborador, Avaliador e Data Limite)',
+        title: 'Preencha os campos obrigatórios (Colaborador, Avaliador e Data Vencimento)',
         variant: 'destructive',
       })
       return
@@ -1140,7 +1140,7 @@ export default function Avaliacoes() {
                       onClick={() => openEvaluation(av)}
                     >
                       <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell>
                         {av.gestor?.nome || getAvaliadorName(av.colaborador_id)}
                       </TableCell>
                       <TableCell>
@@ -1294,32 +1294,13 @@ export default function Avaliacoes() {
 
             <div className="space-y-2">
               <Label>
-                Data Limite <span className="text-[#ea5543]">*</span>
+                Data Vencimento <span className="text-[#ea5543]">*</span>
               </Label>
               <Input
                 type="date"
                 value={newEvaluation.dataLimite}
                 onChange={(e) => setNewEvaluation({ ...newEvaluation, dataLimite: e.target.value })}
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label>
-                Status <span className="text-[#ea5543]">*</span>
-              </Label>
-              <Select
-                value={newEvaluation.status}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, status: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione o status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Pendente">Pendente</SelectItem>
-                  <SelectItem value="Concluído">Concluída</SelectItem>
-                  <SelectItem value="Cancelado">Cancelada</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
             <div className="space-y-2">

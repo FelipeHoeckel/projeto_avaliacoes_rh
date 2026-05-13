@@ -7,7 +7,7 @@ export async function getGestorResponsavel(
 
   const { data: colaboradorInfo } = await supabase
     .from('colaboradores')
-    .select('eh_gestor, status')
+    .select('eh_gestor')
     .eq('id', colaboradorId)
     .single()
 
@@ -33,46 +33,26 @@ export async function getGestorResponsavel(
           errorMsg =
             'Este gestor é responsável por um setor raiz. Não há gestor superior para realizar sua avaliação.'
         } else {
-          const { data: parentSetor } = await supabase
-            .from('setores')
-            .select('gestor_id')
-            .eq('id', setorAtual.setor_pai_id)
-            .single()
+          const { data: parentManagers } = await supabase
+            .from('historico_setores')
+            .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+            .eq('setor_id', setorAtual.setor_pai_id)
+            .eq('status', 'Ativo')
+            .eq('colaboradores.eh_gestor', true)
+            .eq('colaboradores.status', 'Ativo')
+            .limit(1)
 
-          if (parentSetor && parentSetor.gestor_id) {
-            const { data: isGestorActive } = await supabase
-              .from('colaboradores')
-              .select('id')
-              .eq('id', parentSetor.gestor_id)
-              .eq('eh_gestor', true)
-              .eq('status', 'Ativo')
-              .maybeSingle()
-
-            if (isGestorActive) {
-              gestorAtribuidoId = parentSetor.gestor_id
-            }
-          }
-
-          if (!gestorAtribuidoId) {
-            const { data: parentManagers } = await supabase
-              .from('historico_setores')
-              .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-              .eq('setor_id', setorAtual.setor_pai_id)
-              .eq('status', 'Ativo')
-              .eq('colaboradores.eh_gestor', true)
-              .eq('colaboradores.status', 'Ativo')
-              .limit(1)
-
-            if (parentManagers && parentManagers.length > 0) {
-              gestorAtribuidoId = parentManagers[0].colaborador_id
-            } else {
-              errorMsg = 'Não há gestor ativo designado para o setor pai.'
-            }
+          if (parentManagers && parentManagers.length > 0) {
+            gestorAtribuidoId = parentManagers[0].colaborador_id
+          } else {
+            errorMsg = 'Não há gestor ativo designado para o setor pai.'
           }
         }
       }
     }
-  } else {
+  }
+
+  if (!gestorAtribuidoId && !errorMsg) {
     const { data: setorAtivo } = await supabase
       .from('historico_setores')
       .select('setor_id')
@@ -83,38 +63,32 @@ export async function getGestorResponsavel(
       .single()
 
     if (setorAtivo && setorAtivo.setor_id) {
-      const { data: setorInfo } = await supabase
-        .from('setores')
-        .select('gestor_id')
-        .eq('id', setorAtivo.setor_id)
-        .single()
+      let currentSetorId = setorAtivo.setor_id
 
-      if (setorInfo && setorInfo.gestor_id) {
-        const { data: isGestorActive } = await supabase
-          .from('colaboradores')
-          .select('id')
-          .eq('id', setorInfo.gestor_id)
-          .eq('eh_gestor', true)
-          .eq('status', 'Ativo')
-          .maybeSingle()
+      while (currentSetorId && !gestorAtribuidoId) {
+        const { data: setorInfo } = await supabase
+          .from('setores')
+          .select('id, gestor_id, setor_pai_id')
+          .eq('id', currentSetorId)
+          .single()
 
-        if (isGestorActive) {
-          gestorAtribuidoId = setorInfo.gestor_id
-        }
-      }
+        if (setorInfo) {
+          if (setorInfo.gestor_id && setorInfo.gestor_id !== colaboradorId) {
+            const { data: gestorExists } = await supabase
+              .from('colaboradores')
+              .select('id')
+              .eq('id', setorInfo.gestor_id)
+              .eq('status', 'Ativo')
+              .single()
 
-      if (!gestorAtribuidoId) {
-        const { data: sectorManagers } = await supabase
-          .from('historico_setores')
-          .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
-          .eq('setor_id', setorAtivo.setor_id)
-          .eq('status', 'Ativo')
-          .eq('colaboradores.eh_gestor', true)
-          .eq('colaboradores.status', 'Ativo')
-          .limit(1)
-
-        if (sectorManagers && sectorManagers.length > 0) {
-          gestorAtribuidoId = sectorManagers[0].colaborador_id
+            if (gestorExists) {
+              gestorAtribuidoId = setorInfo.gestor_id
+              break
+            }
+          }
+          currentSetorId = setorInfo.setor_pai_id
+        } else {
+          break
         }
       }
     }
