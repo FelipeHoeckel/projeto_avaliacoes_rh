@@ -108,20 +108,6 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
-    if (!email) {
-      console.log('Validacao falhou: email')
-      return new Response(JSON.stringify({ error: 'O campo email é obrigatório.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (!telefone) {
-      console.log('Validacao falhou: telefone')
-      return new Response(JSON.stringify({ error: 'O campo telefone é obrigatório.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
     if (!dataIngresso) {
       console.log('Validacao falhou: data_contratacao')
       return new Response(JSON.stringify({ error: 'O campo data_contratacao é obrigatório.' }), {
@@ -153,7 +139,7 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    if (!isValidEmail(email)) {
+    if (email && !isValidEmail(email)) {
       console.log('Validacao falhou: email invalido')
       return new Response(JSON.stringify({ error: 'E-mail com formato inválido.' }), {
         status: 400,
@@ -182,8 +168,8 @@ Deno.serve(async (req: Request) => {
       .insert({
         nome: nome.trim(),
         cpf: rawCpf,
-        email: email.trim(),
-        telefone: telefone.replace(/\D/g, ''),
+        email: email ? email.trim() : null,
+        telefone: telefone ? telefone.replace(/\D/g, '') : null,
         eh_gestor: isGestor,
         status: 'Ativo',
       })

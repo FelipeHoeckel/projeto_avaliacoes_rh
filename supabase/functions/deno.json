@@ -13,9 +13,9 @@
     "process-sector-change": 2,
     "trigger-evaluations": 4,
     "process-new-hire": 1,
-    "create-colaborador-completo": 6,
+    "create-colaborador-completo": 7,
     "update-setor-cargo-colaborador": 6,
-    "update-colaborador-completo": 5,
+    "update-colaborador-completo": 6,
     "cleanup-database": 1,
     "delete-colaborador": 1,
     "get-colaboradores": 1

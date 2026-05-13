@@ -83,33 +83,23 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // 2. Validar campos obrigatórios (nome, email, telefone).
+    // 2. Validar campos obrigatórios (nome).
     if (!nome || !nome.trim()) {
       return new Response(JSON.stringify({ error: 'O nome é obrigatório.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
-    if (!email || !email.trim()) {
-      return new Response(JSON.stringify({ error: 'O e-mail é obrigatório.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (!telefone || !telefone.trim()) {
-      return new Response(JSON.stringify({ error: 'O telefone é obrigatório.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
 
     // 3. Validar formato e-mail.
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      return new Response(JSON.stringify({ error: 'Formato de e-mail inválido.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+    if (email && email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(email)) {
+        return new Response(JSON.stringify({ error: 'Formato de e-mail inválido.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
     }
 
     // 5. Se necessidade_experiencia = true: validar que ciclos_selecionados tem ao menos 1 ciclo.
@@ -203,8 +193,8 @@ Deno.serve(async (req: Request) => {
       .from('colaboradores')
       .update({
         nome: nome.trim(),
-        email: email.trim(),
-        telefone: telefone.replace(/\D/g, ''),
+        email: email ? email.trim() : null,
+        telefone: telefone ? telefone.replace(/\D/g, '') : null,
         eh_gestor,
         status: status || 'Ativo',
       })

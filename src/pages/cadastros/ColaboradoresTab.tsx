@@ -380,8 +380,6 @@ export default function ColaboradoresTab() {
     if (wizardStep === 1) {
       if (!wizardData.nome.trim()) errors.nome = 'O Nome é obrigatório.'
       if (!wizardData.cpf) errors.cpf = 'O CPF é obrigatório.'
-      if (!wizardData.email) errors.email = 'O E-mail é obrigatório.'
-      if (!wizardData.telefone) errors.telefone = 'O Telefone é obrigatório.'
 
       const rawCpf = wizardData.cpf.replace(/\D/g, '')
       if (rawCpf && !isValidCPF(rawCpf)) errors.cpf = 'CPF com formato inválido.'
@@ -554,8 +552,8 @@ export default function ColaboradoresTab() {
       const payload = {
         nome: wizardData.nome.trim(),
         cpf: wizardData.cpf.replace(/\D/g, ''),
-        email: wizardData.email.trim(),
-        telefone: wizardData.telefone.replace(/\D/g, ''),
+        email: wizardData.email.trim() || null,
+        telefone: wizardData.telefone.replace(/\D/g, '') || null,
         eh_gestor: wizardData.eh_gestor,
         data_inicio: wizardData.data_contratacao,
         data_fim: wizardData.data_desligamento || undefined,
@@ -1096,7 +1094,7 @@ export default function ColaboradoresTab() {
 
                       <div className="space-y-2">
                         <Label htmlFor="wiz_telefone" className="text-sm">
-                          Telefone <span className="text-destructive">*</span>
+                          Telefone (Opcional)
                         </Label>
                         <Input
                           id="wiz_telefone"
@@ -1118,7 +1116,7 @@ export default function ColaboradoresTab() {
 
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="wiz_email" className="text-sm">
-                          E-mail <span className="text-destructive">*</span>
+                          E-mail (Opcional)
                         </Label>
                         <Input
                           id="wiz_email"
