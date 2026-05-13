@@ -209,6 +209,7 @@ Deno.serve(async (req: Request) => {
         (a, b) =>
           new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
       )
+    const hasPending = evals.some((a) => a.status === 'Pendente')
 
     let proximaData: Date
     if (concluidas.length > 0) {
@@ -217,6 +218,12 @@ Deno.serve(async (req: Request) => {
       proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
     } else {
       proximaData = new Date(baseDateStr + 'T12:00:00Z')
+      proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0]
+    const todayDate = new Date(todayStr + 'T12:00:00Z')
+    while (proximaData < todayDate) {
       proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
     }
 
@@ -229,39 +236,41 @@ Deno.serve(async (req: Request) => {
 
     const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colabId)
 
-    let createdForThisColab = 0
-    while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
-      const proximaDataStr = proximaData.toISOString().split('T')[0]
+    if (!hasPending) {
+      let createdForThisColab = 0
+      while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
+        const proximaDataStr = proximaData.toISOString().split('T')[0]
 
-      const { data: existingAll } = await supabase
-        .from('avaliacoes')
-        .select('id')
-        .eq('colaborador_id', colabId)
-        .eq('data_vencimento', proximaDataStr)
+        const { data: existingAll } = await supabase
+          .from('avaliacoes')
+          .select('id')
+          .eq('colaborador_id', colabId)
+          .eq('data_vencimento', proximaDataStr)
 
-      const hasDuplicate = existingAll && existingAll.length > 0
+        const hasDuplicate = existingAll && existingAll.length > 0
 
-      if (!hasDuplicate) {
-        const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
-          colaborador_id: colabId,
-          gestor_id: gestorAtribuidoId,
-          ciclo: ciclo.nome,
-          data_limite: proximaDataStr,
-          data_vencimento: proximaDataStr,
-          status: 'Pendente',
-          ciclo_recorrente: true,
-          tipo_ciclo: 'Recorrente',
-        })
+        if (!hasDuplicate) {
+          const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
+            colaborador_id: colabId,
+            gestor_id: gestorAtribuidoId,
+            ciclo: ciclo.nome,
+            data_limite: proximaDataStr,
+            data_vencimento: proximaDataStr,
+            status: 'Pendente',
+            ciclo_recorrente: true,
+            tipo_ciclo: 'Recorrente',
+          })
 
-        if (!avaliacaoError) {
-          criadas++
+          if (!avaliacaoError) {
+            criadas++
+          }
         }
+
+        createdForThisColab++
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+
+        if (proximaData > currentMonthEnd && createdForThisColab > 0) break
       }
-
-      createdForThisColab++
-      proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
-
-      if (proximaData > currentMonthEnd && createdForThisColab > 0) break
     }
 
     return new Response(JSON.stringify({ data: { message: 'Ok', criadas } }), {

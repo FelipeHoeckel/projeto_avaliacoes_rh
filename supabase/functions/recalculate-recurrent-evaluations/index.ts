@@ -226,6 +226,8 @@ Deno.serve(async (req: Request) => {
           new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
       )
 
+      const hasPending = mantidas.some((a) => a.status === 'Pendente')
+
       let proximaData: Date
       if (mantidas.length > 0) {
         const latestEval = mantidas[0]
@@ -236,9 +238,14 @@ Deno.serve(async (req: Request) => {
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       }
 
-      const { gestorId, errorMsg } = await getGestorResponsavel(supabase, colab.id)
+      const todayDate = new Date(todayStr + 'T12:00:00Z')
+      while (proximaData < todayDate) {
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+      }
 
-      if (!errorMsg) {
+      const { gestorId } = await getGestorResponsavel(supabase, colab.id)
+
+      if (!hasPending) {
         let createdForThisColab = 0
         const activeEvals = allColabEvals.filter(
           (a) => !pendentesFuturas.some((p) => p.id === a.id),

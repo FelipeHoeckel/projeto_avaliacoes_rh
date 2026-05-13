@@ -222,6 +222,7 @@ Deno.serve(async (req: Request) => {
           (a, b) =>
             new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
         )
+      const hasPending = evals.some((a) => a.status === 'Pendente')
 
       let proximaData: Date
       if (concluidas.length > 0) {
@@ -233,12 +234,15 @@ Deno.serve(async (req: Request) => {
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       }
 
-      const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
-        supabase,
-        colab.id,
-      )
+      const todayStr = new Date().toISOString().split('T')[0]
+      const todayDate = new Date(todayStr + 'T12:00:00Z')
+      while (proximaData < todayDate) {
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+      }
 
-      if (!errorMsg) {
+      const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colab.id)
+
+      if (!hasPending) {
         let createdForThisColab = 0
         while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
           const proximaDataStr = proximaData.toISOString().split('T')[0]
