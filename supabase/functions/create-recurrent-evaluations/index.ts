@@ -145,6 +145,12 @@ Deno.serve(async (req: Request) => {
 
     const ciclo = ciclos[0]
     const dias_ciclo = ciclo.dias || 0
+    if (dias_ciclo <= 0) {
+      return new Response(JSON.stringify({ data: { message: 'Ciclo com dias <= 0' } }), {
+        status: 200,
+        headers: corsHeaders,
+      })
+    }
 
     const { data: contratos } = await supabase
       .from('historico_contratos')
@@ -221,7 +227,9 @@ Deno.serve(async (req: Request) => {
 
     let criadas = 0
 
-    if (proximaData <= currentMonthEnd) {
+    const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colabId)
+
+    while (proximaData <= currentMonthEnd) {
       const proximaDataStr = proximaData.toISOString().split('T')[0]
 
       const { data: existingAll } = await supabase
@@ -233,8 +241,6 @@ Deno.serve(async (req: Request) => {
       const hasDuplicate = existingAll && existingAll.length > 0
 
       if (!hasDuplicate) {
-        const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colabId)
-
         const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
           colaborador_id: colabId,
           gestor_id: gestorAtribuidoId,
@@ -250,6 +256,8 @@ Deno.serve(async (req: Request) => {
           criadas++
         }
       }
+
+      proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
     }
 
     return new Response(JSON.stringify({ data: { message: 'Ok', criadas } }), {

@@ -129,6 +129,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const dias_ciclo = record.dias || 0
+    if (dias_ciclo <= 0) {
+      return new Response(JSON.stringify({ data: { message: 'Dias <= 0' } }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     const { data: colaboradores } = await supabase
       .from('colaboradores')
@@ -199,6 +205,17 @@ Deno.serve(async (req: Request) => {
         )
       const pendentes = evals.filter((a) => a.status === 'Pendente')
 
+      if (pendentes.length > 0) {
+        await supabase
+          .from('avaliacoes')
+          .delete()
+          .in(
+            'id',
+            pendentes.map((p) => p.id),
+          )
+        avaliacoesAtualizadas += pendentes.length
+      }
+
       let proximaData: Date
       if (concluidas.length > 0) {
         const latestEval = concluidas[0]
@@ -209,37 +226,25 @@ Deno.serve(async (req: Request) => {
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       }
 
-      const proximaDataStr = proximaData.toISOString().split('T')[0]
+      const { gestorId, errorMsg } = await getGestorResponsavel(supabase, colab.id)
 
-      if (pendentes.length > 0) {
-        for (const p of pendentes) {
-          if (p.data_vencimento !== proximaDataStr) {
-            await supabase
-              .from('avaliacoes')
-              .update({
-                data_vencimento: proximaDataStr,
-                data_limite: proximaDataStr,
-              })
-              .eq('id', p.id)
-            avaliacoesAtualizadas++
-          }
-        }
-      } else {
-        if (proximaData <= currentMonthEnd) {
-          const { gestorId, errorMsg } = await getGestorResponsavel(supabase, colab.id)
-          if (!errorMsg) {
-            await supabase.from('avaliacoes').insert({
-              colaborador_id: colab.id,
-              gestor_id: gestorId,
-              ciclo: record.nome,
-              data_limite: proximaDataStr,
-              data_vencimento: proximaDataStr,
-              status: 'Pendente',
-              ciclo_recorrente: true,
-              tipo_ciclo: 'Recorrente',
-            })
-            avaliacoesCriadas++
-          }
+      if (!errorMsg) {
+        while (proximaData <= currentMonthEnd) {
+          const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+          await supabase.from('avaliacoes').insert({
+            colaborador_id: colab.id,
+            gestor_id: gestorId,
+            ciclo: record.nome,
+            data_limite: proximaDataStr,
+            data_vencimento: proximaDataStr,
+            status: 'Pendente',
+            ciclo_recorrente: true,
+            tipo_ciclo: 'Recorrente',
+          })
+          avaliacoesCriadas++
+
+          proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
         }
       }
     }

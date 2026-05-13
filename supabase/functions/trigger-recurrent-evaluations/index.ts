@@ -149,6 +149,12 @@ Deno.serve(async (req: Request) => {
 
     const ciclo = ciclos[0]
     const dias_ciclo = ciclo.dias || 0
+    if (dias_ciclo <= 0) {
+      return new Response(JSON.stringify({ data: { message: 'Ciclo com dias <= 0' } }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     const { data: colaboradores } = await supabase
       .from('colaboradores')
@@ -227,18 +233,19 @@ Deno.serve(async (req: Request) => {
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       }
 
-      if (proximaData <= currentMonthEnd) {
-        const proximaDataStr = proximaData.toISOString().split('T')[0]
-        const hasDuplicate = (avaliacoes || []).some(
-          (a) => a.colaborador_id === colab.id && a.data_vencimento === proximaDataStr,
-        )
+      const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
+        supabase,
+        colab.id,
+      )
 
-        if (!hasDuplicate) {
-          const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
-            supabase,
-            colab.id,
+      if (!errorMsg) {
+        while (proximaData <= currentMonthEnd) {
+          const proximaDataStr = proximaData.toISOString().split('T')[0]
+          const hasDuplicate = (avaliacoes || []).some(
+            (a) => a.colaborador_id === colab.id && a.data_vencimento === proximaDataStr,
           )
-          if (!errorMsg) {
+
+          if (!hasDuplicate) {
             const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
               colaborador_id: colab.id,
               gestor_id: gestorAtribuidoId,
@@ -254,6 +261,7 @@ Deno.serve(async (req: Request) => {
               avaliacoesCriadas++
             }
           }
+          proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
         }
       }
     }

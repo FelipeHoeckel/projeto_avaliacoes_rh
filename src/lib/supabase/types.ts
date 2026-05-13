@@ -1893,6 +1893,51 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION trigger_recalculate_recurrent_evaluations_webhook()
+//   CREATE OR REPLACE FUNCTION public.trigger_recalculate_recurrent_evaluations_webhook()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     webhook_url text;
+//     body_json jsonb;
+//     headers_json jsonb;
+//     request_id bigint;
+//   BEGIN
+//     IF NEW.tipo = 'Recorrente' AND NEW.dias IS DISTINCT FROM OLD.dias THEN
+//       webhook_url := coalesce(
+//         current_setting('supabase.url', true),
+//         current_setting('app.settings.supabase_url', true),
+//         'http://localhost:54321'
+//       ) || '/functions/v1/recalculate-recurrent-evaluations';
+//
+//       headers_json := jsonb_build_object(
+//         'Content-Type', 'application/json',
+//         'Authorization', 'Bearer ' || coalesce(
+//           current_setting('supabase.service_role_key', true),
+//           current_setting('app.settings.service_role_key', true),
+//           'anon'
+//         )
+//       );
+//
+//       body_json := jsonb_build_object(
+//         'type', TG_OP,
+//         'table', TG_TABLE_NAME,
+//         'record', row_to_json(NEW),
+//         'old_record', row_to_json(OLD)
+//       );
+//
+//       BEGIN
+//         SELECT net.http_post(url := webhook_url, body := body_json, headers := headers_json) INTO request_id;
+//       EXCEPTION WHEN OTHERS THEN
+//         RAISE NOTICE 'Falha ao chamar o webhook recalculate-recurrent-evaluations: %', SQLERRM;
+//       END;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_update_gestor_id_setor()
 //   CREATE OR REPLACE FUNCTION public.trigger_update_gestor_id_setor()
 //    RETURNS trigger
@@ -2056,6 +2101,8 @@ export const Constants = {
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
 //   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
+// Table: ciclos_avaliacao
+//   trg_recalculate_recurrent_evals: CREATE TRIGGER trg_recalculate_recurrent_evals AFTER UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION trigger_recalculate_recurrent_evaluations_webhook()
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_native_update_gestor_id_setor: CREATE TRIGGER trg_native_update_gestor_id_setor AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION native_update_gestor_id_setor()

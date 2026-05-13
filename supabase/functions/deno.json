@@ -5,8 +5,8 @@
     "notify-deadlines": 4,
     "process-notifications": 2,
     "manage-history": 6,
-    "trigger-recurrent-evaluations": 10,
-    "create-recurrent-evaluations": 32,
+    "trigger-recurrent-evaluations": 11,
+    "create-recurrent-evaluations": 33,
     "create-experience-evaluations": 22,
     "create-colaborador-completo": 8,
     "update-setor-cargo-colaborador": 7,
@@ -14,6 +14,6 @@
     "cleanup-database": 1,
     "delete-colaborador": 1,
     "get-colaboradores": 1,
-    "recalculate-recurrent-evaluations": 1
+    "recalculate-recurrent-evaluations": 2
   }
 }
