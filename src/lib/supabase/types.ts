@@ -1597,49 +1597,6 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION handle_recurrent_evaluation()
-//   CREATE OR REPLACE FUNCTION public.handle_recurrent_evaluation()
-//    RETURNS trigger
-//    LANGUAGE plpgsql
-//    SECURITY DEFINER
-//   AS $function$
-//   DECLARE
-//     v_dias INT;
-//   BEGIN
-//     -- Dispara apenas quando o status transiciona para 'Concluído' em um ciclo recorrente
-//     IF NEW.status = 'Concluído' AND OLD.status != 'Concluído' AND NEW.ciclo_recorrente = true THEN
-//       -- Recupera a duração em dias do ciclo original
-//       SELECT dias INTO v_dias FROM public.ciclos_avaliacao WHERE nome = NEW.ciclo LIMIT 1;
-//
-//       IF v_dias IS NOT NULL THEN
-//         -- Insere uma nova avaliação pendente para perpetuar o ciclo
-//         INSERT INTO public.avaliacoes (
-//           colaborador_id,
-//           gestor_id,
-//           ciclo,
-//           data_limite,
-//           data_vencimento,
-//           status,
-//           ciclo_recorrente,
-//           tipo_ciclo,
-//           created_at
-//         ) VALUES (
-//           NEW.colaborador_id,
-//           NEW.gestor_id,
-//           NEW.ciclo,
-//           CURRENT_DATE + v_dias,
-//           CURRENT_DATE + v_dias,
-//           'Pendente',
-//           true,
-//           NEW.tipo_ciclo,
-//           NOW()
-//         );
-//       END IF;
-//     END IF;
-//     RETURN NEW;
-//   END;
-//   $function$
-//
 // FUNCTION has_feature_permission(uuid, character varying)
 //   CREATE OR REPLACE FUNCTION public.has_feature_permission(p_uid uuid, p_feature character varying)
 //    RETURNS boolean
@@ -2102,7 +2059,6 @@ export const Constants = {
 //   trg_agendamentos_recorrentes_atualizacao: CREATE TRIGGER trg_agendamentos_recorrentes_atualizacao BEFORE UPDATE ON public.agendamentos_recorrentes FOR EACH ROW EXECUTE FUNCTION update_agendamentos_recorrentes_atualizacao()
 // Table: avaliacoes
 //   trg_avaliacoes_ultima_edicao: CREATE TRIGGER trg_avaliacoes_ultima_edicao BEFORE UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION update_avaliacoes_data_ultima_edicao()
-//   trg_recurrent_evaluation: CREATE TRIGGER trg_recurrent_evaluation AFTER UPDATE ON public.avaliacoes FOR EACH ROW EXECUTE FUNCTION handle_recurrent_evaluation()
 // Table: ciclos_avaliacao
 //   trg_recalculate_recurrent_evals: CREATE TRIGGER trg_recalculate_recurrent_evals AFTER UPDATE ON public.ciclos_avaliacao FOR EACH ROW EXECUTE FUNCTION trigger_recalculate_recurrent_evaluations_webhook()
 // Table: colaboradores

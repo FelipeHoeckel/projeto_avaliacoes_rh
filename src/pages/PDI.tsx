@@ -193,17 +193,25 @@ export default function PDI() {
       const performance = perfWeight > 0 ? perfSum / perfWeight : 0
       const mockPot = Math.min(10, Math.max(0, performance + (Math.random() * 4 - 2)))
       const potencial = potWeight > 0 ? potSum / potWeight : perfWeight > 0 ? mockPot : 0
+
+      const dataRef = av.data_vencimento || av.created_at
+      const dataObj = new Date(dataRef)
+      if (av.data_vencimento && !av.data_vencimento.includes('T')) {
+        dataObj.setMinutes(dataObj.getMinutes() + dataObj.getTimezoneOffset())
+      }
+
       return {
         id: av.id,
         ciclo: av.ciclo,
-        data: av.data_vencimento || av.created_at,
+        data: dataRef,
+        dataFormatada: dataObj.toLocaleDateString('pt-BR'),
+        labelX: `${av.ciclo} (${dataObj.toLocaleDateString('pt-BR')})`,
         performance: Number(performance.toFixed(1)),
         potencial: Number(potencial.toFixed(1)),
         radarData,
       }
     })
   }, [avaliacoes, respostas])
-
   const currentEvalData =
     processedData?.find((d) => d.id === selectedAvaliacao) ||
     processedData?.[processedData.length - 1]
@@ -213,6 +221,8 @@ export default function PDI() {
           x: currentEvalData.performance,
           y: currentEvalData.potencial,
           name: colaboradores.find((c) => c.id === selectedColab)?.nome || 'Colaborador',
+          ciclo: currentEvalData.ciclo,
+          dataFormatada: currentEvalData.dataFormatada,
         },
       ]
     : []
@@ -223,12 +233,41 @@ export default function PDI() {
       return (
         <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm">
           <p className="font-semibold mb-1">{data.name}</p>
+          {data.ciclo && (
+            <p className="text-xs text-muted-foreground mb-2">
+              {data.ciclo} - {data.dataFormatada}
+            </p>
+          )}
           <p className="text-muted-foreground">
             Performance: <span className="font-medium text-foreground">{data.x}</span>
           </p>
           <p className="text-muted-foreground">
             Potencial: <span className="font-medium text-foreground">{data.y}</span>
           </p>
+        </div>
+      )
+    }
+    return null
+  }
+
+  const CustomLineTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload
+      return (
+        <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm min-w-[200px]">
+          <p className="font-semibold mb-1">{data.ciclo}</p>
+          <p className="text-muted-foreground mb-3 text-xs border-b pb-2">
+            Avaliado em: {data.dataFormatada}
+          </p>
+          {payload.map((entry: any) => (
+            <div key={entry.dataKey} className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }} />
+                <span className="text-muted-foreground">{entry.name}:</span>
+              </div>
+              <span className="font-medium text-foreground ml-4">{entry.value}</span>
+            </div>
+          ))}
         </div>
       )
     }
@@ -279,9 +318,21 @@ export default function PDI() {
           </TabsList>
 
           <TabsContent value="ultima" className="space-y-6">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-medium">Análise da Avaliação</h3>
-              <div className="w-64">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <h3 className="text-lg font-medium">Análise da Avaliação</h3>
+                {currentEvalData && (
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Ciclo:{' '}
+                    <span className="font-medium text-foreground">{currentEvalData.ciclo}</span> |
+                    Avaliado em:{' '}
+                    <span className="font-medium text-foreground">
+                      {currentEvalData.dataFormatada}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <div className="w-full sm:w-64">
                 <Select value={selectedAvaliacao} onValueChange={setSelectedAvaliacao}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione o ciclo..." />
@@ -308,13 +359,20 @@ export default function PDI() {
                     config={{ colab: { label: 'Colaborador', color: 'hsl(var(--primary))' } }}
                     className="h-[400px] w-full"
                   >
-                    <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                    <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
                       <XAxis
                         type="number"
                         dataKey="x"
                         name="Performance"
                         domain={[0, 10]}
                         ticks={[0, 3.33, 6.66, 10]}
+                        label={{
+                          value: 'Performance',
+                          position: 'insideBottom',
+                          offset: -20,
+                          fill: 'hsl(var(--muted-foreground))',
+                          fontSize: 12,
+                        }}
                       />
                       <YAxis
                         type="number"
@@ -322,6 +380,14 @@ export default function PDI() {
                         name="Potencial"
                         domain={[0, 10]}
                         ticks={[0, 3.33, 6.66, 10]}
+                        label={{
+                          value: 'Potencial',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: -10,
+                          fill: 'hsl(var(--muted-foreground))',
+                          fontSize: 12,
+                        }}
                       />
                       <CartesianGrid />
                       {NINE_BOXES.map((box, i) => (
@@ -426,11 +492,15 @@ export default function PDI() {
                       axisLine={false}
                       tick={{ fontSize: 12 }}
                     />
-                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <RechartsTooltip
+                      content={<CustomLineTooltip />}
+                      cursor={{ strokeDasharray: '3 3' }}
+                    />
                     <ChartLegend content={<ChartLegendContent />} verticalAlign="top" height={36} />
                     <Line
                       type="monotone"
                       dataKey="performance"
+                      name="Performance"
                       stroke="var(--color-perf)"
                       strokeWidth={3}
                       dot={{ r: 6, strokeWidth: 2 }}
@@ -439,6 +509,7 @@ export default function PDI() {
                     <Line
                       type="monotone"
                       dataKey="potencial"
+                      name="Potencial"
                       stroke="var(--color-pot)"
                       strokeWidth={3}
                       dot={{ r: 6, strokeWidth: 2 }}
