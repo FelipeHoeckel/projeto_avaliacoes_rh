@@ -35,7 +35,6 @@ import {
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   Dialog,
   DialogContent,
@@ -99,13 +98,6 @@ const applyCPFMask = (value: string) => {
   if (v.length > 6) return `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6)}`
   if (v.length > 3) return `${v.slice(0, 3)}.${v.slice(3)}`
   return v
-}
-
-const getAvatarSeed = (id: string, name: string) => {
-  if (!id) return 1
-  let hash = 0
-  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i)
-  return (hash % 50) + 1
 }
 
 const formatDate = (dateStr: string | null) => {
@@ -924,15 +916,9 @@ export default function ColaboradoresTab() {
                     <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="h-9 w-9 border border-muted">
-                            <AvatarImage
-                              src={`https://img.usecurling.com/ppl/thumbnail?seed=${getAvatarSeed(emp.id, emp.nome)}`}
-                              alt={emp.nome}
-                            />
-                            <AvatarFallback>
-                              {emp.nome.substring(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
+                          <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center border border-muted shrink-0">
+                            <User className="h-4 w-4 text-muted-foreground" />
+                          </div>
                           <span className="font-medium text-foreground">{emp.nome}</span>
                         </div>
                       </TableCell>
