@@ -1092,6 +1092,41 @@ export default function ColaboradoresTab() {
                   </div>
                 </div>
 
+                {wizardData.id && wizardData.initial_status === 'Inativo' && !isNovaContratacao && (
+                  <div className="bg-muted p-4 rounded-md mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 border border-border">
+                    <div className="flex flex-col">
+                      <span className="font-medium text-sm text-foreground">
+                        Colaborador Inativo
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        O contrato atual encontra-se encerrado. Deseja recontratar?
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 w-full sm:w-auto"
+                      onClick={() => {
+                        setIsNovaContratacao(true)
+                        setWizardStep(2)
+                        setWizardData((prev) => ({
+                          ...prev,
+                          status_contrato: 'Ativo',
+                          data_contratacao: new Date().toISOString().split('T')[0],
+                          data_desligamento: '',
+                          setor_id: '',
+                          cargo_id: '',
+                          novo_setor_id: '',
+                          novo_cargo_id: '',
+                          necessita_experiencia: false,
+                          ciclos_experiencia_ids: [],
+                        }))
+                      }}
+                    >
+                      Nova Contratação
+                    </Button>
+                  </div>
+                )}
+
                 {wizardStep === 1 && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
                     <div className="border-b border-border pb-4 mb-4">
@@ -1213,42 +1248,6 @@ export default function ColaboradoresTab() {
                         Defina as datas e status do contrato.
                       </p>
                     </div>
-                    {wizardData.id &&
-                      wizardData.initial_status === 'Inativo' &&
-                      !isNovaContratacao && (
-                        <div className="bg-muted p-4 rounded-md mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-                          <div className="flex flex-col">
-                            <span className="font-medium text-sm text-foreground">
-                              Colaborador Inativo
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              O contrato atual encontra-se encerrado.
-                            </span>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="border-primary text-primary hover:bg-primary/10 w-full sm:w-auto"
-                            onClick={() => {
-                              setIsNovaContratacao(true)
-                              setWizardData((prev) => ({
-                                ...prev,
-                                status_contrato: 'Ativo',
-                                data_contratacao: new Date().toISOString().split('T')[0],
-                                data_desligamento: '',
-                                setor_id: '',
-                                cargo_id: '',
-                                novo_setor_id: '',
-                                novo_cargo_id: '',
-                                necessita_experiencia: false,
-                                ciclos_experiencia_ids: [],
-                              }))
-                            }}
-                          >
-                            Nova Contratação
-                          </Button>
-                        </div>
-                      )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="wiz_data_inicio" className="text-sm">
