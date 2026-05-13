@@ -10,7 +10,7 @@
     "create-experience-evaluations": 22,
     "create-colaborador-completo": 8,
     "update-setor-cargo-colaborador": 7,
-    "update-colaborador-completo": 7,
+    "update-colaborador-completo": 8,
     "cleanup-database": 1,
     "delete-colaborador": 1,
     "get-colaboradores": 1,

@@ -52,13 +52,17 @@ Deno.serve(async (req: Request) => {
       email,
       telefone,
       eh_gestor,
+      data_inicio,
       data_fim,
       status,
       novo_setor_id,
       novo_cargo_id,
+      setor_id,
+      cargo_id,
       necessidade_experiencia,
       ciclos_selecionados,
       atualizar_data_base_recorrente,
+      nova_contratacao,
     } = body
 
     if (!colaborador_id || !nome || !nome.trim()) {
@@ -67,6 +71,12 @@ Deno.serve(async (req: Request) => {
         headers: corsHeaders,
       })
     }
+
+    const { data: userCurrent } = await supabase
+      .from('colaboradores')
+      .select('status')
+      .eq('id', colaborador_id)
+      .single()
 
     const { error: errUpdateColab } = await supabase
       .from('colaboradores')
@@ -81,6 +91,96 @@ Deno.serve(async (req: Request) => {
 
     if (errUpdateColab) throw errUpdateColab
 
+    const todayStr = new Date().toISOString().split('T')[0]
+
+    // INACTIVATION LOGIC
+    if (status === 'Inativo' && userCurrent?.status === 'Ativo') {
+      const { data: contrato } = await supabase
+        .from('historico_contratos')
+        .select('id')
+        .eq('colaborador_id', colaborador_id)
+        .eq('status', 'Ativo')
+        .order('data_contratacao', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (contrato) {
+        await supabase
+          .from('historico_contratos')
+          .update({ data_desligamento: data_fim || todayStr, status: 'Inativo' })
+          .eq('id', contrato.id)
+      }
+      await supabase
+        .from('historico_setores')
+        .update({ status: 'Inativo' })
+        .eq('colaborador_id', colaborador_id)
+        .eq('status', 'Ativo')
+      await supabase
+        .from('historico_cargos')
+        .update({ status: 'Inativo' })
+        .eq('colaborador_id', colaborador_id)
+        .eq('status', 'Ativo')
+      await supabase
+        .from('avaliacoes')
+        .delete()
+        .eq('colaborador_id', colaborador_id)
+        .eq('status', 'Pendente')
+      return new Response(JSON.stringify({ data: { success: true } }), {
+        status: 200,
+        headers: corsHeaders,
+      })
+    }
+
+    // REHIRE LOGIC
+    if (nova_contratacao) {
+      await supabase.from('historico_contratos').insert({
+        colaborador_id,
+        data_contratacao: data_inicio || todayStr,
+        status: 'Ativo',
+      })
+      await supabase.from('historico_setores').insert({
+        colaborador_id,
+        setor_id: setor_id,
+        data_ingresso: data_inicio || todayStr,
+        status: 'Ativo',
+        necessita_experiencia: necessidade_experiencia || false,
+        ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
+        atualiza_data_ciclo_recorrente: atualizar_data_base_recorrente || false,
+      })
+      await supabase.from('historico_cargos').insert({
+        colaborador_id,
+        descritivo_funcao_id: cargo_id,
+        data_ingresso: data_inicio || todayStr,
+        status: 'Ativo',
+        necessita_experiencia: necessidade_experiencia || false,
+        ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
+        atualiza_data_ciclo_recorrente: atualizar_data_base_recorrente || false,
+      })
+
+      if (necessidade_experiencia) {
+        await supabase.functions
+          .invoke('create-experience-evaluations', {
+            body: {
+              record: {
+                colaborador_id,
+                data_ingresso: data_inicio || todayStr,
+                necessita_experiencia: true,
+                ciclos_experiencia_ids: ciclos_selecionados,
+              },
+            },
+          })
+          .catch(() => {})
+      }
+      await supabase.functions
+        .invoke('create-recurrent-evaluations', { body: { record: { colaborador_id } } })
+        .catch(() => {})
+
+      return new Response(JSON.stringify({ data: { success: true } }), {
+        status: 200,
+        headers: corsHeaders,
+      })
+    }
+
+    // NORMAL UPDATE LOGIC
     const { data: contrato } = await supabase
       .from('historico_contratos')
       .select('id, data_contratacao')
@@ -88,15 +188,13 @@ Deno.serve(async (req: Request) => {
       .eq('status', 'Ativo')
       .order('data_contratacao', { ascending: false })
       .limit(1)
-      .single()
+      .maybeSingle()
     if (contrato) {
       await supabase
         .from('historico_contratos')
         .update({ data_desligamento: data_fim || null, status: status || 'Ativo' })
         .eq('id', contrato.id)
     }
-
-    const todayStr = new Date().toISOString().split('T')[0]
 
     if (novo_setor_id) {
       await supabase

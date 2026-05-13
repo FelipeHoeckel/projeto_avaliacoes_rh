@@ -122,6 +122,7 @@ const defaultWizardData = {
   data_contratacao: '',
   data_desligamento: '',
   status_contrato: 'Ativo',
+  initial_status: 'Ativo',
   setor_id: '',
   novo_setor_id: '',
   cargo_id: '',
@@ -156,6 +157,7 @@ export default function ColaboradoresTab() {
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCargo, setFilterCargo] = useState('Todos')
   const [filterSetor, setFilterSetor] = useState('Todos')
+  const [filterStatus, setFilterStatus] = useState('Ativo')
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(
     null,
   )
@@ -164,6 +166,9 @@ export default function ColaboradoresTab() {
   const [wizardStep, setWizardStep] = useState(1)
   const [wizardData, setWizardData] = useState(defaultWizardData)
   const [wizardErrors, setWizardErrors] = useState<Record<string, string>>({})
+
+  const [isNovaContratacao, setIsNovaContratacao] = useState(false)
+  const [isInactivateConfirmOpen, setIsInactivateConfirmOpen] = useState(false)
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [colaboradorToDelete, setColaboradorToDelete] = useState<any>(null)
@@ -197,7 +202,6 @@ export default function ColaboradoresTab() {
           historico_setores(id, data_ingresso, setor_id, status, necessita_experiencia, ciclos_experiencia_ids, setores(id, nome)),
           avaliacoes!avaliacoes_colaborador_id_fkey(data_vencimento, status, ciclo)
         `)
-        .eq('status', 'Ativo')
         .order('nome'),
       supabase
         .from('descritivos_funcao')
@@ -311,10 +315,11 @@ export default function ColaboradoresTab() {
 
       const matchCargo = filterCargo === 'Todos' || derivedCargoId === filterCargo
       const matchSetor = filterSetor === 'Todos' || derivedSetorId === filterSetor
+      const matchStatus = filterStatus === 'Todos' || c.status === filterStatus
 
-      return matchSearch && matchCargo && matchSetor
+      return matchSearch && matchCargo && matchSetor && matchStatus
     })
-  }, [colaboradores, searchTerm, filterCargo, filterSetor])
+  }, [colaboradores, searchTerm, filterCargo, filterSetor, filterStatus])
 
   const handleSort = (key: string) => {
     let direction: 'asc' | 'desc' = 'asc'
@@ -356,7 +361,8 @@ export default function ColaboradoresTab() {
         eh_gestor: emp.eh_gestor || false,
         data_contratacao: activeContract?.data_contratacao || '',
         data_desligamento: activeContract?.data_desligamento || '',
-        status_contrato: activeContract?.status || 'Ativo',
+        status_contrato: emp.status || 'Ativo',
+        initial_status: emp.status || 'Ativo',
         setor_id: emp.latestSetor?.setor_id || '',
         novo_setor_id: '',
         cargo_id: emp.latestCargo?.descritivo_funcao_id || '',
@@ -372,6 +378,7 @@ export default function ColaboradoresTab() {
     }
     setWizardStep(1)
     setWizardErrors({})
+    setIsNovaContratacao(false)
     setIsDialogOpen(true)
   }
 
@@ -410,8 +417,17 @@ export default function ColaboradoresTab() {
         setWizardErrors(errors)
         return
       }
+      if (
+        wizardData.id &&
+        !isNovaContratacao &&
+        wizardData.status_contrato === 'Inativo' &&
+        wizardData.initial_status === 'Ativo'
+      ) {
+        setIsInactivateConfirmOpen(true)
+        return
+      }
     } else if (wizardStep === 3) {
-      if (wizardData.id && wizardData.novo_setor_id) {
+      if (wizardData.id && !isNovaContratacao && wizardData.novo_setor_id) {
         toast({
           title: 'Atenção',
           description: 'Confirme a mudança de setor antes de prosseguir.',
@@ -419,12 +435,13 @@ export default function ColaboradoresTab() {
         })
         return
       }
-      if (!wizardData.id && !wizardData.setor_id) errors.setor_id = 'Selecione um setor.'
+      if ((!wizardData.id || isNovaContratacao) && !wizardData.setor_id)
+        errors.setor_id = 'Selecione um setor.'
       if (Object.keys(errors).length > 0) {
         setWizardErrors(errors)
         return
       }
-      if (!wizardData.id && wizardData.eh_gestor) {
+      if ((!wizardData.id || isNovaContratacao) && wizardData.eh_gestor) {
         setSaving(true)
         const hasGestor = await checkSectorHasActiveGestor(wizardData.setor_id)
         setSaving(false)
@@ -434,7 +451,8 @@ export default function ColaboradoresTab() {
         }
       }
     } else if (wizardStep === 4) {
-      if (!wizardData.id && !wizardData.cargo_id) errors.cargo_id = 'Selecione um cargo.'
+      if ((!wizardData.id || isNovaContratacao) && !wizardData.cargo_id)
+        errors.cargo_id = 'Selecione um cargo.'
       if (Object.keys(errors).length > 0) {
         setWizardErrors(errors)
         return
@@ -444,10 +462,11 @@ export default function ColaboradoresTab() {
     setWizardStep((s) => s + 1)
   }
 
-  const handleSaveWizard = async () => {
+  const handleSaveWizard = async (isInactivatingParam: boolean | any = false) => {
+    const isInactivating = isInactivatingParam === true
     const errors: Record<string, string> = {}
 
-    if (wizardData.id) {
+    if (wizardData.id && !isNovaContratacao && !isInactivating) {
       if (wizardData.novo_cargo_id) {
         toast({
           title: 'Atenção',
@@ -456,11 +475,15 @@ export default function ColaboradoresTab() {
         })
         return
       }
-    } else {
-      if (!wizardData.cargo_id) {
+    } else if (!wizardData.id || isNovaContratacao) {
+      if (!wizardData.cargo_id && !isInactivating) {
         errors.cargo_id = 'Selecione um cargo.'
       }
-      if (wizardData.necessita_experiencia && wizardData.ciclos_experiencia_ids.length === 0) {
+      if (
+        wizardData.necessita_experiencia &&
+        wizardData.ciclos_experiencia_ids.length === 0 &&
+        !isInactivating
+      ) {
         errors.ciclos_experiencia_ids = 'Selecione ao menos 1 ciclo.'
       }
     }
@@ -474,18 +497,20 @@ export default function ColaboradoresTab() {
     setSaving(true)
 
     if (wizardData.id) {
-      const currentCargo = cargos.find((c) => c.id === wizardData.cargo_id)
-      if (
-        currentCargo &&
-        currentCargo.eh_cargo_gestao !== wizardData.eh_gestor &&
-        !wizardData.novo_cargo_id
-      ) {
-        setSaving(false)
-        setWizardStep(4)
-        setWizardErrors({
-          novo_cargo_id: 'A opção "É Gestor" atualizada exige uma mudança de cargo compatível.',
-        })
-        return
+      if (!isNovaContratacao && !isInactivating) {
+        const currentCargo = cargos.find((c) => c.id === wizardData.cargo_id)
+        if (
+          currentCargo &&
+          currentCargo.eh_cargo_gestao !== wizardData.eh_gestor &&
+          !wizardData.novo_cargo_id
+        ) {
+          setSaving(false)
+          setWizardStep(4)
+          setWizardErrors({
+            novo_cargo_id: 'A opção "É Gestor" atualizada exige uma mudança de cargo compatível.',
+          })
+          return
+        }
       }
 
       const payload = {
@@ -495,13 +520,17 @@ export default function ColaboradoresTab() {
         email: wizardData.email.trim() || null,
         telefone: wizardData.telefone.replace(/\D/g, '') || null,
         eh_gestor: wizardData.eh_gestor,
+        data_inicio: wizardData.data_contratacao,
         data_fim: wizardData.data_desligamento || undefined,
-        status: wizardData.status_contrato,
+        status: isInactivating ? 'Inativo' : wizardData.status_contrato,
         novo_setor_id: wizardData.novo_setor_id || undefined,
         novo_cargo_id: wizardData.novo_cargo_id || undefined,
-        necessidade_experiencia: false,
-        ciclos_selecionados: [],
+        setor_id: wizardData.setor_id,
+        cargo_id: wizardData.cargo_id,
+        necessidade_experiencia: isNovaContratacao ? wizardData.necessita_experiencia : false,
+        ciclos_selecionados: isNovaContratacao ? wizardData.ciclos_experiencia_ids : [],
         atualizar_data_base_recorrente: false,
+        nova_contratacao: isNovaContratacao,
       }
 
       const { data, error } = await supabase.functions.invoke('update-colaborador-completo', {
@@ -789,6 +818,16 @@ export default function ColaboradoresTab() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-full sm:w-[140px] focus:ring-primary">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Ativo">Ativos</SelectItem>
+              <SelectItem value="Inativo">Inativos</SelectItem>
+              <SelectItem value="Todos">Todos</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={filterSetor} onValueChange={setFilterSetor}>
             <SelectTrigger className="w-full sm:w-[180px] focus:ring-primary">
               <SelectValue placeholder="Setor Atual" />
@@ -918,6 +957,14 @@ export default function ColaboradoresTab() {
                             <User className="h-4 w-4 text-muted-foreground" />
                           </div>
                           <span className="font-medium text-foreground">{emp.nome}</span>
+                          {emp.status === 'Inativo' && (
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0"
+                            >
+                              Inativo
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
@@ -1029,7 +1076,10 @@ export default function ColaboradoresTab() {
               <div className="max-w-2xl mx-auto border border-border rounded-xl shadow-sm bg-card p-6 relative">
                 <div className="flex items-center justify-between mb-8">
                   <div className="flex space-x-2 w-full">
-                    {Array.from({ length: wizardData.id ? 4 : 5 }, (_, i) => i + 1).map((step) => (
+                    {Array.from(
+                      { length: wizardData.id && !isNovaContratacao ? 4 : 5 },
+                      (_, i) => i + 1,
+                    ).map((step) => (
                       <div key={step} className="flex-1">
                         <div
                           className={cn(
@@ -1163,6 +1213,42 @@ export default function ColaboradoresTab() {
                         Defina as datas e status do contrato.
                       </p>
                     </div>
+                    {wizardData.id &&
+                      wizardData.initial_status === 'Inativo' &&
+                      !isNovaContratacao && (
+                        <div className="bg-muted p-4 rounded-md mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <div className="flex flex-col">
+                            <span className="font-medium text-sm text-foreground">
+                              Colaborador Inativo
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              O contrato atual encontra-se encerrado.
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="border-primary text-primary hover:bg-primary/10 w-full sm:w-auto"
+                            onClick={() => {
+                              setIsNovaContratacao(true)
+                              setWizardData((prev) => ({
+                                ...prev,
+                                status_contrato: 'Ativo',
+                                data_contratacao: new Date().toISOString().split('T')[0],
+                                data_desligamento: '',
+                                setor_id: '',
+                                cargo_id: '',
+                                novo_setor_id: '',
+                                novo_cargo_id: '',
+                                necessita_experiencia: false,
+                                ciclos_experiencia_ids: [],
+                              }))
+                            }}
+                          >
+                            Nova Contratação
+                          </Button>
+                        </div>
+                      )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="wiz_data_inicio" className="text-sm">
@@ -1172,7 +1258,7 @@ export default function ColaboradoresTab() {
                           id="wiz_data_inicio"
                           type="date"
                           aria-label="Data de Início"
-                          disabled={!!wizardData.id}
+                          disabled={!!wizardData.id && !isNovaContratacao}
                           className={cn(
                             'text-base disabled:bg-muted disabled:cursor-not-allowed',
                             wizardErrors.data_contratacao && 'border-destructive',
@@ -1196,9 +1282,14 @@ export default function ColaboradoresTab() {
                           aria-label="Data de Fim"
                           className="text-base"
                           value={wizardData.data_desligamento}
-                          onChange={(e) =>
-                            setWizardData({ ...wizardData, data_desligamento: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setWizardData({
+                              ...wizardData,
+                              data_desligamento: val,
+                              status_contrato: val ? 'Inativo' : wizardData.status_contrato,
+                            })
+                          }}
                         />
                       </div>
                       <div className="space-y-2 md:col-span-2">
@@ -1208,7 +1299,14 @@ export default function ColaboradoresTab() {
                         <Select
                           value={wizardData.status_contrato}
                           onValueChange={(v) =>
-                            setWizardData({ ...wizardData, status_contrato: v })
+                            setWizardData({
+                              ...wizardData,
+                              status_contrato: v,
+                              data_desligamento:
+                                v === 'Inativo' && !wizardData.data_desligamento
+                                  ? new Date().toISOString().split('T')[0]
+                                  : wizardData.data_desligamento,
+                            })
                           }
                         >
                           <SelectTrigger id="wiz_status" aria-label="Status" className="text-base">
@@ -1229,12 +1327,12 @@ export default function ColaboradoresTab() {
                     <div className="border-b border-border pb-4 mb-4">
                       <h3 className="text-lg font-semibold text-foreground">Etapa 3: Setor</h3>
                       <p className="text-sm text-muted-foreground">
-                        {wizardData.id
+                        {wizardData.id && !isNovaContratacao
                           ? 'Veja o setor atual ou realize uma transferência.'
                           : 'Selecione o setor de alocação inicial.'}
                       </p>
                     </div>
-                    {wizardData.id ? (
+                    {wizardData.id && !isNovaContratacao ? (
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <Label className="text-sm">Setor Atual</Label>
@@ -1333,12 +1431,12 @@ export default function ColaboradoresTab() {
                     <div className="border-b border-border pb-4 mb-4">
                       <h3 className="text-lg font-semibold text-foreground">Etapa 4: Cargo</h3>
                       <p className="text-sm text-muted-foreground">
-                        {wizardData.id
+                        {wizardData.id && !isNovaContratacao
                           ? 'Veja o cargo atual ou realize uma mudança.'
                           : 'Selecione o cargo inicial (filtrado pela opção "É Gestor").'}
                       </p>
                     </div>
-                    {wizardData.id ? (
+                    {wizardData.id && !isNovaContratacao ? (
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <Label className="text-sm">Cargo Atual</Label>
@@ -1459,7 +1557,7 @@ export default function ColaboradoresTab() {
                   </div>
                 )}
 
-                {wizardStep === 5 && !wizardData.id && (
+                {wizardStep === 5 && (!wizardData.id || isNovaContratacao) && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
                     <div className="border-b border-border pb-4 mb-4">
                       <h3 className="text-lg font-semibold text-foreground">
@@ -1590,14 +1688,20 @@ export default function ColaboradoresTab() {
                 </Button>
               </div>
               <div>
-                {wizardStep < (wizardData.id ? 4 : 5) ? (
+                {wizardStep < (wizardData.id && !isNovaContratacao ? 4 : 5) ? (
                   <Button
                     onClick={handleNextWizardStep}
                     disabled={saving}
                     className={cn(
                       'bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]',
-                      ((wizardStep === 3 && wizardData.id && wizardData.novo_setor_id) ||
-                        (wizardStep === 4 && wizardData.id && wizardData.novo_cargo_id)) &&
+                      ((wizardStep === 3 &&
+                        wizardData.id &&
+                        !isNovaContratacao &&
+                        wizardData.novo_setor_id) ||
+                        (wizardStep === 4 &&
+                          wizardData.id &&
+                          !isNovaContratacao &&
+                          wizardData.novo_cargo_id)) &&
                         'bg-muted text-muted-foreground hover:bg-muted cursor-not-allowed opacity-100',
                     )}
                   >
@@ -1605,7 +1709,7 @@ export default function ColaboradoresTab() {
                   </Button>
                 ) : (
                   <Button
-                    onClick={handleSaveWizard}
+                    onClick={() => handleSaveWizard(false)}
                     disabled={saving}
                     className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
                   >
@@ -1618,6 +1722,35 @@ export default function ColaboradoresTab() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isInactivateConfirmOpen} onOpenChange={setIsInactivateConfirmOpen}>
+        <AlertDialogContent className="border-border shadow-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Desligamento</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ao inativar este colaborador, seus vínculos de setor e cargo serão desativados e todas
+              as avaliações pendentes serão descartadas. Deseja prosseguir com o encerramento do
+              contrato?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={saving}
+              className="hover:text-primary hover:bg-primary/10 border-transparent"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleSaveWizard(true)}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Sim, Inativar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="border-border shadow-lg">
