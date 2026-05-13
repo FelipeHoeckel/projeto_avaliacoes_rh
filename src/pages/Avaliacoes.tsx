@@ -312,7 +312,7 @@ export default function Avaliacoes() {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
         if (!entry) return Promise.resolve()
-        return supabase.from('respostas_avaliacao').upsert(
+        const { error } = await supabase.from('respostas_avaliacao').upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -321,6 +321,7 @@ export default function Avaliacoes() {
           },
           { onConflict: 'avaliacao_id, criterio_id' },
         )
+        if (error) throw error
       })
 
       await Promise.all(upsertPromises)
@@ -328,13 +329,15 @@ export default function Avaliacoes() {
       const newStatus =
         selectedAvaliacao.status === 'Pendente' ? 'Em Andamento' : selectedAvaliacao.status
 
-      await supabase
+      const { error: updateError } = await supabase
         .from('avaliacoes')
         .update({
           status: newStatus,
           data_ultima_edicao: new Date().toISOString(),
         })
         .eq('id', selectedAvaliacao.id)
+
+      if (updateError) throw updateError
 
       toast({
         description: 'Avaliação salva com sucesso. Você pode continuar depois.',
@@ -349,7 +352,12 @@ export default function Avaliacoes() {
         data_ultima_edicao: new Date().toISOString(),
       })
     } catch (error) {
-      toast({ title: 'Erro ao salvar avaliação', variant: 'destructive' })
+      console.error(error)
+      toast({
+        title: 'Erro ao salvar avaliação',
+        description: (error as Error).message || 'Tente novamente.',
+        variant: 'destructive',
+      })
     }
   }
 
@@ -372,7 +380,7 @@ export default function Avaliacoes() {
     try {
       const upsertPromises = requiredCriteria.map(async (c) => {
         const entry = notas[c.id]
-        return supabase.from('respostas_avaliacao').upsert(
+        const { error } = await supabase.from('respostas_avaliacao').upsert(
           {
             avaliacao_id: selectedAvaliacao.id,
             criterio_id: c.id,
@@ -381,17 +389,20 @@ export default function Avaliacoes() {
           },
           { onConflict: 'avaliacao_id, criterio_id' },
         )
+        if (error) throw error
       })
 
       await Promise.all(upsertPromises)
 
-      await supabase
+      const { error: updateError } = await supabase
         .from('avaliacoes')
         .update({
           status: 'Concluído',
           data_ultima_edicao: new Date().toISOString(),
         })
         .eq('id', selectedAvaliacao.id)
+
+      if (updateError) throw updateError
 
       toast({
         title: 'Avaliação concluída com sucesso!',
@@ -419,7 +430,12 @@ export default function Avaliacoes() {
 
       if (hist) setHistoricoAvaliacoes(hist)
     } catch (error) {
-      toast({ title: 'Erro ao concluir', variant: 'destructive' })
+      console.error(error)
+      toast({
+        title: 'Erro ao concluir',
+        description: (error as Error).message || 'Tente novamente.',
+        variant: 'destructive',
+      })
     }
   }
 
