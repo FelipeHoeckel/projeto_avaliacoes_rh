@@ -98,6 +98,11 @@ export default function PDI() {
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('')
   const [respostas, setRespostas] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [selectedDimension, setSelectedDimension] = useState<string | null>('Total Geral')
+
+  useEffect(() => {
+    setSelectedDimension('Total Geral')
+  }, [selectedAvaliacao, selectedColab])
 
   useEffect(() => {
     supabase
@@ -234,6 +239,20 @@ export default function PDI() {
         })
         .sort((a, b) => a.nota - b.nota)
 
+      const mediasDimensoesArr = Array.from(dimMap.values()).map((d) => ({
+        dimensao: d.nome,
+        nota: Number((d.sum / d.count).toFixed(1)),
+      }))
+
+      const totalSum = Array.from(dimMap.values()).reduce((acc, d) => acc + d.sum, 0)
+      const totalCount = Array.from(dimMap.values()).reduce((acc, d) => acc + d.count, 0)
+      const totalMedia = totalCount > 0 ? Number((totalSum / totalCount).toFixed(1)) : 0
+
+      const mediasDimensoes = [
+        { dimensao: 'Total Geral', nota: totalMedia },
+        ...mediasDimensoesArr.sort((a, b) => a.nota - b.nota),
+      ]
+
       return {
         id: av.id,
         ciclo: av.ciclo,
@@ -245,6 +264,7 @@ export default function PDI() {
         potencial: Number(potencial.toFixed(1)),
         radarData,
         respostasDetalhadas,
+        mediasDimensoes,
       }
     })
 
@@ -494,7 +514,7 @@ export default function PDI() {
               <CardHeader>
                 <CardTitle>Detalhamento de Notas</CardTitle>
                 <CardDescription>
-                  Critérios avaliados ordenados da menor para a maior nota com suas respectivas
+                  Selecione uma dimensão no gráfico para filtrar as notas detalhadas e
                   justificativas
                 </CardDescription>
               </CardHeader>
@@ -504,11 +524,11 @@ export default function PDI() {
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                       <div className="lg:col-span-1 border rounded-lg p-4 bg-muted/20">
                         <ChartContainer
-                          config={{ nota: { label: 'Nota', color: 'hsl(var(--primary))' } }}
+                          config={{ nota: { label: 'Média', color: 'hsl(var(--primary))' } }}
                           className="h-[400px] w-full"
                         >
                           <BarChart
-                            data={currentEvalData.respostasDetalhadas}
+                            data={currentEvalData.mediasDimensoes}
                             layout="vertical"
                             margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
                           >
@@ -519,7 +539,7 @@ export default function PDI() {
                             />
                             <XAxis type="number" domain={[0, 10]} hide />
                             <YAxis
-                              dataKey="criterio"
+                              dataKey="dimensao"
                               type="category"
                               axisLine={false}
                               tickLine={false}
@@ -529,54 +549,76 @@ export default function PDI() {
                             <ChartTooltip content={<ChartTooltipContent />} />
                             <Bar
                               dataKey="nota"
-                              fill="var(--color-nota)"
                               radius={[0, 4, 4, 0]}
                               barSize={20}
-                            />
+                              onClick={(data) => {
+                                if (data && data.dimensao) {
+                                  setSelectedDimension(data.dimensao)
+                                }
+                              }}
+                            >
+                              {currentEvalData.mediasDimensoes.map((entry: any, index: number) => (
+                                <Cell
+                                  key={`cell-${index}`}
+                                  cursor="pointer"
+                                  fill={
+                                    selectedDimension === entry.dimensao
+                                      ? 'var(--color-nota)'
+                                      : 'hsl(var(--primary) / 0.3)'
+                                  }
+                                />
+                              ))}
+                            </Bar>
                           </BarChart>
                         </ChartContainer>
                       </div>
                       <div className="lg:col-span-2 space-y-4 h-[400px] overflow-y-auto pr-2">
-                        {currentEvalData.respostasDetalhadas.map((resp: any, idx: number) => (
-                          <div
-                            key={idx}
-                            className="bg-card border rounded-lg p-4 shadow-sm flex flex-col gap-2"
-                          >
-                            <div className="flex justify-between items-start gap-4">
-                              <div>
-                                <Badge variant="outline" className="mb-1">
-                                  {resp.dimensao}
-                                </Badge>
-                                <h4 className="font-medium text-foreground">{resp.criterio}</h4>
+                        {currentEvalData.respostasDetalhadas
+                          .filter((resp: any) =>
+                            !selectedDimension || selectedDimension === 'Total Geral'
+                              ? true
+                              : resp.dimensao === selectedDimension,
+                          )
+                          .map((resp: any, idx: number) => (
+                            <div
+                              key={idx}
+                              className="bg-card border rounded-lg p-4 shadow-sm flex flex-col gap-2"
+                            >
+                              <div className="flex justify-between items-start gap-4">
+                                <div>
+                                  <Badge variant="outline" className="mb-1">
+                                    {resp.dimensao}
+                                  </Badge>
+                                  <h4 className="font-medium text-foreground">{resp.criterio}</h4>
+                                </div>
+                                <div className="flex flex-col items-center justify-center shrink-0">
+                                  <span className="text-xs text-muted-foreground uppercase font-medium">
+                                    Nota
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'text-lg font-bold w-10 h-10 flex items-center justify-center rounded-full mt-1',
+                                      resp.nota <= 3
+                                        ? 'bg-[#ea5543] text-white border-transparent'
+                                        : resp.nota <= 6
+                                          ? 'bg-[#ffc107] text-black border-transparent'
+                                          : 'bg-[#2ecc71] text-white border-transparent',
+                                    )}
+                                  >
+                                    {resp.nota}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex flex-col items-center justify-center shrink-0">
-                                <span className="text-xs text-muted-foreground uppercase font-medium">
-                                  Nota
-                                </span>
-                                <span
-                                  className={cn(
-                                    'text-lg font-bold w-10 h-10 flex items-center justify-center rounded-full mt-1',
-                                    resp.nota <= 3
-                                      ? 'bg-[#ea5543] text-white border-transparent'
-                                      : resp.nota <= 6
-                                        ? 'bg-[#ffc107] text-black border-transparent'
-                                        : 'bg-[#2ecc71] text-white border-transparent',
-                                  )}
-                                >
-                                  {resp.nota}
-                                </span>
+                              <div className="bg-muted/30 p-3 rounded-md mt-1">
+                                <p className="text-sm text-muted-foreground">
+                                  <span className="font-semibold text-foreground/80">
+                                    Justificativa:
+                                  </span>{' '}
+                                  {resp.observacao}
+                                </p>
                               </div>
                             </div>
-                            <div className="bg-muted/30 p-3 rounded-md mt-1">
-                              <p className="text-sm text-muted-foreground">
-                                <span className="font-semibold text-foreground/80">
-                                  Justificativa:
-                                </span>{' '}
-                                {resp.observacao}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
+                          ))}
                       </div>
                     </div>
                   ) : (
