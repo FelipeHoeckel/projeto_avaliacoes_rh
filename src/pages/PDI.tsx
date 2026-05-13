@@ -119,9 +119,20 @@ export default function PDI() {
       .select('*')
       .eq('colaborador_id', selectedColab)
       .eq('status', 'Concluído')
-      .order('created_at', { ascending: true })
       .then(({ data: avs }) => {
         if (avs && avs.length > 0) {
+          avs.sort((a, b) => {
+            const getMs = (dateStr: string) => {
+              const d = new Date(dateStr)
+              if (dateStr && !dateStr.includes('T')) {
+                d.setMinutes(d.getMinutes() + d.getTimezoneOffset())
+              }
+              return d.getTime()
+            }
+            return (
+              getMs(a.data_vencimento || a.created_at) - getMs(b.data_vencimento || b.created_at)
+            )
+          })
           setAvaliacoes(avs)
           setSelectedAvaliacao(avs[avs.length - 1].id)
           const avIds = avs.map((a) => a.id)
@@ -204,13 +215,16 @@ export default function PDI() {
         id: av.id,
         ciclo: av.ciclo,
         data: dataRef,
+        dataMs: dataObj.getTime(),
         dataFormatada: dataObj.toLocaleDateString('pt-BR'),
-        labelX: `${av.ciclo} (${dataObj.toLocaleDateString('pt-BR')})`,
+        labelX: `${av.ciclo} - ${dataObj.toLocaleDateString('pt-BR')}`,
         performance: Number(performance.toFixed(1)),
         potencial: Number(potencial.toFixed(1)),
         radarData,
       }
     })
+
+    return data.sort((a, b) => a.dataMs - b.dataMs)
   }, [avaliacoes, respostas])
   const currentEvalData =
     processedData?.find((d) => d.id === selectedAvaliacao) ||
@@ -461,7 +475,7 @@ export default function PDI() {
                 <ChartContainer
                   config={{
                     performance: { label: 'Performance', color: 'hsl(var(--chart-1))' },
-                    potencial: { label: 'Potencial', color: 'hsl(var(--chart-5))' },
+                    potencial: { label: 'Potencial', color: 'hsl(var(--chart-2))' },
                   }}
                   className="h-[400px] w-full"
                 >
