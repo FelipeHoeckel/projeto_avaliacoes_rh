@@ -2,7 +2,7 @@ CREATE OR REPLACE FUNCTION public.handle_recurrent_evaluation()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
-AS $function$
+AS $$
 DECLARE
   v_dias INT;
 BEGIN
@@ -38,4 +38,4 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$function$
+$$;
