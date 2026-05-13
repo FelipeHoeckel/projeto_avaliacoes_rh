@@ -9,6 +9,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { Loader2, Target, BookOpen } from 'lucide-react'
 import {
   Radar,
@@ -26,6 +28,8 @@ import {
   ReferenceArea,
   Tooltip as RechartsTooltip,
   Cell,
+  BarChart,
+  Bar,
 } from 'recharts'
 import {
   ChartContainer,
@@ -139,7 +143,7 @@ export default function PDI() {
           supabase
             .from('respostas_avaliacao')
             .select(`
-            id, avaliacao_id, nota,
+            id, avaliacao_id, nota, observacao,
             criterios_avaliacao ( id, titulo, dimensoes_avaliacao ( id, nome, peso, tipo_dimensao ) )
           `)
             .in('avaliacao_id', avIds)
@@ -158,7 +162,7 @@ export default function PDI() {
 
   const processedData = useMemo(() => {
     if (!avaliacoes.length || !respostas.length) return null
-    return avaliacoes.map((av) => {
+    const data = avaliacoes.map((av) => {
       const avResps = respostas.filter((r) => r.avaliacao_id === av.id && r.nota !== null)
       const dimMap = new Map<
         string,
@@ -211,6 +215,25 @@ export default function PDI() {
         dataObj.setMinutes(dataObj.getMinutes() + dataObj.getTimezoneOffset())
       }
 
+      const respostasDetalhadas = avResps
+        .map((r) => {
+          const crit = Array.isArray(r.criterios_avaliacao)
+            ? r.criterios_avaliacao[0]
+            : r.criterios_avaliacao
+          const dim = crit
+            ? Array.isArray(crit.dimensoes_avaliacao)
+              ? crit.dimensoes_avaliacao[0]
+              : crit.dimensoes_avaliacao
+            : null
+          return {
+            criterio: crit?.titulo || 'Desconhecido',
+            dimensao: dim?.nome || 'Desconhecida',
+            nota: r.nota || 0,
+            observacao: r.observacao || 'Sem observações',
+          }
+        })
+        .sort((a, b) => a.nota - b.nota)
+
       return {
         id: av.id,
         ciclo: av.ciclo,
@@ -221,6 +244,7 @@ export default function PDI() {
         performance: Number(performance.toFixed(1)),
         potencial: Number(potencial.toFixed(1)),
         radarData,
+        respostasDetalhadas,
       }
     })
 
@@ -465,6 +489,104 @@ export default function PDI() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Detalhamento de Notas</CardTitle>
+                <CardDescription>
+                  Critérios avaliados ordenados da menor para a maior nota com suas respectivas
+                  justificativas
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {currentEvalData?.respostasDetalhadas?.length > 0 ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                      <div className="lg:col-span-1 border rounded-lg p-4 bg-muted/20">
+                        <ChartContainer
+                          config={{ nota: { label: 'Nota', color: 'hsl(var(--primary))' } }}
+                          className="h-[400px] w-full"
+                        >
+                          <BarChart
+                            data={currentEvalData.respostasDetalhadas}
+                            layout="vertical"
+                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                          >
+                            <CartesianGrid
+                              strokeDasharray="3 3"
+                              horizontal={true}
+                              vertical={false}
+                            />
+                            <XAxis type="number" domain={[0, 10]} hide />
+                            <YAxis
+                              dataKey="criterio"
+                              type="category"
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fontSize: 11 }}
+                              width={120}
+                            />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar
+                              dataKey="nota"
+                              fill="var(--color-nota)"
+                              radius={[0, 4, 4, 0]}
+                              barSize={20}
+                            />
+                          </BarChart>
+                        </ChartContainer>
+                      </div>
+                      <div className="lg:col-span-2 space-y-4 h-[400px] overflow-y-auto pr-2">
+                        {currentEvalData.respostasDetalhadas.map((resp: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="bg-card border rounded-lg p-4 shadow-sm flex flex-col gap-2"
+                          >
+                            <div className="flex justify-between items-start gap-4">
+                              <div>
+                                <Badge variant="outline" className="mb-1">
+                                  {resp.dimensao}
+                                </Badge>
+                                <h4 className="font-medium text-foreground">{resp.criterio}</h4>
+                              </div>
+                              <div className="flex flex-col items-center justify-center shrink-0">
+                                <span className="text-xs text-muted-foreground uppercase font-medium">
+                                  Nota
+                                </span>
+                                <span
+                                  className={cn(
+                                    'text-lg font-bold w-10 h-10 flex items-center justify-center rounded-full mt-1',
+                                    resp.nota <= 3
+                                      ? 'bg-[#ea5543] text-white border-transparent'
+                                      : resp.nota <= 6
+                                        ? 'bg-[#ffc107] text-black border-transparent'
+                                        : 'bg-[#2ecc71] text-white border-transparent',
+                                  )}
+                                >
+                                  {resp.nota}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="bg-muted/30 p-3 rounded-md mt-1">
+                              <p className="text-sm text-muted-foreground">
+                                <span className="font-semibold text-foreground/80">
+                                  Justificativa:
+                                </span>{' '}
+                                {resp.observacao}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center py-10 text-muted-foreground">
+                      <p>Nenhuma nota detalhada encontrada para esta avaliação.</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="evolucao">
