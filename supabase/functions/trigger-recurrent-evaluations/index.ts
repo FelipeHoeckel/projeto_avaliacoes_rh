@@ -239,7 +239,8 @@ Deno.serve(async (req: Request) => {
       )
 
       if (!errorMsg) {
-        while (proximaData <= currentMonthEnd) {
+        let createdForThisColab = 0
+        while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
           const proximaDataStr = proximaData.toISOString().split('T')[0]
           const hasDuplicate = (avaliacoes || []).some(
             (a) => a.colaborador_id === colab.id && a.data_vencimento === proximaDataStr,
@@ -261,7 +262,10 @@ Deno.serve(async (req: Request) => {
               avaliacoesCriadas++
             }
           }
+          createdForThisColab++
           proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+
+          if (proximaData > currentMonthEnd && createdForThisColab > 0) break
         }
       }
     }

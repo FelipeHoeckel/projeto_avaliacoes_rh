@@ -229,7 +229,8 @@ Deno.serve(async (req: Request) => {
 
     const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colabId)
 
-    while (proximaData <= currentMonthEnd) {
+    let createdForThisColab = 0
+    while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
       const proximaDataStr = proximaData.toISOString().split('T')[0]
 
       const { data: existingAll } = await supabase
@@ -257,7 +258,10 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      createdForThisColab++
       proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+
+      if (proximaData > currentMonthEnd && createdForThisColab > 0) break
     }
 
     return new Response(JSON.stringify({ data: { message: 'Ok', criadas } }), {

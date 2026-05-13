@@ -162,6 +162,7 @@ Deno.serve(async (req: Request) => {
       .eq('tipo_ciclo', 'Recorrente')
 
     const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
     const currentMonthEnd = new Date(
       Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0, 23, 59, 59, 999),
     )
@@ -197,28 +198,34 @@ Deno.serve(async (req: Request) => {
           a.colaborador_id === colab.id && new Date(a.created_at).getTime() >= lastResetTimestamp,
       )
 
-      const concluidas = evals
-        .filter((a) => a.status === 'Concluído')
-        .sort(
-          (a, b) =>
-            new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
-        )
-      const pendentes = evals.filter((a) => a.status === 'Pendente')
+      const pendentesFuturas = evals.filter(
+        (a) => a.status === 'Pendente' && a.data_vencimento && a.data_vencimento > todayStr,
+      )
 
-      if (pendentes.length > 0) {
+      if (pendentesFuturas.length > 0) {
         await supabase
           .from('avaliacoes')
           .delete()
           .in(
             'id',
-            pendentes.map((p) => p.id),
+            pendentesFuturas.map((p) => p.id),
           )
-        avaliacoesAtualizadas += pendentes.length
+        avaliacoesAtualizadas += pendentesFuturas.length
       }
 
+      const mantidas = evals.filter(
+        (a) =>
+          a.status === 'Concluído' ||
+          (a.status === 'Pendente' && (!a.data_vencimento || a.data_vencimento <= todayStr)),
+      )
+      mantidas.sort(
+        (a, b) =>
+          new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
+      )
+
       let proximaData: Date
-      if (concluidas.length > 0) {
-        const latestEval = concluidas[0]
+      if (mantidas.length > 0) {
+        const latestEval = mantidas[0]
         proximaData = new Date((latestEval.data_vencimento || baseDateStr) + 'T12:00:00Z')
         proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
       } else {
@@ -229,7 +236,8 @@ Deno.serve(async (req: Request) => {
       const { gestorId, errorMsg } = await getGestorResponsavel(supabase, colab.id)
 
       if (!errorMsg) {
-        while (proximaData <= currentMonthEnd) {
+        let createdForThisColab = 0
+        while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
           const proximaDataStr = proximaData.toISOString().split('T')[0]
 
           await supabase.from('avaliacoes').insert({
@@ -243,8 +251,11 @@ Deno.serve(async (req: Request) => {
             tipo_ciclo: 'Recorrente',
           })
           avaliacoesCriadas++
+          createdForThisColab++
 
           proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+
+          if (proximaData > currentMonthEnd && createdForThisColab > 0) break
         }
       }
     }
