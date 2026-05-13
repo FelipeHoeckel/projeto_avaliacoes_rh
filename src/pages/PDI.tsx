@@ -249,10 +249,12 @@ export default function PDI() {
         <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm">
           <p className="font-semibold mb-1">{data.name}</p>
           {data.labelX && <p className="text-xs text-muted-foreground mb-2">{data.labelX}</p>}
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#ea5543]" />
             Performance: <span className="font-medium text-foreground">{data.x}</span>
           </p>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
             Potencial: <span className="font-medium text-foreground">{data.y}</span>
           </p>
         </div>
@@ -474,8 +476,8 @@ export default function PDI() {
               <CardContent>
                 <ChartContainer
                   config={{
-                    performance: { label: 'Performance', color: 'hsl(var(--chart-1))' },
-                    potencial: { label: 'Potencial', color: 'hsl(var(--chart-2))' },
+                    performance: { label: 'Performance', color: '#ea5543' },
+                    potencial: { label: 'Potencial', color: '#16a34a' },
                   }}
                   className="h-[400px] w-full"
                 >
