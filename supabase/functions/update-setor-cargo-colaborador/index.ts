@@ -22,26 +22,8 @@ Deno.serve(async (req: Request) => {
     if (!authHeader) {
       return new Response(
         JSON.stringify({ error: 'Não autorizado. Header Authorization ausente.' }),
-        {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
+        { status: 401, headers: corsHeaders },
       )
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAuth.auth.getUser()
-    if (authError || !user) {
-      return new Response(JSON.stringify({ error: 'Não autorizado. Token inválido.' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
@@ -58,22 +40,17 @@ Deno.serve(async (req: Request) => {
       atualizar_data_base_recorrente,
     } = body
 
-    console.log(`Iniciando update-setor-cargo-colaborador com colaborador_id=${colaborador_id}`)
-
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
         status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: corsHeaders,
       })
     }
 
     if (!novo_setor_id && !novo_cargo_id) {
       return new Response(
         JSON.stringify({ error: 'É necessário informar o novo setor ou novo cargo.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
+        { status: 400, headers: corsHeaders },
       )
     }
 
@@ -85,70 +62,55 @@ Deno.serve(async (req: Request) => {
     ) {
       return new Response(
         JSON.stringify({ error: 'Selecione pelo menos um ciclo de experiência.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
+        { status: 400, headers: corsHeaders },
       )
     }
 
-    const { data: colaborador, error: colabErr } = await supabase
+    const { data: colaborador } = await supabase
       .from('colaboradores')
       .select('id, eh_gestor')
       .eq('id', colaborador_id)
       .single()
-
-    if (colabErr || !colaborador) {
+    if (!colaborador)
       return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
         status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: corsHeaders,
       })
-    }
-
-    console.log(`eh_gestor=${colaborador.eh_gestor}`)
 
     if (novo_setor_id) {
-      const { data: setor, error: setorErr } = await supabase
+      const { data: setor } = await supabase
         .from('setores')
         .select('id, ativo')
         .eq('id', novo_setor_id)
         .single()
-      if (setorErr || !setor || !setor.ativo) {
+      if (!setor || !setor.ativo)
         return new Response(JSON.stringify({ error: 'Setor inválido ou inativo.' }), {
           status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          headers: corsHeaders,
         })
-      }
     }
 
     if (novo_cargo_id) {
-      const { data: cargo, error: cargoErr } = await supabase
+      const { data: cargo } = await supabase
         .from('descritivos_funcao')
         .select('id, ativo, eh_cargo_gestao')
         .eq('id', novo_cargo_id)
         .single()
-      if (cargoErr || !cargo || !cargo.ativo) {
+      if (!cargo || !cargo.ativo)
         return new Response(JSON.stringify({ error: 'Cargo inválido ou inativo.' }), {
           status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          headers: corsHeaders,
         })
-      }
       if (cargo.eh_cargo_gestao !== colaborador.eh_gestor) {
-        return new Response(
-          JSON.stringify({
-            error:
-              'Incompatibilidade: a configuração de gestor não corresponde ao cargo selecionado.',
-          }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          },
-        )
+        return new Response(JSON.stringify({ error: 'Incompatibilidade de gestor/cargo.' }), {
+          status: 400,
+          headers: corsHeaders,
+        })
       }
     }
 
     const todayObj = new Date()
-    const today = todayObj.toISOString().split('T')[0]
+    const todayStr = todayObj.toISOString().split('T')[0]
     let hsData = null
     let hcData = null
 
@@ -162,19 +124,17 @@ Deno.serve(async (req: Request) => {
       const payloadSetor = {
         colaborador_id,
         setor_id: novo_setor_id,
-        data_ingresso: today,
+        data_ingresso: todayStr,
         status: 'Ativo',
         necessita_experiencia: necessidade_experiencia || false,
         atualiza_data_ciclo_recorrente: atualizar_data_base_recorrente || false,
         ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
       }
-
-      const { data: inserted, error: insertErr } = await supabase
+      const { data: inserted } = await supabase
         .from('historico_setores')
         .insert(payloadSetor)
         .select('*')
         .single()
-      if (insertErr) throw new Error('Falha ao inserir novo setor: ' + insertErr.message)
       hsData = inserted
     }
 
@@ -188,93 +148,73 @@ Deno.serve(async (req: Request) => {
       const payloadCargo = {
         colaborador_id,
         descritivo_funcao_id: novo_cargo_id,
-        data_ingresso: today,
+        data_ingresso: todayStr,
         status: 'Ativo',
         necessita_experiencia: necessidade_experiencia || false,
         atualiza_data_ciclo_recorrente: atualizar_data_base_recorrente || false,
         ciclos_experiencia_ids: necessidade_experiencia ? ciclos_selecionados : [],
       }
-
-      const { data: inserted, error: insertErr } = await supabase
+      const { data: inserted } = await supabase
         .from('historico_cargos')
         .insert(payloadCargo)
         .select('*')
         .single()
-      if (insertErr) throw new Error('Falha ao inserir novo cargo: ' + insertErr.message)
       hcData = inserted
     }
 
     if (atualizar_data_base_recorrente) {
-      console.log('Recalculando data_limite com base em data_mudanca')
-      const data_base = todayObj
+      const { data: ciclosReq } = await supabase
+        .from('ciclos_avaliacao')
+        .select('nome, dias')
+        .eq('tipo', 'Recorrente')
+        .eq('status', 'Ativo')
+        .limit(1)
+      if (ciclosReq && ciclosReq.length > 0) {
+        const cicloRec = ciclosReq[0]
+        const dataLimite = new Date(todayObj)
+        dataLimite.setUTCDate(dataLimite.getUTCDate() + (cicloRec.dias || 0))
+        const dataLimiteStr = dataLimite.toISOString().split('T')[0]
 
-      if (ciclos_selecionados && Array.isArray(ciclos_selecionados)) {
-        for (const ciclo_id of ciclos_selecionados) {
-          const { data: ciclo } = await supabase
-            .from('ciclos_avaliacao')
-            .select('nome, dias')
-            .eq('id', ciclo_id)
-            .single()
-
-          if (ciclo && typeof ciclo.dias === 'number') {
-            const dataLimite = new Date(data_base)
-            dataLimite.setUTCDate(dataLimite.getUTCDate() + ciclo.dias)
-            const dataLimiteStr = dataLimite.toISOString().split('T')[0]
-
-            console.log(`Ciclo ${ciclo_id} data_limite=${dataLimiteStr}`)
-
-            await supabase
-              .from('avaliacoes')
-              .update({ data_limite: dataLimiteStr, data_vencimento: dataLimiteStr })
-              .eq('colaborador_id', colaborador_id)
-              .eq('ciclo', ciclo.nome)
-              .eq('status', 'Pendente')
-          }
-        }
+        await supabase
+          .from('avaliacoes')
+          .update({ data_limite: dataLimiteStr, data_vencimento: dataLimiteStr })
+          .eq('colaborador_id', colaborador_id)
+          .eq('tipo_ciclo', 'Recorrente')
+          .eq('status', 'Pendente')
       }
-    } else {
-      console.log('Mantendo data_limite anterior')
     }
 
     if (necessidade_experiencia) {
       if (hsData) {
-        try {
-          await supabase.functions.invoke('create-experience-evaluations', {
-            body: { table: 'historico_setores', record: hsData },
+        await supabase.functions
+          .invoke('create-experience-evaluations', {
+            body: { record: { ...hsData, ciclos_experiencia_ids: ciclos_selecionados } },
           })
-        } catch (e: any) {
-          console.error(
-            'Erro ao chamar create-experience-evaluations para historico_setores:',
-            e.message,
-          )
-        }
+          .catch(() => {})
       }
       if (hcData) {
-        try {
-          await supabase.functions.invoke('create-experience-evaluations', {
-            body: { table: 'historico_cargos', record: hcData },
+        await supabase.functions
+          .invoke('create-experience-evaluations', {
+            body: { record: { ...hcData, ciclos_experiencia_ids: ciclos_selecionados } },
           })
-        } catch (e: any) {
-          console.error(
-            'Erro ao chamar create-experience-evaluations para historico_cargos:',
-            e.message,
-          )
-        }
+          .catch(() => {})
       }
+    }
+
+    if (hsData || hcData) {
+      await supabase.functions
+        .invoke('create-recurrent-evaluations', { body: { record: { colaborador_id } } })
+        .catch(() => {})
     }
 
     return new Response(
       JSON.stringify({ data: { message: 'Atualização concluída com sucesso.' } }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
+      { status: 200, headers: corsHeaders },
     )
   } catch (err: any) {
-    console.error('Erro em update-setor-cargo-colaborador:', err)
-    return new Response(JSON.stringify({ error: err.message || 'Ocorreu um erro interno.' }), {
+    return new Response(JSON.stringify({ error: err.message }), {
       status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: corsHeaders,
     })
   }
 })

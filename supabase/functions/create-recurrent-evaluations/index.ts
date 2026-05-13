@@ -11,141 +11,147 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     const payload = await req.json()
-    const { type = 'INSERT', table, record, old_record } = payload
+    const record = payload.record
 
-    if (!table || !record || !record.colaborador_id || !record.data_ingresso) {
-      return new Response(
-        JSON.stringify({ error: 'Campos obrigatórios ausentes no corpo da requisição.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
+    if (!record || !record.colaborador_id) {
+      return new Response(JSON.stringify({ error: 'colaborador_id ausente' }), {
+        status: 400,
+        headers: corsHeaders,
+      })
     }
 
-    console.log(
-      `Iniciando create-recurrent-evaluations com type=${type} colaborador_id=${record.colaborador_id}`,
-    )
+    const colabId = record.colaborador_id
 
-    const { data: ciclo, error: errCiclo } = await supabase
+    const { data: ciclos } = await supabase
       .from('ciclos_avaliacao')
       .select('*')
       .eq('tipo', 'Recorrente')
       .eq('status', 'Ativo')
-      .maybeSingle()
+      .limit(1)
 
-    if (errCiclo || !ciclo) {
-      console.log('Nenhum ciclo recorrente encontrado, retornando sucesso')
-      return new Response(
-        JSON.stringify({ data: { message: 'Nenhum ciclo recorrente ativo encontrado.' } }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    console.log(`Ciclo recorrente encontrado: ciclo_id=${ciclo.id}`)
-
-    const { data: colaborador, error: errColab } = await supabase
-      .from('colaboradores')
-      .select('id, eh_gestor')
-      .eq('id', record.colaborador_id)
-      .single()
-
-    if (errColab || !colaborador) {
-      console.error('Erro ao buscar colaborador:', errColab)
-      return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    if (!ciclos || ciclos.length === 0) {
+      return new Response(JSON.stringify({ data: { message: 'Nenhum ciclo recorrente' } }), {
+        status: 200,
+        headers: corsHeaders,
       })
     }
 
-    console.log('Colaborador encontrado')
-
-    const { gestorId: gestor_id } = await getGestorResponsavel(supabase, record.colaborador_id)
-
+    const ciclo = ciclos[0]
     const dias_ciclo = ciclo.dias || 0
-    const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
-    dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
-    const data_vencimento = dataBase.toISOString().split('T')[0]
 
-    console.log(
-      `data_ingresso=${record.data_ingresso} dias_ciclo=${dias_ciclo} data_vencimento=${data_vencimento}`,
-    )
-
-    const { data: existingEval, error: errExisting } = await supabase
-      .from('avaliacoes')
-      .select('id')
-      .eq('colaborador_id', record.colaborador_id)
-      .eq('ciclo', ciclo.nome)
-      .eq('data_vencimento', data_vencimento)
-      .eq('tipo_ciclo', 'Recorrente')
+    const { data: contratos } = await supabase
+      .from('historico_contratos')
+      .select('data_contratacao, created_at')
+      .eq('colaborador_id', colabId)
+      .eq('status', 'Ativo')
       .limit(1)
 
-    if (errExisting) {
-      console.error('Erro ao verificar avaliações existentes:', errExisting)
-      throw errExisting
-    }
-
-    if (existingEval && existingEval.length > 0) {
-      console.log('Avaliação recorrente já existe para esta data.')
-      return new Response(
-        JSON.stringify({ data: { message: 'Avaliação recorrente já existe para esta data.' } }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    console.log(
-      `Criando avaliação recorrente com colaborador_id=${record.colaborador_id} ciclo_id=${ciclo.id}`,
-    )
-
-    const { error: insertError } = await supabase.from('avaliacoes').insert({
-      colaborador_id: record.colaborador_id,
-      gestor_id: gestor_id,
-      ciclo: ciclo.nome,
-      data_limite: data_vencimento,
-      data_vencimento: data_vencimento,
-      status: 'Pendente',
-      ciclo_recorrente: true,
-      tipo_ciclo: 'Recorrente',
-      created_at: new Date().toISOString(),
-    })
-
-    if (insertError) {
-      console.error('Erro ao criar avaliação:', insertError)
-      throw insertError
-    }
-
-    console.log('Avaliação recorrente criada com sucesso')
-
-    await supabase.from(table).update({ proxima_recorrencia: data_vencimento }).eq('id', record.id)
-
-    return new Response(
-      JSON.stringify({ data: { message: 'Processamento concluído com sucesso.' } }),
-      {
+    if (!contratos || contratos.length === 0) {
+      return new Response(JSON.stringify({ data: { message: 'Sem contrato ativo' } }), {
         status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
+        headers: corsHeaders,
+      })
+    }
+
+    const colabContrato = contratos[0]
+    let lastResetTimestamp = new Date(colabContrato.created_at).getTime()
+    let baseDateStr = colabContrato.data_contratacao
+
+    const { data: setores } = await supabase
+      .from('historico_setores')
+      .select('data_ingresso, atualiza_data_ciclo_recorrente, created_at')
+      .eq('colaborador_id', colabId)
+      .eq('atualiza_data_ciclo_recorrente', true)
+      .eq('status', 'Ativo')
+
+    const { data: cargos } = await supabase
+      .from('historico_cargos')
+      .select('data_ingresso, atualiza_data_ciclo_recorrente, created_at')
+      .eq('colaborador_id', colabId)
+      .eq('atualiza_data_ciclo_recorrente', true)
+      .eq('status', 'Ativo')
+
+    const allResets = [...(setores || []), ...(cargos || [])]
+    for (const r of allResets) {
+      const rTime = new Date(r.created_at).getTime()
+      if (rTime > lastResetTimestamp) {
+        lastResetTimestamp = rTime
+        baseDateStr = r.data_ingresso
+      }
+    }
+
+    const { data: avaliacoes } = await supabase
+      .from('avaliacoes')
+      .select('data_vencimento, created_at')
+      .eq('colaborador_id', colabId)
+      .eq('tipo_ciclo', 'Recorrente')
+
+    const evals = (avaliacoes || [])
+      .filter((a) => new Date(a.created_at).getTime() >= lastResetTimestamp)
+      .sort(
+        (a, b) =>
+          new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
+      )
+
+    let proximaData: Date
+    if (evals.length > 0) {
+      const latestEval = evals[0]
+      proximaData = new Date((latestEval.data_vencimento || baseDateStr) + 'T12:00:00Z')
+      proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+    } else {
+      proximaData = new Date(baseDateStr + 'T12:00:00Z')
+      proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+    }
+
+    const today = new Date()
+    const currentMonthEnd = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0, 23, 59, 59, 999),
     )
+
+    let criadas = 0
+
+    if (proximaData <= currentMonthEnd) {
+      const proximaDataStr = proximaData.toISOString().split('T')[0]
+
+      const { data: existingAll } = await supabase
+        .from('avaliacoes')
+        .select('id')
+        .eq('colaborador_id', colabId)
+        .eq('data_vencimento', proximaDataStr)
+
+      const hasDuplicate = existingAll && existingAll.length > 0
+
+      if (!hasDuplicate) {
+        const { gestorId: gestorAtribuidoId } = await getGestorResponsavel(supabase, colabId)
+
+        const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
+          colaborador_id: colabId,
+          gestor_id: gestorAtribuidoId,
+          ciclo: ciclo.nome,
+          data_limite: proximaDataStr,
+          data_vencimento: proximaDataStr,
+          status: 'Pendente',
+          ciclo_recorrente: true,
+          tipo_ciclo: 'Recorrente',
+        })
+
+        if (!avaliacaoError) {
+          criadas++
+        }
+      }
+    }
+
+    return new Response(JSON.stringify({ data: { message: 'Ok', criadas } }), {
+      status: 200,
+      headers: corsHeaders,
+    })
   } catch (err: any) {
-    console.error('Erro completo capturado na função create-recurrent-evaluations:', err)
-    return new Response(
-      JSON.stringify({
-        error:
-          'Ocorreu um erro interno no servidor ao processar a avaliação recorrente. Detalhes no log do servidor.',
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
-    )
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: corsHeaders,
+    })
   }
 })

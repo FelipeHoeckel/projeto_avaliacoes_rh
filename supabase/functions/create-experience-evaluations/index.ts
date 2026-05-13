@@ -15,27 +15,23 @@ Deno.serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     const payload = await req.json()
-    const { type = 'INSERT', table, record, old_record } = payload
+    const { record } = payload
 
-    if (!table || !record || !record.colaborador_id || !record.data_ingresso) {
-      return new Response(
-        JSON.stringify({ error: 'Campos obrigatórios ausentes no corpo da requisição.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
+    if (!record || !record.colaborador_id || !record.data_ingresso) {
+      return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
-    console.log(
-      `Iniciando create-experience-evaluations com type=${type} colaborador_id=${record.colaborador_id}`,
-    )
-
-    if (!record.necessita_experiencia) {
-      console.log('Sem necessidade de experiência, retornando sucesso')
+    if (
+      !record.necessita_experiencia ||
+      !record.ciclos_experiencia_ids ||
+      record.ciclos_experiencia_ids.length === 0
+    ) {
       return new Response(
         JSON.stringify({
-          data: { message: 'Não necessita experiência. Nenhuma avaliação criada.' },
+          data: { message: 'Não necessita experiência ou nenhum ciclo selecionado.' },
         }),
         {
           status: 200,
@@ -44,64 +40,36 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    const { data: colaborador, error: errColab } = await supabase
-      .from('colaboradores')
-      .select('id, eh_gestor')
-      .eq('id', record.colaborador_id)
-      .single()
-
-    if (errColab || !colaborador) {
-      console.error('Erro ao buscar colaborador:', errColab)
-      return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    console.log('Colaborador encontrado')
-
     const { gestorId: gestor_id } = await getGestorResponsavel(supabase, record.colaborador_id)
 
     const { data: ciclos, error: ciclosError } = await supabase
       .from('ciclos_avaliacao')
       .select('*')
+      .in('id', record.ciclos_experiencia_ids)
       .eq('tipo', 'Experiência')
       .eq('status', 'Ativo')
 
-    if (ciclosError) {
-      console.error('Erro ao buscar ciclos:', ciclosError)
-      throw ciclosError
-    }
+    if (ciclosError) throw ciclosError
 
     let criadas = 0
 
     if (ciclos && ciclos.length > 0) {
       for (const ciclo of ciclos) {
-        console.log(`Processando ciclo_id=${ciclo.id}`)
-
         const dias_ciclo = ciclo.dias || 0
         const dataBase = new Date(record.data_ingresso + 'T12:00:00Z')
         dataBase.setUTCDate(dataBase.getUTCDate() + dias_ciclo)
         const data_vencimento = dataBase.toISOString().split('T')[0]
 
-        console.log(`data_vencimento=${data_vencimento}`)
-
         const { data: existingEval, error: errExisting } = await supabase
           .from('avaliacoes')
           .select('id')
           .eq('colaborador_id', record.colaborador_id)
-          .eq('ciclo', ciclo.nome)
           .eq('data_vencimento', data_vencimento)
-          .eq('tipo_ciclo', 'Experiência')
           .limit(1)
 
-        if (errExisting) {
-          console.error('Erro ao verificar avaliações existentes:', errExisting)
-          throw errExisting
-        }
+        if (errExisting) throw errExisting
 
         if (existingEval && existingEval.length > 0) {
-          console.log(`Avaliação já existe para ciclo_id=${ciclo.id}`)
           continue
         }
 
@@ -118,33 +86,19 @@ Deno.serve(async (req: Request) => {
         })
 
         if (!insertError) {
-          console.log(`Avaliação criada com sucesso para ciclo_id=${ciclo.id}`)
           criadas++
-        } else {
-          console.error('Erro ao criar avaliação:', insertError)
-          throw insertError
         }
       }
     }
 
-    return new Response(
-      JSON.stringify({ data: { message: 'Processamento concluído com sucesso.', criadas } }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
-    )
+    return new Response(JSON.stringify({ data: { message: 'Concluído.', criadas } }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (err: any) {
-    console.error('Erro completo capturado na função create-experience-evaluations:', err)
-    return new Response(
-      JSON.stringify({
-        error:
-          'Ocorreu um erro interno no servidor ao processar a avaliação de experiência. Detalhes no log do servidor.',
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      },
-    )
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   }
 })

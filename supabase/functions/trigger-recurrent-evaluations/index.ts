@@ -26,12 +26,10 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
 
-    // Criar client autenticado com o token de autorização fornecido
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     })
 
-    // 1. Buscar o ciclo recorrente ativo em ciclos_avaliacao com tipo "Recorrente" e status "Ativo"
     const { data: ciclos, error: ciclosError } = await supabase
       .from('ciclos_avaliacao')
       .select('*')
@@ -52,166 +50,110 @@ Deno.serve(async (req: Request) => {
     }
 
     const ciclo = ciclos[0]
+    const dias_ciclo = ciclo.dias || 0
 
-    // 2. Buscar colaboradores com histórico de setor ativo
-    const { data: historicos, error: historicosError } = await supabase
-      .from('historico_setores')
-      .select(
-        'colaborador_id, data_ingresso, atualiza_data_ciclo_recorrente, colaboradores(gestor_id)',
-      )
+    const { data: colaboradores } = await supabase
+      .from('colaboradores')
+      .select('id')
       .eq('status', 'Ativo')
 
-    if (historicosError) throw historicosError
-
-    if (!historicos || historicos.length === 0) {
-      return new Response(
-        JSON.stringify({ data: { message: 'Nenhum colaborador com setor ativo encontrado.' } }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
-
-    // Buscar agendamentos recorrentes (rastreamento) para evitar recalcular do zero
-    const { data: agendamentos, error: agendamentosError } = await supabase
-      .from('agendamentos_recorrentes')
-      .select('*')
-      .eq('ciclo_nome', ciclo.nome)
-
-    if (agendamentosError) throw agendamentosError
-
-    const agendamentoMap = new Map()
-    for (const ag of agendamentos || []) {
-      agendamentoMap.set(ag.colaborador_id, ag)
-    }
-
-    // Buscar contratos ativos para data_contratacao fallback
     const { data: contratos } = await supabase
       .from('historico_contratos')
-      .select('colaborador_id, data_contratacao')
+      .select('colaborador_id, data_contratacao, created_at')
       .eq('status', 'Ativo')
-      .order('data_contratacao', { ascending: false })
 
-    const contratoMap = new Map()
-    for (const c of contratos || []) {
-      if (!contratoMap.has(c.colaborador_id)) {
-        contratoMap.set(c.colaborador_id, c.data_contratacao)
-      }
-    }
+    const { data: setores } = await supabase
+      .from('historico_setores')
+      .select('colaborador_id, data_ingresso, atualiza_data_ciclo_recorrente, created_at')
+      .eq('status', 'Ativo')
 
-    // Definir período do mês atual (UTC para evitar fusos)
+    const { data: cargos } = await supabase
+      .from('historico_cargos')
+      .select('colaborador_id, data_ingresso, atualiza_data_ciclo_recorrente, created_at')
+      .eq('status', 'Ativo')
+
+    const { data: avaliacoes } = await supabase
+      .from('avaliacoes')
+      .select('id, colaborador_id, data_vencimento, created_at')
+      .eq('tipo_ciclo', 'Recorrente')
+
     const today = new Date()
-    const currentMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
-    const currentMonthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0))
+    const currentMonthEnd = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0, 23, 59, 59, 999),
+    )
 
     let avaliacoesCriadas = 0
-    const processedColaboradores = new Set()
 
-    for (const hs of historicos) {
-      if (!hs.colaborador_id || !hs.data_ingresso) continue
+    for (const colab of colaboradores || []) {
+      const colabContrato = (contratos || []).find((c) => c.colaborador_id === colab.id)
+      if (!colabContrato) continue
 
-      // Evita duplicidade caso o colaborador tenha múltiplos históricos ativos
-      if (processedColaboradores.has(hs.colaborador_id)) continue
-      processedColaboradores.add(hs.colaborador_id)
+      let lastResetTimestamp = new Date(colabContrato.created_at).getTime()
+      let baseDateStr = colabContrato.data_contratacao
 
-      let proximaData: Date
-      let hasAgendamento = false
-      let agendamentoId = null
+      const colabSetores = (setores || []).filter(
+        (s) => s.colaborador_id === colab.id && s.atualiza_data_ciclo_recorrente,
+      )
+      const colabCargos = (cargos || []).filter(
+        (c) => c.colaborador_id === colab.id && c.atualiza_data_ciclo_recorrente,
+      )
 
-      const agendamento = agendamentoMap.get(hs.colaborador_id)
-      if (agendamento && agendamento.proxima_data_avaliacao) {
-        hasAgendamento = true
-        agendamentoId = agendamento.id
-        proximaData = new Date(agendamento.proxima_data_avaliacao + 'T12:00:00Z')
-      } else {
-        // Cálculo inicial: data_base + dias do ciclo
-        let dataBaseStr = hs.data_ingresso
-        if (!hs.atualiza_data_ciclo_recorrente && contratoMap.has(hs.colaborador_id)) {
-          dataBaseStr = contratoMap.get(hs.colaborador_id)
-        }
-
-        proximaData = new Date(dataBaseStr + 'T12:00:00Z')
-        proximaData.setUTCDate(proximaData.getUTCDate() + (ciclo.dias || 0))
-
-        // Assumindo ciclo anual, se a data ficar no passado, projeta para o futuro/presente
-        while (proximaData < currentMonthStart) {
-          proximaData.setUTCFullYear(proximaData.getUTCFullYear() + 1)
+      const allResets = [...colabSetores, ...colabCargos]
+      for (const r of allResets) {
+        const rTime = new Date(r.created_at).getTime()
+        if (rTime > lastResetTimestamp) {
+          lastResetTimestamp = rTime
+          baseDateStr = r.data_ingresso
         }
       }
 
-      // 3. Se a próxima data estiver dentro do mês vigente, criar a avaliação
-      if (proximaData >= currentMonthStart && proximaData <= currentMonthEnd) {
-        const proximaDataStr = proximaData.toISOString().split('T')[0]
-
-        // 5. Garantir que não criamos avaliações duplicadas
-        const { data: existingAvaliacoes, error: checkError } = await supabase
-          .from('avaliacoes')
-          .select('id')
-          .eq('colaborador_id', hs.colaborador_id)
-          .eq('tipo_ciclo', 'Recorrente')
-          .eq('data_vencimento', proximaDataStr)
-          .limit(1)
-
-        if (checkError) {
-          console.error(`Erro ao verificar avaliações para ${hs.colaborador_id}:`, checkError)
-          continue
-        }
-
-        if (existingAvaliacoes && existingAvaliacoes.length > 0) {
-          continue
-        }
-
-        // Novo fluxo para buscar o gestor responsável
-        const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
-          supabase,
-          hs.colaborador_id,
+      const evals = (avaliacoes || [])
+        .filter(
+          (a) =>
+            a.colaborador_id === colab.id && new Date(a.created_at).getTime() >= lastResetTimestamp,
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.data_vencimento || 0).getTime() - new Date(a.data_vencimento || 0).getTime(),
         )
 
-        if (errorMsg) {
-          console.error(`Erro ao atribuir gestor para ${hs.colaborador_id}: ${errorMsg}`)
-          continue
-        }
+      let proximaData: Date
+      if (evals.length > 0) {
+        const latestEval = evals[0]
+        proximaData = new Date((latestEval.data_vencimento || baseDateStr) + 'T12:00:00Z')
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+      } else {
+        proximaData = new Date(baseDateStr + 'T12:00:00Z')
+        proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
+      }
 
-        const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
-          colaborador_id: hs.colaborador_id,
-          gestor_id: gestorAtribuidoId,
-          ciclo: ciclo.nome,
-          data_limite: proximaDataStr,
-          data_vencimento: proximaDataStr,
-          status: 'Pendente',
-          ciclo_recorrente: true,
-          tipo_ciclo: 'Recorrente',
-        })
+      if (proximaData <= currentMonthEnd) {
+        const proximaDataStr = proximaData.toISOString().split('T')[0]
+        const hasDuplicate = (avaliacoes || []).some(
+          (a) => a.colaborador_id === colab.id && a.data_vencimento === proximaDataStr,
+        )
 
-        if (avaliacaoError) {
-          console.error(`Erro ao criar avaliação para ${hs.colaborador_id}:`, avaliacaoError)
-          continue
-        }
-
-        avaliacoesCriadas++
-
-        // 4. Criar registro de rastreamento para a próxima ocorrência (+ 365 dias)
-        const nextOccurrence = new Date(proximaData)
-        nextOccurrence.setUTCFullYear(nextOccurrence.getUTCFullYear() + 1)
-        const nextOccurrenceStr = nextOccurrence.toISOString().split('T')[0]
-
-        if (hasAgendamento) {
-          await supabase
-            .from('agendamentos_recorrentes')
-            .update({
-              proxima_data_avaliacao: nextOccurrenceStr,
-              data_atualizacao: new Date().toISOString(),
+        if (!hasDuplicate) {
+          const { gestorId: gestorAtribuidoId, errorMsg } = await getGestorResponsavel(
+            supabase,
+            colab.id,
+          )
+          if (!errorMsg) {
+            const { error: avaliacaoError } = await supabase.from('avaliacoes').insert({
+              colaborador_id: colab.id,
+              gestor_id: gestorAtribuidoId,
+              ciclo: ciclo.nome,
+              data_limite: proximaDataStr,
+              data_vencimento: proximaDataStr,
+              status: 'Pendente',
+              ciclo_recorrente: true,
+              tipo_ciclo: 'Recorrente',
             })
-            .eq('id', agendamentoId)
-        } else {
-          await supabase.from('agendamentos_recorrentes').insert({
-            colaborador_id: hs.colaborador_id,
-            proxima_data_avaliacao: nextOccurrenceStr,
-            frequencia_dias: 365,
-            status: 'Ativo',
-            ciclo_nome: ciclo.nome,
-          })
+
+            if (!avaliacaoError) {
+              avaliacoesCriadas++
+            }
+          }
         }
       }
     }
@@ -229,7 +171,6 @@ Deno.serve(async (req: Request) => {
       },
     )
   } catch (err: any) {
-    console.error('Erro na função trigger-recurrent-evaluations:', err)
     return new Response(
       JSON.stringify({ error: err.message || 'Ocorreu um erro interno no servidor.' }),
       {
