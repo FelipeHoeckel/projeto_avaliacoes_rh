@@ -212,7 +212,8 @@ Deno.serve(async (req: Request) => {
 
       const evalsFromReset = allColabEvals.filter(
         (a) =>
-          new Date(a.created_at).getTime() >= lastResetTimestamp && !pendentesFuturas.includes(a),
+          new Date(a.created_at).getTime() >= lastResetTimestamp &&
+          !pendentesFuturas.some((p) => p.id === a.id),
       )
 
       const mantidas = evalsFromReset.filter(
@@ -239,10 +240,14 @@ Deno.serve(async (req: Request) => {
 
       if (!errorMsg) {
         let createdForThisColab = 0
+        const activeEvals = allColabEvals.filter(
+          (a) => !pendentesFuturas.some((p) => p.id === a.id),
+        )
+
         while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
           const proximaDataStr = proximaData.toISOString().split('T')[0]
 
-          const hasDuplicate = allColabEvals.some(
+          const hasDuplicate = activeEvals.some(
             (a) => a.data_vencimento === proximaDataStr && a.tipo_ciclo === 'Recorrente',
           )
 

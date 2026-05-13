@@ -14,6 +14,6 @@
     "cleanup-database": 1,
     "delete-colaborador": 1,
     "get-colaboradores": 1,
-    "recalculate-recurrent-evaluations": 4
+    "recalculate-recurrent-evaluations": 5
   }
 }
