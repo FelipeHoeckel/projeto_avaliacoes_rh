@@ -196,7 +196,21 @@ export default function GerenciarCiclos() {
           .update(payload)
           .eq('id', editing.id)
         if (error) throw error
-        toast({ title: 'Ciclo atualizado', description: 'O ciclo foi atualizado com sucesso.' })
+
+        if (payload.tipo === 'Recorrente') {
+          try {
+            await supabase.functions.invoke('recalculate-recurrent-evaluations', {
+              body: { record: { ...payload, id: editing.id } },
+            })
+          } catch (invokeErr) {
+            console.error('Falha ao forçar recálculo:', invokeErr)
+          }
+        }
+
+        toast({
+          title: 'Ciclo atualizado',
+          description: 'O ciclo foi atualizado com sucesso e o cronograma sincronizado.',
+        })
       } else {
         const { error } = await supabase.from('ciclos_avaliacao').insert([payload])
         if (error) throw error

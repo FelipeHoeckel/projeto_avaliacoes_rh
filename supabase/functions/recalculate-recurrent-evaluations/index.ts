@@ -158,7 +158,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: avaliacoes } = await supabase
       .from('avaliacoes')
-      .select('id, colaborador_id, data_vencimento, created_at, status')
+      .select('id, colaborador_id, data_vencimento, created_at, status, tipo_ciclo')
       .eq('tipo_ciclo', 'Recorrente')
 
     const today = new Date()
@@ -193,27 +193,29 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const evals = (avaliacoes || []).filter(
-        (a) =>
-          a.colaborador_id === colab.id && new Date(a.created_at).getTime() >= lastResetTimestamp,
-      )
+      const allColabEvals = (avaliacoes || []).filter((a) => a.colaborador_id === colab.id)
 
-      const pendentesFuturas = evals.filter(
+      const pendentesFuturas = allColabEvals.filter(
         (a) => a.status === 'Pendente' && a.data_vencimento && a.data_vencimento > todayStr,
       )
 
       if (pendentesFuturas.length > 0) {
-        await supabase
-          .from('avaliacoes')
-          .delete()
-          .in(
-            'id',
-            pendentesFuturas.map((p) => p.id),
-          )
+        const chunkedIds = pendentesFuturas.map((p) => p.id)
+        for (let i = 0; i < chunkedIds.length; i += 100) {
+          await supabase
+            .from('avaliacoes')
+            .delete()
+            .in('id', chunkedIds.slice(i, i + 100))
+        }
         avaliacoesAtualizadas += pendentesFuturas.length
       }
 
-      const mantidas = evals.filter(
+      const evalsFromReset = allColabEvals.filter(
+        (a) =>
+          new Date(a.created_at).getTime() >= lastResetTimestamp && !pendentesFuturas.includes(a),
+      )
+
+      const mantidas = evalsFromReset.filter(
         (a) =>
           a.status === 'Concluído' ||
           (a.status === 'Pendente' && (!a.data_vencimento || a.data_vencimento <= todayStr)),
@@ -240,17 +242,23 @@ Deno.serve(async (req: Request) => {
         while (proximaData <= currentMonthEnd || createdForThisColab === 0) {
           const proximaDataStr = proximaData.toISOString().split('T')[0]
 
-          await supabase.from('avaliacoes').insert({
-            colaborador_id: colab.id,
-            gestor_id: gestorId,
-            ciclo: record.nome,
-            data_limite: proximaDataStr,
-            data_vencimento: proximaDataStr,
-            status: 'Pendente',
-            ciclo_recorrente: true,
-            tipo_ciclo: 'Recorrente',
-          })
-          avaliacoesCriadas++
+          const hasDuplicate = allColabEvals.some(
+            (a) => a.data_vencimento === proximaDataStr && a.tipo_ciclo === 'Recorrente',
+          )
+
+          if (!hasDuplicate) {
+            await supabase.from('avaliacoes').insert({
+              colaborador_id: colab.id,
+              gestor_id: gestorId,
+              ciclo: record.nome,
+              data_limite: proximaDataStr,
+              data_vencimento: proximaDataStr,
+              status: 'Pendente',
+              ciclo_recorrente: true,
+              tipo_ciclo: 'Recorrente',
+            })
+            avaliacoesCriadas++
+          }
           createdForThisColab++
 
           proximaData.setUTCDate(proximaData.getUTCDate() + dias_ciclo)
