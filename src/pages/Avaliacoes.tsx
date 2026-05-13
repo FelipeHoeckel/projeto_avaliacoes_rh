@@ -502,9 +502,9 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
-    if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite || !newEvaluation.gestorId) {
+    if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite) {
       toast({
-        title: 'Preencha os campos obrigatórios (Colaborador, Avaliador e Data Vencimento)',
+        title: 'Preencha os campos obrigatórios (Colaborador e Data Vencimento)',
         variant: 'destructive',
       })
       return
@@ -1269,18 +1269,19 @@ export default function Avaliacoes() {
             </div>
 
             <div className="space-y-2">
-              <Label>
-                Avaliador <span className="text-[#ea5543]">*</span>
-              </Label>
+              <Label>Avaliador (Opcional)</Label>
               <Select
-                value={newEvaluation.gestorId}
-                onValueChange={(v) => setNewEvaluation({ ...newEvaluation, gestorId: v })}
+                value={newEvaluation.gestorId || 'none'}
+                onValueChange={(v) =>
+                  setNewEvaluation({ ...newEvaluation, gestorId: v === 'none' ? '' : v })
+                }
                 disabled={!newEvaluation.colaboradorId}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione um avaliador" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="none">Nenhum</SelectItem>
                   {colaboradores
                     .filter((c) => c.status === 'Ativo')
                     .map((c) => (
@@ -1319,9 +1320,7 @@ export default function Avaliacoes() {
             </Button>
             <Button
               onClick={handleCreateEvaluation}
-              disabled={
-                !newEvaluation.colaboradorId || !newEvaluation.dataLimite || !newEvaluation.gestorId
-              }
+              disabled={!newEvaluation.colaboradorId || !newEvaluation.dataLimite}
               className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
             >
               Confirmar
