@@ -355,7 +355,10 @@ export default function ColaboradoresTab() {
     if (emp) {
       const activeContract =
         (emp.historico_contratos || []).find((c: any) => c.status === 'Ativo') ||
-        (emp.historico_contratos || [])[0]
+        (emp.historico_contratos || []).sort(
+          (a: any, b: any) =>
+            new Date(b.data_contratacao).getTime() - new Date(a.data_contratacao).getTime(),
+        )[0]
       setWizardData({
         id: emp.id,
         nome: emp.nome,
@@ -377,10 +380,15 @@ export default function ColaboradoresTab() {
           emp.latestCargo?.ciclos_experiencia_ids || emp.latestSetor?.ciclos_experiencia_ids || [],
         contract_id: activeContract?.id || '',
       })
+      if (emp.status === 'Inativo') {
+        setWizardStep(0)
+      } else {
+        setWizardStep(1)
+      }
     } else {
       setWizardData(defaultWizardData)
+      setWizardStep(1)
     }
-    setWizardStep(1)
     setWizardErrors({})
     setIsNovaContratacao(false)
     setIsDialogOpen(true)
@@ -1071,65 +1079,80 @@ export default function ColaboradoresTab() {
           <DialogHeader className="p-6 pb-4 border-b border-border bg-background shrink-0">
             <DialogTitle className="text-xl flex items-center gap-2 text-foreground">
               <div className="w-1.5 h-6 bg-primary rounded-sm" />
-              {wizardData.id ? 'Editar Colaborador' : 'Novo Colaborador'}
+              {wizardStep === 0
+                ? 'Colaborador Inativo'
+                : wizardData.id
+                  ? isNovaContratacao
+                    ? 'Nova Contratação'
+                    : 'Editar Colaborador'
+                  : 'Novo Colaborador'}
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="flex-1 overflow-y-auto p-6 bg-background custom-scrollbar">
               <div className="max-w-2xl mx-auto border border-border rounded-xl shadow-sm bg-card p-6 relative">
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex space-x-2 w-full">
-                    {Array.from(
-                      { length: wizardData.id && !isNovaContratacao ? 4 : 5 },
-                      (_, i) => i + 1,
-                    ).map((step) => (
-                      <div key={step} className="flex-1">
-                        <div
-                          className={cn(
-                            'h-2 rounded-full transition-colors duration-300',
-                            wizardStep >= step ? 'bg-primary' : 'bg-muted',
-                          )}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {wizardData.id && wizardData.initial_status === 'Inativo' && !isNovaContratacao && (
-                  <div className="bg-muted p-4 rounded-md mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 border border-border">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-sm text-foreground">
-                        Colaborador Inativo
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        O contrato atual encontra-se encerrado. Deseja recontratar?
-                      </span>
+                {wizardStep > 0 && (
+                  <div className="flex items-center justify-between mb-8">
+                    <div className="flex space-x-2 w-full">
+                      {Array.from(
+                        { length: wizardData.id && !isNovaContratacao ? 4 : 5 },
+                        (_, i) => i + 1,
+                      ).map((step) => (
+                        <div key={step} className="flex-1">
+                          <div
+                            className={cn(
+                              'h-2 rounded-full transition-colors duration-300',
+                              wizardStep >= step ? 'bg-primary' : 'bg-muted',
+                            )}
+                          />
+                        </div>
+                      ))}
                     </div>
-                    <Button
-                      type="button"
-                      className="bg-primary text-primary-foreground hover:bg-primary/90 w-full sm:w-auto"
-                      onClick={() => {
-                        setIsNovaContratacao(true)
-                        setWizardStep(2)
-                        setWizardData((prev) => ({
-                          ...prev,
-                          status_contrato: 'Ativo',
-                          data_contratacao: new Date().toISOString().split('T')[0],
-                          data_desligamento: '',
-                          setor_id: '',
-                          cargo_id: '',
-                          novo_setor_id: '',
-                          novo_cargo_id: '',
-                          necessita_experiencia: false,
-                          ciclos_experiencia_ids: [],
-                        }))
-                      }}
-                    >
-                      Nova Contratação
-                    </Button>
                   </div>
                 )}
+
+                {wizardStep === 0 &&
+                  wizardData.id &&
+                  wizardData.initial_status === 'Inativo' &&
+                  !isNovaContratacao && (
+                    <div className="flex flex-col items-center justify-center text-center py-12 px-4 space-y-4 animate-in fade-in">
+                      <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-2">
+                        <User className="w-8 h-8" />
+                      </div>
+                      <h3 className="text-xl font-medium text-foreground">Contrato Encerrado</h3>
+                      <p className="text-muted-foreground max-w-md">
+                        O contrato de <strong>{wizardData.nome}</strong> encontra-se inativo.
+                        Cadastros inativos são bloqueados para edição por segurança.
+                      </p>
+                      <p className="text-sm text-muted-foreground max-w-md mb-4">
+                        Para editar seus dados pessoais, alterar cargos ou atribuir novos setores,
+                        inicie um processo de recontratação.
+                      </p>
+                      <Button
+                        size="lg"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 mt-6"
+                        onClick={() => {
+                          setIsNovaContratacao(true)
+                          setWizardStep(1)
+                          setWizardData((prev) => ({
+                            ...prev,
+                            status_contrato: 'Ativo',
+                            data_contratacao: new Date().toISOString().split('T')[0],
+                            data_desligamento: '',
+                            setor_id: '',
+                            cargo_id: '',
+                            novo_setor_id: '',
+                            novo_cargo_id: '',
+                            necessita_experiencia: false,
+                            ciclos_experiencia_ids: [],
+                          }))
+                        }}
+                      >
+                        Nova Contratação
+                      </Button>
+                    </div>
+                  )}
 
                 {wizardStep === 1 && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -1707,35 +1730,40 @@ export default function ColaboradoresTab() {
                 </Button>
               </div>
               <div>
-                {wizardStep < (wizardData.id && !isNovaContratacao ? 4 : 5) ? (
-                  <Button
-                    onClick={handleNextWizardStep}
-                    disabled={saving || isInactiveReadOnly}
-                    className={cn(
-                      'bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]',
-                      ((wizardStep === 3 &&
-                        wizardData.id &&
-                        !isNovaContratacao &&
-                        wizardData.novo_setor_id) ||
-                        (wizardStep === 4 &&
+                {wizardStep > 0 &&
+                  (wizardStep < (wizardData.id && !isNovaContratacao ? 4 : 5) ? (
+                    <Button
+                      onClick={handleNextWizardStep}
+                      disabled={saving || isInactiveReadOnly}
+                      className={cn(
+                        'bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]',
+                        ((wizardStep === 3 &&
                           wizardData.id &&
                           !isNovaContratacao &&
-                          wizardData.novo_cargo_id)) &&
-                        'bg-muted text-muted-foreground hover:bg-muted cursor-not-allowed opacity-100',
-                    )}
-                  >
-                    Próximo
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={() => handleSaveWizard(false)}
-                    disabled={saving || isInactiveReadOnly}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
-                  >
-                    {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                    {wizardData.id ? 'Salvar Alterações' : 'Salvar Colaborador'}
-                  </Button>
-                )}
+                          wizardData.novo_setor_id) ||
+                          (wizardStep === 4 &&
+                            wizardData.id &&
+                            !isNovaContratacao &&
+                            wizardData.novo_cargo_id)) &&
+                          'bg-muted text-muted-foreground hover:bg-muted cursor-not-allowed opacity-100',
+                      )}
+                    >
+                      Próximo
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={() => handleSaveWizard(false)}
+                      disabled={saving || isInactiveReadOnly}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
+                    >
+                      {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      {wizardData.id
+                        ? isNovaContratacao
+                          ? 'Confirmar Recontratação'
+                          : 'Salvar Alterações'
+                        : 'Salvar Colaborador'}
+                    </Button>
+                  ))}
               </div>
             </DialogFooter>
           </div>
