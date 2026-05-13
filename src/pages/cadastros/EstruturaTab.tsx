@@ -39,10 +39,11 @@ export default function EstruturaTab() {
         .select(
           `
           *,
-          historico_cargos(data_ingresso, descritivos_funcao(nome, eh_cargo_gestao)),
-          historico_setores(data_ingresso, setor_id)
+          historico_cargos(data_ingresso, status, descritivos_funcao(nome, eh_cargo_gestao)),
+          historico_setores(data_ingresso, status, setor_id)
         `,
         )
+        .eq('status', 'Ativo')
         .order('nome'),
     ])
 
@@ -50,18 +51,17 @@ export default function EstruturaTab() {
     if (resColab.data) {
       // Map to use derived latest history for structural integrity
       const derivedEmps = resColab.data.map((emp: any) => {
-        const sortedCargos = (emp.historico_cargos || [])
-          .slice()
-          .sort(
-            (a: any, b: any) =>
-              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
-          )
-        const sortedSetores = (emp.historico_setores || [])
-          .slice()
-          .sort(
-            (a: any, b: any) =>
-              new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
-          )
+        const activeCargos = (emp.historico_cargos || []).filter((c: any) => c.status === 'Ativo')
+        const activeSetores = (emp.historico_setores || []).filter((s: any) => s.status === 'Ativo')
+
+        const sortedCargos = activeCargos.sort(
+          (a: any, b: any) =>
+            new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+        )
+        const sortedSetores = activeSetores.sort(
+          (a: any, b: any) =>
+            new Date(b.data_ingresso).getTime() - new Date(a.data_ingresso).getTime(),
+        )
 
         const latestCargo = sortedCargos[0]
         const latestSetor = sortedSetores[0]

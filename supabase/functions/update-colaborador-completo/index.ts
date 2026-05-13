@@ -78,6 +78,28 @@ Deno.serve(async (req: Request) => {
       .eq('id', colaborador_id)
       .single()
 
+    if (eh_gestor && (status === 'Ativo' || !status)) {
+      const target_setor = novo_setor_id || setor_id
+      if (target_setor) {
+        const { data: sectorManagers } = await supabase
+          .from('historico_setores')
+          .select('colaborador_id, colaboradores!inner(eh_gestor, status)')
+          .eq('setor_id', target_setor)
+          .eq('status', 'Ativo')
+          .eq('colaboradores.eh_gestor', true)
+          .eq('colaboradores.status', 'Ativo')
+          .neq('colaborador_id', colaborador_id)
+          .limit(1)
+
+        if (sectorManagers && sectorManagers.length > 0) {
+          return new Response(
+            JSON.stringify({ error: 'Este setor já possui um gestor responsável.' }),
+            { status: 400, headers: corsHeaders },
+          )
+        }
+      }
+    }
+
     const { error: errUpdateColab } = await supabase
       .from('colaboradores')
       .update({

@@ -453,12 +453,18 @@ export default function ColaboradoresTab() {
         setWizardErrors(errors)
         return
       }
-      if ((!wizardData.id || isNovaContratacao) && wizardData.eh_gestor) {
+
+      if (wizardData.eh_gestor) {
         setSaving(true)
-        const hasGestor = await checkSectorHasActiveGestor(wizardData.setor_id)
+        const targetSetor = wizardData.novo_setor_id || wizardData.setor_id
+        const hasGestor = await checkSectorHasActiveGestor(targetSetor, wizardData.id)
         setSaving(false)
         if (hasGestor) {
-          setWizardErrors({ setor_id: 'Este setor já possui um gestor responsável.' })
+          if (wizardData.novo_setor_id) {
+            setWizardErrors({ novo_setor_id: 'Este setor já possui um gestor responsável.' })
+          } else {
+            setWizardErrors({ setor_id: 'Este setor já possui um gestor responsável.' })
+          }
           return
         }
       }
@@ -709,7 +715,7 @@ export default function ColaboradoresTab() {
       const hasGestor = await checkSectorHasActiveGestor(mudarSetorData.setor_id, wizardData.id)
       if (hasGestor) {
         toast({
-          title: 'Validação',
+          title: 'Atenção',
           description: 'Este setor já possui um gestor responsável.',
           variant: 'destructive',
         })

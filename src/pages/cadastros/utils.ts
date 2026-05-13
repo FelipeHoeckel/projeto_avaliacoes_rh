@@ -28,8 +28,8 @@ export const buildTree = (
 
   for (const sector of currentLevelSectors) {
     const sectorEmployees = empsList.filter((e) => e.setor_id === sector.id)
-    const managers = sectorEmployees.filter((e) => e.descritivos_funcao?.eh_cargo_gestao)
-    const regularEmps = sectorEmployees.filter((e) => !e.descritivos_funcao?.eh_cargo_gestao)
+    const managers = sectorEmployees.filter((e) => e.eh_gestor)
+    const regularEmps = sectorEmployees.filter((e) => !e.eh_gestor)
 
     const managerNodes: NodeData[] = managers.map((m) => ({
       id: m.id,
