@@ -38,9 +38,12 @@ import {
   BrainCircuit,
   Users,
   AlertCircle,
+  Search,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 const chartConfigMedia = { media: { label: 'Média Geral', color: 'hsl(var(--primary))' } }
 const chartConfigPerf = { perf: { label: 'Performance', color: '#3b82f6' } }
@@ -62,36 +65,43 @@ const chartConfigMapeamento = {
 export default function PDC() {
   const { user } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
+  const [setores, setSetores] = useState<any[]>([])
   const [selectedGestor, setSelectedGestor] = useState<string>('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterSetor, setFilterSetor] = useState('all')
+  const [filterGestor, setFilterGestor] = useState('all')
   const [loading, setLoading] = useState(false)
-
-  const [teamData, setTeamData] = useState({
-    members: [] as any[],
-    dimensoes: [] as any[],
-    evolution: [] as any[],
-    configDimensoes: chartConfigDimensoes as any,
-  })
+  const [rawAvaliacoes, setRawAvaliacoes] = useState<any[]>([])
 
   useEffect(() => {
-    async function loadGestores() {
+    async function loadInitialData() {
       try {
-        const { data } = await supabase
-          .from('colaboradores')
-          .select('id, nome, email')
-          .eq('eh_gestor', true)
-          .eq('status', 'Ativo')
-          .order('nome')
+        const [gestoresRes, setoresRes] = await Promise.all([
+          supabase
+            .from('colaboradores')
+            .select('id, nome, email')
+            .eq('eh_gestor', true)
+            .eq('status', 'Ativo')
+            .order('nome'),
+          supabase.from('setores').select('id, nome').eq('ativo', true).order('nome'),
+        ])
 
-        if (data && data.length > 0) {
-          setGestores(data)
-          const currentUserColab = user ? data.find((g: any) => g.email === user.email) : null
-          setSelectedGestor(currentUserColab ? currentUserColab.id : data[0].id)
+        if (setoresRes.data) setSetores(setoresRes.data)
+
+        if (gestoresRes.data && gestoresRes.data.length > 0) {
+          setGestores(gestoresRes.data)
+          const currentUserColab = user
+            ? gestoresRes.data.find((g: any) => g.email === user.email)
+            : null
+          setSelectedGestor(currentUserColab ? currentUserColab.id : 'all')
+        } else {
+          setSelectedGestor('all')
         }
       } catch (error) {
         console.error(error)
       }
     }
-    loadGestores()
+    loadInitialData()
   }, [user])
 
   useEffect(() => {
@@ -100,11 +110,12 @@ export default function PDC() {
     async function fetchTeamData() {
       setLoading(true)
       try {
-        const { data: avData } = await supabase
-          .from('avaliacoes')
-          .select(`
+        let query = supabase.from('avaliacoes').select(`
             id, ciclo, data_vencimento, status,
-            colaborador:colaboradores!avaliacoes_colaborador_id_fkey(id, nome, status),
+            colaborador:colaboradores!avaliacoes_colaborador_id_fkey(
+              id, nome, status, eh_gestor,
+              historico_setores(setor_id, status, setor:setores(id, nome))
+            ),
             respostas:respostas_avaliacao(
               nota,
               criterio:criterios_avaliacao(
@@ -112,169 +123,13 @@ export default function PDC() {
               )
             )
           `)
-          .eq('gestor_id', selectedGestor)
 
-        const membersMap = new Map()
-        const dimensoesMap = new Map()
-        const evolutionMap = new Map()
-
-        if (avData && avData.length > 0) {
-          avData.forEach((av: any) => {
-            const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
-            if (!colab || colab.status !== 'Ativo') return
-
-            if (!membersMap.has(colab.id)) {
-              membersMap.set(colab.id, {
-                id: colab.id,
-                nome: colab.nome,
-                performanceSum: 0,
-                performanceCount: 0,
-                potencialSum: 0,
-                potencialCount: 0,
-                evalCount: 0,
-                hasPendente: false,
-                hasConcluidas: false,
-              })
-            }
-            const member = membersMap.get(colab.id)!
-
-            if (av.status === 'Concluído') {
-              member.hasConcluidas = true
-              let perfSum = 0,
-                perfCount = 0,
-                potSum = 0,
-                potCount = 0
-
-              const cicloName = av.ciclo || 'Atual'
-              if (!evolutionMap.has(cicloName)) {
-                evolutionMap.set(cicloName, {
-                  ciclo: cicloName,
-                  sum: 0,
-                  count: 0,
-                  perfSum: 0,
-                  perfCount: 0,
-                  potSum: 0,
-                  potCount: 0,
-                  dims: {},
-                  dataRef: av.data_vencimento || '2099-01-01',
-                })
-              }
-              const evo = evolutionMap.get(cicloName)!
-              if ((av.data_vencimento || '2099-01-01') < evo.dataRef) {
-                evo.dataRef = av.data_vencimento || '2099-01-01'
-              }
-
-              av.respostas?.forEach((resp: any) => {
-                if (resp.nota == null) return
-                const crit = Array.isArray(resp.criterio) ? resp.criterio[0] : resp.criterio
-                const dim = crit
-                  ? Array.isArray(crit.dimensao)
-                    ? crit.dimensao[0]
-                    : crit.dimensao
-                  : null
-                if (!dim) return
-
-                const dimName = dim.nome || 'Outros'
-                const tipo = dim.tipo_dimensao || 'Performance'
-
-                if (!dimensoesMap.has(dimName))
-                  dimensoesMap.set(dimName, { nome: dimName, sum: 0, count: 0 })
-                const d = dimensoesMap.get(dimName)!
-                d.sum += resp.nota
-                d.count += 1
-
-                if (tipo === 'Performance') {
-                  perfSum += resp.nota
-                  perfCount++
-                  evo.perfSum += resp.nota
-                  evo.perfCount++
-                } else if (tipo === 'Potencial') {
-                  potSum += resp.nota
-                  potCount++
-                  evo.potSum += resp.nota
-                  evo.potCount++
-                }
-
-                evo.sum += resp.nota
-                evo.count++
-                if (!evo.dims[dimName]) evo.dims[dimName] = { sum: 0, count: 0 }
-                evo.dims[dimName].sum += resp.nota
-                evo.dims[dimName].count++
-              })
-
-              if (perfCount > 0 || potCount > 0) {
-                member.evalCount++
-                if (perfCount > 0) {
-                  member.performanceSum += perfSum / perfCount
-                  member.performanceCount++
-                }
-                if (potCount > 0) {
-                  member.potencialSum += potSum / potCount
-                  member.potencialCount++
-                }
-              }
-            } else {
-              member.hasPendente = true
-            }
-          })
+        if (selectedGestor !== 'all') {
+          query = query.eq('gestor_id', selectedGestor)
         }
 
-        const finalMembers = Array.from(membersMap.values()).map((m: any) => {
-          const perf =
-            m.performanceCount > 0 ? Number((m.performanceSum / m.performanceCount).toFixed(1)) : 0
-          const pot =
-            m.potencialCount > 0 ? Number((m.potencialSum / m.potencialCount).toFixed(1)) : 0
-
-          return {
-            id: m.id,
-            nome: m.nome,
-            performance: perf,
-            potencial: pot,
-            statusBadge: m.hasConcluidas
-              ? m.hasPendente
-                ? 'Em andamento'
-                : 'Concluído'
-              : 'Pendente',
-          }
-        })
-
-        const finalDimensoes = Array.from(dimensoesMap.values()).map((d) => ({
-          nome: d.nome,
-          media: Number((d.sum / d.count).toFixed(1)),
-        }))
-
-        const dynConfig: any = {}
-        const finalEvolution = Array.from(evolutionMap.values())
-          .sort((a, b) => a.dataRef.localeCompare(b.dataRef))
-          .map((e, i) => {
-            const res: any = {
-              ciclo: e.ciclo,
-              media: e.count > 0 ? Number((e.sum / e.count).toFixed(1)) : 0,
-              perf: e.perfCount > 0 ? Number((e.perfSum / e.perfCount).toFixed(1)) : 0,
-              pot: e.potCount > 0 ? Number((e.potSum / e.potCount).toFixed(1)) : 0,
-            }
-            Object.keys(e.dims).forEach((k, idx) => {
-              const safeKey =
-                k
-                  .normalize('NFD')
-                  .replace(/[\u0300-\u036f]/g, '')
-                  .replace(/[^a-zA-Z0-9]/g, '')
-                  .toLowerCase() || `dim${idx}`
-              res[safeKey] =
-                e.dims[k].count > 0 ? Number((e.dims[k].sum / e.dims[k].count).toFixed(1)) : 0
-              if (!dynConfig[safeKey]) {
-                dynConfig[safeKey] = { label: k, color: `hsl(${(idx * 50) % 360}, 70%, 50%)` }
-              }
-            })
-            return res
-          })
-
-        setTeamData({
-          members: finalMembers,
-          dimensoes: finalDimensoes,
-          evolution: finalEvolution,
-          configDimensoes: Object.keys(dynConfig).length > 0 ? dynConfig : chartConfigDimensoes,
-        })
+        const { data: avData } = await query
+        setRawAvaliacoes(avData || [])
       } catch (err) {
         console.error(err)
       } finally {
@@ -284,6 +139,180 @@ export default function PDC() {
 
     fetchTeamData()
   }, [selectedGestor])
+
+  const filteredAvaliacoes = useMemo(() => {
+    return rawAvaliacoes.filter((av) => {
+      const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
+      if (!colab || colab.status !== 'Ativo') return false
+
+      if (searchTerm && !colab.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false
+
+      if (filterSetor !== 'all') {
+        const activeSetor = colab.historico_setores?.find((s: any) => s.status === 'Ativo')
+        if (activeSetor?.setor_id !== filterSetor) return false
+      }
+
+      if (filterGestor === 'yes' && !colab.eh_gestor) return false
+      if (filterGestor === 'no' && colab.eh_gestor) return false
+
+      return true
+    })
+  }, [rawAvaliacoes, searchTerm, filterSetor, filterGestor])
+
+  const teamData = useMemo(() => {
+    const membersMap = new Map()
+    const dimensoesMap = new Map()
+    const evolutionMap = new Map()
+
+    filteredAvaliacoes.forEach((av: any) => {
+      const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
+      if (!membersMap.has(colab.id)) {
+        membersMap.set(colab.id, {
+          id: colab.id,
+          nome: colab.nome,
+          performanceSum: 0,
+          performanceCount: 0,
+          potencialSum: 0,
+          potencialCount: 0,
+          evalCount: 0,
+          hasPendente: false,
+          hasConcluidas: false,
+        })
+      }
+      const member = membersMap.get(colab.id)!
+
+      if (av.status === 'Concluído') {
+        member.hasConcluidas = true
+        let perfSum = 0,
+          perfCount = 0,
+          potSum = 0,
+          potCount = 0
+
+        const cicloName = av.ciclo || 'Atual'
+        if (!evolutionMap.has(cicloName)) {
+          evolutionMap.set(cicloName, {
+            ciclo: cicloName,
+            sum: 0,
+            count: 0,
+            perfSum: 0,
+            perfCount: 0,
+            potSum: 0,
+            potCount: 0,
+            dims: {},
+            dataRef: av.data_vencimento || '2099-01-01',
+          })
+        }
+        const evo = evolutionMap.get(cicloName)!
+        if ((av.data_vencimento || '2099-01-01') < evo.dataRef) {
+          evo.dataRef = av.data_vencimento || '2099-01-01'
+        }
+
+        av.respostas?.forEach((resp: any) => {
+          if (resp.nota == null) return
+          const crit = Array.isArray(resp.criterio) ? resp.criterio[0] : resp.criterio
+          const dim = crit
+            ? Array.isArray(crit.dimensao)
+              ? crit.dimensao[0]
+              : crit.dimensao
+            : null
+          if (!dim) return
+
+          const dimName = dim.nome || 'Outros'
+          const tipo = dim.tipo_dimensao || 'Performance'
+
+          if (!dimensoesMap.has(dimName))
+            dimensoesMap.set(dimName, { nome: dimName, sum: 0, count: 0 })
+          const d = dimensoesMap.get(dimName)!
+          d.sum += resp.nota
+          d.count += 1
+
+          if (tipo === 'Performance') {
+            perfSum += resp.nota
+            perfCount++
+            evo.perfSum += resp.nota
+            evo.perfCount++
+          } else if (tipo === 'Potencial') {
+            potSum += resp.nota
+            potCount++
+            evo.potSum += resp.nota
+            evo.potCount++
+          }
+
+          evo.sum += resp.nota
+          evo.count++
+          if (!evo.dims[dimName]) evo.dims[dimName] = { sum: 0, count: 0 }
+          evo.dims[dimName].sum += resp.nota
+          evo.dims[dimName].count++
+        })
+
+        if (perfCount > 0 || potCount > 0) {
+          member.evalCount++
+          if (perfCount > 0) {
+            member.performanceSum += perfSum / perfCount
+            member.performanceCount++
+          }
+          if (potCount > 0) {
+            member.potencialSum += potSum / potCount
+            member.potencialCount++
+          }
+        }
+      } else {
+        member.hasPendente = true
+      }
+    })
+
+    const finalMembers = Array.from(membersMap.values()).map((m: any) => {
+      const perf =
+        m.performanceCount > 0 ? Number((m.performanceSum / m.performanceCount).toFixed(1)) : 0
+      const pot = m.potencialCount > 0 ? Number((m.potencialSum / m.potencialCount).toFixed(1)) : 0
+
+      return {
+        id: m.id,
+        nome: m.nome,
+        performance: perf,
+        potencial: pot,
+        statusBadge: m.hasConcluidas ? (m.hasPendente ? 'Em andamento' : 'Concluído') : 'Pendente',
+      }
+    })
+
+    const finalDimensoes = Array.from(dimensoesMap.values()).map((d) => ({
+      nome: d.nome,
+      media: Number((d.sum / d.count).toFixed(1)),
+    }))
+
+    const dynConfig: any = {}
+    const finalEvolution = Array.from(evolutionMap.values())
+      .sort((a, b) => a.dataRef.localeCompare(b.dataRef))
+      .map((e, i) => {
+        const res: any = {
+          ciclo: e.ciclo,
+          media: e.count > 0 ? Number((e.sum / e.count).toFixed(1)) : 0,
+          perf: e.perfCount > 0 ? Number((e.perfSum / e.perfCount).toFixed(1)) : 0,
+          pot: e.potCount > 0 ? Number((e.potSum / e.potCount).toFixed(1)) : 0,
+        }
+        Object.keys(e.dims).forEach((k, idx) => {
+          const safeKey =
+            k
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/[^a-zA-Z0-9]/g, '')
+              .toLowerCase() || `dim${idx}`
+          res[safeKey] =
+            e.dims[k].count > 0 ? Number((e.dims[k].sum / e.dims[k].count).toFixed(1)) : 0
+          if (!dynConfig[safeKey]) {
+            dynConfig[safeKey] = { label: k, color: `hsl(${(idx * 50) % 360}, 70%, 50%)` }
+          }
+        })
+        return res
+      })
+
+    return {
+      members: finalMembers,
+      dimensoes: finalDimensoes,
+      evolution: finalEvolution,
+      configDimensoes: Object.keys(dynConfig).length > 0 ? dynConfig : chartConfigDimensoes,
+    }
+  }, [filteredAvaliacoes])
 
   const mediaPerf = useMemo(() => {
     const validMembers = teamData.members.filter((m) => m.performance > 0)
@@ -304,16 +333,20 @@ export default function PDC() {
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Plano de Desenvolvimento Coletivo
-          </h2>
-          <p className="text-muted-foreground">
-            Acompanhamento de Performance, Potencial e Evolução da Equipe.
-          </p>
-        </div>
-        <div className="w-full sm:w-72">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">
+          Plano de Desenvolvimento Coletivo
+        </h2>
+        <p className="text-muted-foreground">
+          Acompanhamento de Performance, Potencial e Evolução da Equipe.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Avaliador
+          </Label>
           <Select
             value={selectedGestor}
             onValueChange={setSelectedGestor}
@@ -323,11 +356,62 @@ export default function PDC() {
               <SelectValue placeholder="Selecione um Avaliador" />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="all">Todos os Avaliadores</SelectItem>
               {gestores.map((g) => (
                 <SelectItem key={g.id} value={g.id}>
                   {g.nome}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Colaborador
+          </Label>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nome..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 bg-background"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Setor
+          </Label>
+          <Select value={filterSetor} onValueChange={setFilterSetor}>
+            <SelectTrigger className="bg-background">
+              <SelectValue placeholder="Todos os Setores" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os Setores</SelectItem>
+              {setores.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Perfil
+          </Label>
+          <Select value={filterGestor} onValueChange={setFilterGestor}>
+            <SelectTrigger className="bg-background">
+              <SelectValue placeholder="Gestor / Não Gestor" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="yes">Apenas Gestores</SelectItem>
+              <SelectItem value="no">Apenas Não Gestores</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -349,7 +433,7 @@ export default function PDC() {
           <AlertCircle className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
           <CardTitle className="text-xl mb-2">Nenhum dado encontrado</CardTitle>
           <CardDescription>
-            Não foram encontradas avaliações para os colaboradores deste gestor.
+            Não foram encontradas avaliações para os filtros selecionados.
           </CardDescription>
         </Card>
       ) : (
