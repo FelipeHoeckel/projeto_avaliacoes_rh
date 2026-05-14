@@ -127,6 +127,33 @@ export default function PDI() {
 
       const tables: any[] = []
 
+      const total = stats.concluidas + stats.pendentes
+      const pendentesNoPrazo = stats.pendentes - stats.atrasadas
+
+      tables.push({
+        title: 'Status dos PDIs',
+        headers: ['Total', 'Ativos', 'Pendentes', 'Atrasados'],
+        widths: ['*', '*', '*', '*'],
+        rows: [
+          [
+            { text: total.toString(), bold: true, alignment: 'center' },
+            {
+              text: stats.concluidas.toString(),
+              color: '#16a34a',
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: pendentesNoPrazo.toString(),
+              color: '#d97706',
+              bold: true,
+              alignment: 'center',
+            },
+            { text: stats.atrasadas.toString(), color: '#dc2626', bold: true, alignment: 'center' },
+          ],
+        ],
+      })
+
       tables.push({
         title: 'Resumo Geral',
         headers: ['Média Performance', 'Média Potencial', 'Média Geral'],
@@ -221,6 +248,44 @@ export default function PDI() {
                   alignment: 'center',
                 },
               ]) || [],
+        })
+
+        const todasDimensoesMap = new Map<string, { sum: number; count: number }>()
+        processedData.forEach((d) => {
+          d.mediasDimensoes?.forEach((md: any) => {
+            if (!todasDimensoesMap.has(md.dimensao)) {
+              todasDimensoesMap.set(md.dimensao, { sum: 0, count: 0 })
+            }
+            const current = todasDimensoesMap.get(md.dimensao)!
+            current.sum += md.nota
+            current.count += 1
+          })
+        })
+
+        const mediasTodasDimensoes = Array.from(todasDimensoesMap.entries())
+          .filter(([dim]) => dim !== 'Total Geral')
+          .map(([dimensao, val]) => ({
+            dimensao,
+            nota: val.sum / val.count,
+          }))
+          .sort((a, b) => a.nota - b.nota)
+
+        tables.push({
+          title: 'Médias por Dimensão (Todas as Avaliações)',
+          headers: ['Dimensão', 'Nota Média Geral'],
+          widths: ['*', 'auto'],
+          rows: mediasTodasDimensoes.map((d) => [
+            d.dimensao,
+            {
+              text: d.nota.toLocaleString('pt-BR', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              }),
+              color: getPrintColor(d.nota),
+              bold: true,
+              alignment: 'center',
+            },
+          ]),
         })
 
         tables.push({
