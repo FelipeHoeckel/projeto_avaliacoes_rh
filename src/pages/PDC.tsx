@@ -38,7 +38,6 @@ import {
   BrainCircuit,
   Users,
   AlertCircle,
-  Search,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -77,12 +76,13 @@ export default function PDC() {
   const { user } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
-  const [selectedAvaliadores, setSelectedAvaliadores] = useState<string[]>([])
+  const [selectedAvaliador, setSelectedAvaliador] = useState<string>('')
   const [selectedColaboradores, setSelectedColaboradores] = useState<string[]>([])
-  const [filterSetor, setFilterSetor] = useState('all')
-  const [filterGestor, setFilterGestor] = useState('')
+  const [selectedSetores, setSelectedSetores] = useState<string[]>([])
+  const [filterGestor, setFilterGestor] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const [rawAvaliacoes, setRawAvaliacoes] = useState<any[]>([])
+  const [openAvaliador, setOpenAvaliador] = useState(false)
 
   useEffect(() => {
     async function loadInitialData() {
@@ -105,7 +105,7 @@ export default function PDC() {
             ? gestoresRes.data.find((g: any) => g.email === user.email)
             : null
           if (currentUserColab) {
-            setSelectedAvaliadores([currentUserColab.id])
+            setSelectedAvaliador(currentUserColab.id)
           }
         }
       } catch (error) {
@@ -116,7 +116,7 @@ export default function PDC() {
   }, [user])
 
   useEffect(() => {
-    if (selectedAvaliadores.length === 0) {
+    if (!selectedAvaliador) {
       setRawAvaliacoes([])
       return
     }
@@ -139,7 +139,7 @@ export default function PDC() {
               )
             )
           `)
-          .in('gestor_id', selectedAvaliadores)
+          .eq('gestor_id', selectedAvaliador)
 
         const { data: avData } = await query
         setRawAvaliacoes(avData || [])
@@ -152,7 +152,8 @@ export default function PDC() {
 
     fetchTeamData()
     setSelectedColaboradores([])
-  }, [selectedAvaliadores])
+    setSelectedSetores([])
+  }, [selectedAvaliador])
 
   const availableColaboradores = useMemo(() => {
     const map = new Map()
@@ -173,9 +174,9 @@ export default function PDC() {
       if (selectedColaboradores.length > 0 && !selectedColaboradores.includes(colab.id))
         return false
 
-      if (filterSetor !== 'all') {
+      if (selectedSetores.length > 0) {
         const activeSetor = colab.historico_setores?.find((s: any) => s.status === 'Ativo')
-        if (activeSetor?.setor_id !== filterSetor) return false
+        if (!activeSetor || !selectedSetores.includes(activeSetor.setor_id)) return false
       }
 
       if (filterGestor === 'yes' && !colab.eh_gestor) return false
@@ -183,7 +184,7 @@ export default function PDC() {
 
       return true
     })
-  }, [rawAvaliacoes, selectedColaboradores, filterSetor, filterGestor])
+  }, [rawAvaliacoes, selectedColaboradores, selectedSetores, filterGestor])
 
   const teamData = useMemo(() => {
     const membersMap = new Map()
@@ -356,7 +357,7 @@ export default function PDC() {
 
   const isEmpty = teamData.members.length === 0
   const hasCompletedEvals = teamData.evolution.length > 0
-  const isFilterValid = selectedAvaliadores.length > 0 && filterGestor !== ''
+  const isFilterValid = selectedAvaliador !== '' && filterGestor !== ''
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
@@ -371,25 +372,27 @@ export default function PDC() {
 
       <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Avaliador */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Avaliador <span className="text-red-500">*</span>
             </Label>
-            <Popover>
+            <Popover open={openAvaliador} onOpenChange={setOpenAvaliador}>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   role="combobox"
                   className={cn(
                     'w-full justify-between bg-background px-3 font-normal',
-                    selectedAvaliadores.length === 0 && 'text-muted-foreground',
+                    !selectedAvaliador && 'text-muted-foreground',
                   )}
                   disabled={gestores.length === 0}
                 >
                   <span className="truncate">
-                    {selectedAvaliadores.length > 0
-                      ? `${selectedAvaliadores.length} selecionado(s)`
-                      : 'Selecione Avaliador(es)'}
+                    {selectedAvaliador
+                      ? gestores.find((g) => g.id === selectedAvaliador)?.nome ||
+                        'Avaliador Selecionado'
+                      : 'Selecione Avaliador'}
                   </span>
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -405,17 +408,14 @@ export default function PDC() {
                           key={g.id}
                           value={`${g.nome} ${g.id}`}
                           onSelect={() => {
-                            setSelectedAvaliadores((prev) =>
-                              prev.includes(g.id)
-                                ? prev.filter((id) => id !== g.id)
-                                : [...prev, g.id],
-                            )
+                            setSelectedAvaliador(g.id)
+                            setOpenAvaliador(false)
                           }}
                         >
                           <Check
                             className={cn(
                               'mr-2 h-4 w-4',
-                              selectedAvaliadores.includes(g.id) ? 'opacity-100' : 'opacity-0',
+                              selectedAvaliador === g.id ? 'opacity-100' : 'opacity-0',
                             )}
                           />
                           {g.nome}
@@ -428,6 +428,7 @@ export default function PDC() {
             </Popover>
           </div>
 
+          {/* Perfil */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Perfil <span className="text-red-500">*</span>
@@ -443,6 +444,7 @@ export default function PDC() {
             </Select>
           </div>
 
+          {/* Colaborador */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Colaborador
@@ -456,6 +458,7 @@ export default function PDC() {
                     'w-full justify-between bg-background px-3 font-normal',
                     selectedColaboradores.length === 0 && 'text-muted-foreground',
                   )}
+                  disabled={!isFilterValid || availableColaboradores.length === 0}
                 >
                   <span className="truncate">
                     {selectedColaboradores.length > 0
@@ -515,39 +518,110 @@ export default function PDC() {
             </Popover>
           </div>
 
+          {/* Setor */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Setor
             </Label>
-            <Select value={filterSetor} onValueChange={setFilterSetor}>
-              <SelectTrigger className="bg-background">
-                <SelectValue placeholder="Todos os Setores" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os Setores</SelectItem>
-                {setores.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  className={cn(
+                    'w-full justify-between bg-background px-3 font-normal',
+                    selectedSetores.length === 0 && 'text-muted-foreground',
+                  )}
+                  disabled={!isFilterValid || setores.length === 0}
+                >
+                  <span className="truncate">
+                    {selectedSetores.length > 0
+                      ? `${selectedSetores.length} selecionado(s)`
+                      : 'Todos os Setores'}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[280px] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Buscar setor..." />
+                  <CommandList>
+                    <CommandEmpty>Nenhum setor encontrado.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="all_setores_reset"
+                        onSelect={() => {
+                          setSelectedSetores([])
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            'mr-2 h-4 w-4',
+                            selectedSetores.length === 0 ? 'opacity-100' : 'opacity-0',
+                          )}
+                        />
+                        Todos
+                      </CommandItem>
+                      {setores.map((s) => (
+                        <CommandItem
+                          key={s.id}
+                          value={`${s.nome} ${s.id}`}
+                          onSelect={() => {
+                            setSelectedSetores((prev) =>
+                              prev.includes(s.id)
+                                ? prev.filter((id) => id !== s.id)
+                                : [...prev, s.id],
+                            )
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              'mr-2 h-4 w-4',
+                              selectedSetores.includes(s.id) ? 'opacity-100' : 'opacity-0',
+                            )}
+                          />
+                          {s.nome}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 
-        {selectedAvaliadores.length > 0 && (
+        {(selectedColaboradores.length > 0 || selectedSetores.length > 0) && (
           <div className="flex flex-wrap gap-2 pt-2">
-            {selectedAvaliadores.map((id) => {
-              const g = gestores.find((x) => x.id === id)
-              return g ? (
+            {selectedColaboradores.map((id) => {
+              const c = availableColaboradores.find((x) => x.id === id)
+              return c ? (
                 <Badge
                   key={id}
                   variant="secondary"
                   className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
                 >
-                  {g.nome}
+                  {c.nome}
                   <button
-                    onClick={() => setSelectedAvaliadores((prev) => prev.filter((x) => x !== id))}
+                    onClick={() => setSelectedColaboradores((prev) => prev.filter((x) => x !== id))}
+                    className="ml-1 rounded-full hover:bg-muted p-0.5"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ) : null
+            })}
+            {selectedSetores.map((id) => {
+              const s = setores.find((x) => x.id === id)
+              return s ? (
+                <Badge
+                  key={`setor-${id}`}
+                  variant="secondary"
+                  className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
+                >
+                  Setor: {s.nome}
+                  <button
+                    onClick={() => setSelectedSetores((prev) => prev.filter((x) => x !== id))}
                     className="ml-1 rounded-full hover:bg-muted p-0.5"
                   >
                     <X className="h-3 w-3" />
@@ -564,7 +638,7 @@ export default function PDC() {
           <AlertCircle className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
           <CardTitle className="text-xl mb-2">Filtros Obrigatórios</CardTitle>
           <CardDescription>
-            Por favor, selecione ao menos um Avaliador e um Perfil para visualizar o painel.
+            Por favor, selecione o Avaliador e o Perfil para visualizar o painel.
           </CardDescription>
         </Card>
       ) : loading ? (
