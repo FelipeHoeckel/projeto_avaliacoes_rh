@@ -12,8 +12,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
+import { format } from 'date-fns'
+import { DateRange } from 'react-day-picker'
 import {
   Loader2,
   Target,
@@ -21,7 +25,7 @@ import {
   User,
   Briefcase,
   Building,
-  Calendar,
+  Calendar as CalendarIcon,
   Star,
   ShieldAlert,
   Download,
@@ -404,7 +408,7 @@ export default function PDI() {
   const [allAvaliacoes, setAllAvaliacoes] = useState<any[]>([])
   const [allRespostas, setAllRespostas] = useState<any[]>([])
   const [selectedAvaliador, setSelectedAvaliador] = useState<string>('all')
-  const [selectedCiclo, setSelectedCiclo] = useState<string>('all')
+  const [dateRange, setDateRange] = useState<DateRange | undefined>()
 
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('')
   const [loading, setLoading] = useState(false)
@@ -431,14 +435,14 @@ export default function PDI() {
       setAllAvaliacoes([])
       setAllRespostas([])
       setSelectedAvaliador('all')
-      setSelectedCiclo('all')
+      setDateRange(undefined)
       setSelectedAvaliacao('')
       return
     }
 
     setLoading(true)
     setSelectedAvaliador('all')
-    setSelectedCiclo('all')
+    setDateRange(undefined)
 
     const fetchData = async () => {
       try {
@@ -525,20 +529,37 @@ export default function PDI() {
   }, [selectedColab])
 
   const filteredAvaliacoes = useMemo(() => {
-    return allAvaliacoes.filter(
-      (av) =>
-        (selectedAvaliador === 'all' || av.gestor_id === selectedAvaliador) &&
-        (selectedCiclo === 'all' || av.ciclo === selectedCiclo),
-    )
-  }, [allAvaliacoes, selectedAvaliador, selectedCiclo])
+    return allAvaliacoes.filter((av) => {
+      const matchAvaliador = selectedAvaliador === 'all' || av.gestor_id === selectedAvaliador
 
-  const ciclosUnicos = useMemo(() => {
-    const map = new Set<string>()
-    allAvaliacoes.forEach((av) => {
-      if (av.ciclo) map.add(av.ciclo)
+      let matchDate = true
+      if (dateRange?.from) {
+        const avDate = new Date(av.data_vencimento || av.created_at)
+        if (av.data_vencimento && !av.data_vencimento.includes('T')) {
+          avDate.setMinutes(avDate.getMinutes() + avDate.getTimezoneOffset())
+        }
+        const avDateMidnight = new Date(avDate.getFullYear(), avDate.getMonth(), avDate.getDate())
+        const from = new Date(
+          dateRange.from.getFullYear(),
+          dateRange.from.getMonth(),
+          dateRange.from.getDate(),
+        )
+
+        if (dateRange.to) {
+          const to = new Date(
+            dateRange.to.getFullYear(),
+            dateRange.to.getMonth(),
+            dateRange.to.getDate(),
+          )
+          matchDate = avDateMidnight >= from && avDateMidnight <= to
+        } else {
+          matchDate = avDateMidnight >= from
+        }
+      }
+
+      return matchAvaliador && matchDate
     })
-    return Array.from(map).sort()
-  }, [allAvaliacoes])
+  }, [allAvaliacoes, selectedAvaliador, dateRange])
 
   const filteredConcluidas = useMemo(() => {
     return filteredAvaliacoes.filter((av) => av.status === 'Concluído')
@@ -840,19 +861,41 @@ export default function PDI() {
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto print:hidden">
           {selectedColab && (
             <>
-              <Select value={selectedCiclo} onValueChange={setSelectedCiclo}>
-                <SelectTrigger className="w-full sm:w-48">
-                  <SelectValue placeholder="Todos os Ciclos" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os Ciclos</SelectItem>
-                  {ciclosUnicos.map((ciclo) => (
-                    <SelectItem key={ciclo} value={ciclo}>
-                      {ciclo}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      'w-full sm:w-[260px] justify-start text-left font-normal bg-background',
+                      !dateRange && 'text-muted-foreground',
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dateRange?.from ? (
+                      dateRange.to ? (
+                        <>
+                          {format(dateRange.from, 'dd/MM/yyyy')} -{' '}
+                          {format(dateRange.to, 'dd/MM/yyyy')}
+                        </>
+                      ) : (
+                        format(dateRange.from, 'dd/MM/yyyy')
+                      )
+                    ) : (
+                      <span>Filtrar por período</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={dateRange?.from}
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    numberOfMonths={2}
+                  />
+                </PopoverContent>
+              </Popover>
               <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
                 <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Todos Avaliadores" />
@@ -934,7 +977,7 @@ export default function PDI() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4 pt-4 border-t w-full">
                     <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
-                      <Calendar className="w-5 h-5 text-primary/60 shrink-0" />
+                      <CalendarIcon className="w-5 h-5 text-primary/60 shrink-0" />
                       <div className="flex flex-col text-left">
                         <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
                           Data de Contrato
@@ -1002,18 +1045,17 @@ export default function PDI() {
                       </div>
                     )}
 
-                    {selectedCiclo !== 'all' && (
+                    {dateRange?.from && (
                       <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
-                        <Target className="w-5 h-5 text-primary shrink-0" />
+                        <CalendarIcon className="w-5 h-5 text-primary shrink-0" />
                         <div className="flex flex-col overflow-hidden text-left">
                           <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
-                            Ciclo Filtrado
+                            Período Filtrado
                           </span>
-                          <span
-                            className="text-sm font-bold text-foreground truncate"
-                            title={selectedCiclo}
-                          >
-                            {selectedCiclo}
+                          <span className="text-sm font-bold text-foreground truncate">
+                            {dateRange.to
+                              ? `${format(dateRange.from, 'dd/MM/yy')} - ${format(dateRange.to, 'dd/MM/yy')}`
+                              : format(dateRange.from, 'dd/MM/yy')}
                           </span>
                         </div>
                       </div>
