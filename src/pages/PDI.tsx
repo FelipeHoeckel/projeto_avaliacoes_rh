@@ -548,15 +548,20 @@ export default function PDI() {
             {colabDetails && (
               <Card className="overflow-hidden h-full flex flex-col xl:col-span-4 shadow-sm">
                 <CardContent className="p-6 flex flex-col h-full justify-center">
-                  <div className="flex flex-col items-center text-center space-y-4 mb-6">
-                    <Avatar className="h-20 w-20 border-4 border-primary/10 shadow-sm">
-                      <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">
+                  <div className="flex items-center gap-4 mb-6">
+                    <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
+                      <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
                         {colabNome.substring(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <div>
-                      <h3 className="text-xl font-bold text-foreground mb-2">{colabNome}</h3>
-                      <Badge variant={colabDetails.colab?.eh_gestor ? 'default' : 'secondary'}>
+                    <div className="flex flex-col items-start text-left">
+                      <h3 className="text-lg font-bold text-foreground mb-1 leading-tight line-clamp-2">
+                        {colabNome}
+                      </h3>
+                      <Badge
+                        variant={colabDetails.colab?.eh_gestor ? 'default' : 'secondary'}
+                        className="text-[10px] px-1.5 py-0"
+                      >
                         {colabDetails.colab?.eh_gestor ? 'Gestor' : 'Colaborador'}
                       </Badge>
                     </div>
@@ -629,14 +634,14 @@ export default function PDI() {
 
                 return (
                   <Card className="flex-none shadow-sm">
-                    <CardContent className="p-5 sm:p-6">
-                      <div className="flex flex-col gap-5">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                    <CardContent className="p-4">
+                      <div className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between mb-1">
+                          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Status dos PDIs
                           </h3>
                           <div className="flex items-baseline gap-1.5">
-                            <span className="text-3xl font-bold tabular-nums leading-none text-foreground">
+                            <span className="text-2xl font-bold tabular-nums leading-none text-foreground">
                               {total}
                             </span>
                             <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">
@@ -645,7 +650,7 @@ export default function PDI() {
                           </div>
                         </div>
 
-                        <div className="w-full h-8 bg-muted/20 rounded-md overflow-hidden flex ring-1 ring-border/50">
+                        <div className="w-full h-6 bg-muted/20 rounded-md overflow-hidden flex ring-1 ring-border/50">
                           {stats.concluidas > 0 && (
                             <div
                               style={{ width: `${pctConcluidas}%` }}
@@ -687,51 +692,51 @@ export default function PDI() {
                           )}
                         </div>
 
-                        <div className="grid grid-cols-3 gap-4 pt-1">
+                        <div className="grid grid-cols-3 gap-3">
                           <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <div className="w-2.5 h-2.5 rounded-sm bg-[#16a34a]" />
-                              <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <div className="w-2 h-2 rounded-sm bg-[#16a34a]" />
+                              <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Ativos
                               </span>
                             </div>
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-2xl font-bold tabular-nums">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-bold tabular-nums">
                                 {stats.concluidas}
                               </span>
-                              <span className="text-xs text-muted-foreground font-medium">
+                              <span className="text-[11px] text-muted-foreground font-medium">
                                 ({pctConcluidas.toFixed(0)}%)
                               </span>
                             </div>
                           </div>
                           <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <div className="w-2.5 h-2.5 rounded-sm bg-[#ffc107]" />
-                              <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <div className="w-2 h-2 rounded-sm bg-[#ffc107]" />
+                              <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Pendentes
                               </span>
                             </div>
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-2xl font-bold tabular-nums">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-bold tabular-nums">
                                 {pendentesNoPrazo}
                               </span>
-                              <span className="text-xs text-muted-foreground font-medium">
+                              <span className="text-[11px] text-muted-foreground font-medium">
                                 ({pctPendentes.toFixed(0)}%)
                               </span>
                             </div>
                           </div>
                           <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <div className="w-2.5 h-2.5 rounded-sm bg-[#ea5543]" />
-                              <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <div className="w-2 h-2 rounded-sm bg-[#ea5543]" />
+                              <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Atrasados
                               </span>
                             </div>
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-2xl font-bold tabular-nums text-[#ea5543]">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-bold tabular-nums text-[#ea5543]">
                                 {stats.atrasadas}
                               </span>
-                              <span className="text-xs text-[#ea5543]/80 font-medium">
+                              <span className="text-[11px] text-[#ea5543]/80 font-medium">
                                 ({pctAtrasadas.toFixed(0)}%)
                               </span>
                             </div>
@@ -743,16 +748,16 @@ export default function PDI() {
                 )
               })()}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
                 <Card className="flex flex-col shadow-sm">
-                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                      Média Performance
+                  <CardContent className="p-3 flex-1 flex flex-col justify-center items-center text-center">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                      Média Perf.
                     </p>
-                    <div className="flex items-center justify-center h-14 w-full">
+                    <div className="flex items-center justify-center h-10 w-full">
                       <p
                         className={cn(
-                          'text-4xl font-bold tracking-tight',
+                          'text-3xl font-bold tracking-tight',
                           getMediaColor(stats.mediaPerf),
                         )}
                       >
@@ -765,14 +770,14 @@ export default function PDI() {
                   </CardContent>
                 </Card>
                 <Card className="flex flex-col shadow-sm">
-                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                      Média Potencial
+                  <CardContent className="p-3 flex-1 flex flex-col justify-center items-center text-center">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                      Média Pot.
                     </p>
-                    <div className="flex items-center justify-center h-14 w-full">
+                    <div className="flex items-center justify-center h-10 w-full">
                       <p
                         className={cn(
-                          'text-4xl font-bold tracking-tight',
+                          'text-3xl font-bold tracking-tight',
                           getMediaColor(stats.mediaPot),
                         )}
                       >
@@ -785,14 +790,14 @@ export default function PDI() {
                   </CardContent>
                 </Card>
                 <Card className="flex flex-col shadow-sm border-primary/20">
-                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center bg-primary/5 rounded-xl">
-                    <p className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
+                  <CardContent className="p-3 flex-1 flex flex-col justify-center items-center text-center bg-primary/5 rounded-lg">
+                    <p className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1">
                       Média Geral
                     </p>
-                    <div className="flex items-center justify-center h-14 w-full">
+                    <div className="flex items-center justify-center h-10 w-full">
                       <p
                         className={cn(
-                          'text-4xl font-bold tracking-tight drop-shadow-sm',
+                          'text-3xl font-bold tracking-tight drop-shadow-sm',
                           getMediaColor(stats.mediaGeral),
                         )}
                       >
