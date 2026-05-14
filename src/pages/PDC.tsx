@@ -40,6 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import {
   Command,
   CommandEmpty,
@@ -983,6 +984,90 @@ export default function PDC() {
         <div className="space-y-6 animate-fade-in mt-0">
           {hasCompletedEvals ? (
             <>
+              {/* Horizontal Scrollable Collaborators */}
+              <section className="bg-card text-card-foreground p-4 rounded-lg border shadow-sm space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-primary" />
+                    Filtrar por Colaborador
+                  </h3>
+                  {selectedColaboradores.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setSelectedColaboradores([])}
+                    >
+                      Limpar Filtro
+                    </Button>
+                  )}
+                </div>
+                <ScrollArea className="w-full whitespace-nowrap">
+                  <div className="flex w-max space-x-3 pb-4 pt-1 px-1">
+                    {availableColaboradores.map((colab: any) => {
+                      const isSelected = selectedColaboradores.includes(colab.id)
+                      const hasAnySelection = selectedColaboradores.length > 0
+
+                      return (
+                        <div
+                          key={`horizontal-${colab.id}`}
+                          className={cn(
+                            'group flex flex-col items-center gap-2 cursor-pointer transition-all duration-300 rounded-xl p-2 min-w-[80px]',
+                            isSelected
+                              ? 'bg-background shadow-sm ring-1 ring-border scale-105'
+                              : 'hover:bg-muted/50 hover:scale-105',
+                            hasAnySelection && !isSelected
+                              ? 'opacity-50 grayscale hover:grayscale-0 hover:opacity-100'
+                              : '',
+                          )}
+                          onClick={() => toggleColaborador(colab.id)}
+                        >
+                          <div className="relative">
+                            <Avatar
+                              className={cn(
+                                'h-14 w-14 border-2 transition-all duration-300',
+                                isSelected ? 'shadow-md' : '',
+                              )}
+                              style={{ borderColor: isSelected ? colab.color : 'transparent' }}
+                            >
+                              <AvatarFallback
+                                className={cn(
+                                  'font-bold text-lg',
+                                  isSelected ? 'bg-background' : 'bg-muted',
+                                )}
+                                style={{ color: colab.color }}
+                              >
+                                {colab.nome.substring(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            {isSelected && (
+                              <div
+                                className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center text-background"
+                                style={{ backgroundColor: colab.color }}
+                              >
+                                <Check className="h-3 w-3" />
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            className={cn(
+                              'text-xs font-medium text-center truncate w-full max-w-[80px] transition-colors',
+                              isSelected
+                                ? 'text-foreground'
+                                : 'text-muted-foreground group-hover:text-foreground',
+                            )}
+                            title={colab.nome}
+                          >
+                            {colab.nome.split(' ')[0]}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <ScrollBar orientation="horizontal" className="h-2" />
+                </ScrollArea>
+              </section>
+
               {/* Rankings Section */}
               <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <RankingList
@@ -1089,6 +1174,7 @@ export default function PDC() {
                         <Scatter
                           name="Colaboradores"
                           data={nineBoxData}
+                          isAnimationActive={false}
                           shape={<CustomScatterShape highlightedColab={highlightedColab} />}
                           onMouseEnter={(data: any) =>
                             setHighlightedColab(data?.id || data?.payload?.id)
@@ -1138,6 +1224,7 @@ export default function PDC() {
                               fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
                               strokeOpacity={isFaded ? 0.1 : 1}
                               strokeWidth={isHighlighted ? 3 : 2}
+                              isAnimationActive={false}
                               style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
                               onMouseEnter={() => {
                                 setHighlightedColab(m.id)
