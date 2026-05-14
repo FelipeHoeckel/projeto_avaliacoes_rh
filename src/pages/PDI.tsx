@@ -330,21 +330,31 @@ export default function PDI() {
         data: { session },
       } = await supabase.auth.getSession()
 
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pdf`,
-        {
+      let response
+      try {
+        response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pdf`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session?.access_token}`,
           },
           body: JSON.stringify(payload),
-        },
-      )
+        })
+      } catch (err: any) {
+        console.error('Fetch error:', err)
+        throw new Error(
+          'Falha de conexão com o servidor. O serviço pode estar temporariamente indisponível (CORS ou Timeout).',
+        )
+      }
 
       if (!response.ok) {
-        const errData = await response.json().catch(() => ({}))
-        throw new Error(errData.error || 'Falha ao gerar o PDF.')
+        let errData: any = {}
+        try {
+          errData = await response.json()
+        } catch (e) {
+          errData = { error: `Erro de servidor (${response.status}).` }
+        }
+        throw new Error(errData.error || `Falha ao gerar o PDF (${response.status}).`)
       }
 
       const blob = await response.blob()

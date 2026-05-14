@@ -1,9 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import { createRequire } from 'node:module'
-
-const require = createRequire(import.meta.url)
-// Safely load pdfmake via CommonJS compatibility for Deno
-const PdfPrinter = require('npm:pdfmake@0.2.12')
+import PdfPrinterModule from 'npm:pdfmake@0.2.15'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,8 +14,15 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const PdfPrinter =
+      typeof PdfPrinterModule === 'function'
+        ? PdfPrinterModule
+        : (PdfPrinterModule as any).default || (PdfPrinterModule as any).PdfPrinter
+
     if (typeof PdfPrinter !== 'function') {
-      throw new Error(`PDF library initialization failed: PdfPrinter is not a constructor.`)
+      throw new Error(
+        `PDF library initialization failed: PdfPrinter is not a constructor. Type found: ${typeof PdfPrinter}`,
+      )
     }
 
     const { title, info, tables } = await req.json()
