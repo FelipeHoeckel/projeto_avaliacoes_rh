@@ -135,7 +135,7 @@ const RadarLegend = ({
   if (!members || members.length === 0) return null
 
   return (
-    <div className="flex flex-wrap justify-center gap-2 mb-4 pb-4 border-b border-border/50 min-h-[60px] items-start">
+    <div className="flex flex-wrap justify-center gap-2 mt-4 pt-4 border-t border-border/50 min-h-[60px] items-center">
       {members.map((member: any, index: number) => {
         const isHighlighted = highlightedColab === member.id
         const isFaded = highlightedColab !== null && highlightedColab !== member.id
@@ -1331,7 +1331,46 @@ export default function PDC() {
                     </CardTitle>
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
-                  <CardContent className="flex-1 flex flex-col justify-center">
+                  <CardContent className="flex-1 flex flex-col justify-between">
+                    <div className="h-[400px] w-full shrink-0">
+                      <ChartContainer config={radarConfig} className="h-full w-full aspect-auto">
+                        <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
+                          <PolarGrid />
+                          <PolarAngleAxis
+                            dataKey="subject"
+                            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                          />
+                          <PolarRadiusAxis angle={30} domain={[0, 10]} />
+                          {teamData.members.map((m: any) => {
+                            const isHighlighted = highlightedColab === m.id
+                            const isFaded = highlightedColab !== null && highlightedColab !== m.id
+                            return (
+                              <Radar
+                                key={m.id}
+                                name={m.nome}
+                                dataKey={m.id}
+                                stroke={m.color}
+                                fill={m.color}
+                                fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
+                                strokeOpacity={isFaded ? 0.1 : 1}
+                                strokeWidth={isHighlighted ? 3 : 2}
+                                isAnimationActive={false}
+                                style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
+                                onMouseEnter={() => {
+                                  setHighlightedColab(m.id)
+                                  setRadarHoveredColab(m.id)
+                                }}
+                                onMouseLeave={() => {
+                                  setHighlightedColab(null)
+                                  setRadarHoveredColab(null)
+                                }}
+                                onClick={() => toggleColaborador(m.id)}
+                              />
+                            )
+                          })}
+                        </RadarChart>
+                      </ChartContainer>
+                    </div>
                     <RadarLegend
                       members={teamData.members}
                       highlightedColab={highlightedColab}
@@ -1341,49 +1380,8 @@ export default function PDC() {
                       }}
                       toggleColaborador={toggleColaborador}
                     />
-                    <ChartContainer
-                      config={radarConfig}
-                      className="min-h-[400px] w-full aspect-auto"
-                    >
-                      <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
-                        <PolarGrid />
-                        <PolarAngleAxis
-                          dataKey="subject"
-                          tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                        />
-                        <PolarRadiusAxis angle={30} domain={[0, 10]} />
-                        {teamData.members.map((m: any) => {
-                          const isHighlighted = highlightedColab === m.id
-                          const isFaded = highlightedColab !== null && highlightedColab !== m.id
-                          return (
-                            <Radar
-                              key={m.id}
-                              name={m.nome}
-                              dataKey={m.id}
-                              stroke={m.color}
-                              fill={m.color}
-                              fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
-                              strokeOpacity={isFaded ? 0.1 : 1}
-                              strokeWidth={isHighlighted ? 3 : 2}
-                              isAnimationActive={false}
-                              style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
-                              onMouseEnter={() => {
-                                setHighlightedColab(m.id)
-                                setRadarHoveredColab(m.id)
-                              }}
-                              onMouseLeave={() => {
-                                setHighlightedColab(null)
-                                setRadarHoveredColab(null)
-                              }}
-                              onClick={() => toggleColaborador(m.id)}
-                            />
-                          )
-                        })}
-                      </RadarChart>
-                    </ChartContainer>
                   </CardContent>
                 </Card>
-
                 {/* New Aggregates */}
                 <div className="flex flex-col gap-6 h-full">
                   {/* Média por Dimensões */}
