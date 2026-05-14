@@ -547,56 +547,61 @@ export default function PDI() {
           <div className="grid grid-cols-1 xl:grid-cols-10 gap-6 mb-6">
             {colabDetails && (
               <Card className="overflow-hidden h-full flex flex-col xl:col-span-4 shadow-sm">
-                <CardContent className="p-6 flex flex-col gap-6 items-center sm:items-start sm:flex-row h-full">
-                  <Avatar className="h-16 w-16 border-2 border-primary/20 shadow-sm shrink-0">
-                    <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
-                      {colabNome.substring(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-
-                  <div className="flex-1 flex flex-col w-full text-center sm:text-left space-y-4">
+                <CardContent className="p-6 flex flex-col h-full justify-center">
+                  <div className="flex flex-col items-center text-center space-y-4 mb-6">
+                    <Avatar className="h-20 w-20 border-4 border-primary/10 shadow-sm">
+                      <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">
+                        {colabNome.substring(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
                     <div>
-                      <h3 className="text-lg font-bold text-foreground">{colabNome}</h3>
-                      <p className="text-sm text-muted-foreground flex items-center justify-center sm:justify-start gap-1.5 mt-1">
-                        <ShieldAlert className="w-3.5 h-3.5" />
-                        Gestor:{' '}
-                        <span className="font-medium text-foreground">
-                          {colabDetails.colab?.eh_gestor ? 'Sim' : 'Não'}
+                      <h3 className="text-xl font-bold text-foreground mb-2">{colabNome}</h3>
+                      <Badge variant={colabDetails.colab?.eh_gestor ? 'default' : 'secondary'}>
+                        {colabDetails.colab?.eh_gestor ? 'Gestor' : 'Colaborador'}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4 pt-4 border-t w-full">
+                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                      <Building className="w-5 h-5 text-primary/60 shrink-0" />
+                      <div className="flex flex-col overflow-hidden text-left">
+                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                          Setor
                         </span>
-                      </p>
+                        <span
+                          className="text-sm font-medium text-foreground truncate"
+                          title={setorNome}
+                        >
+                          {setorNome}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="space-y-3 pt-3 border-t">
-                      <div className="flex items-start justify-center sm:justify-start gap-3 text-sm">
-                        <Building className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
-                        <div className="flex flex-col">
-                          <span className="text-muted-foreground text-xs uppercase tracking-wider font-medium">
-                            Setor
-                          </span>
-                          <span className="font-medium text-foreground">{setorNome}</span>
-                        </div>
+                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                      <Briefcase className="w-5 h-5 text-primary/60 shrink-0" />
+                      <div className="flex flex-col overflow-hidden text-left">
+                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                          Cargo
+                        </span>
+                        <span
+                          className="text-sm font-medium text-foreground truncate"
+                          title={cargoNome}
+                        >
+                          {cargoNome}
+                        </span>
                       </div>
+                    </div>
 
-                      <div className="flex items-start justify-center sm:justify-start gap-3 text-sm">
-                        <Briefcase className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
-                        <div className="flex flex-col">
-                          <span className="text-muted-foreground text-xs uppercase tracking-wider font-medium">
-                            Cargo
-                          </span>
-                          <span className="font-medium text-foreground">{cargoNome}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start justify-center sm:justify-start gap-3 text-sm">
-                        <Calendar className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
-                        <div className="flex flex-col">
-                          <span className="text-muted-foreground text-xs uppercase tracking-wider font-medium">
-                            Contrato
-                          </span>
-                          <span className="font-medium text-foreground">
-                            {formatDate(colabDetails.contrato?.data_contratacao)}
-                          </span>
-                        </div>
+                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
+                      <Calendar className="w-5 h-5 text-primary/60 shrink-0" />
+                      <div className="flex flex-col text-left">
+                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                          Data de Contrato
+                        </span>
+                        <span className="text-sm font-medium text-foreground">
+                          {formatDate(colabDetails.contrato?.data_contratacao)}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -611,7 +616,6 @@ export default function PDI() {
                 const pctConcluidas = total > 0 ? (stats.concluidas / total) * 100 : 0
                 const pctPendentes = total > 0 ? (pendentesNoPrazo / total) * 100 : 0
                 const pctAtrasadas = total > 0 ? (stats.atrasadas / total) * 100 : 0
-                const corAtrasado = stats.atrasadas > 1 ? 'bg-[#ea5543]' : 'bg-orange-400'
 
                 return (
                   <Card className="flex-none shadow-sm">
@@ -631,78 +635,96 @@ export default function PDI() {
                           </div>
                         </div>
 
-                        <div className="w-full h-4 bg-muted/40 rounded-full overflow-hidden flex ring-1 ring-border/50">
+                        <div className="w-full h-8 bg-muted/20 rounded-md overflow-hidden flex ring-1 ring-border/50">
                           {stats.concluidas > 0 && (
                             <div
                               style={{ width: `${pctConcluidas}%` }}
-                              className="bg-[#16a34a] h-full hover:brightness-110 transition-all cursor-default"
+                              className="bg-[#16a34a] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
                               title={`Ativos: ${stats.concluidas}`}
-                            />
+                            >
+                              {pctConcluidas >= 10 && (
+                                <span className="text-xs font-bold text-white drop-shadow-sm">
+                                  {pctConcluidas.toFixed(0)}%
+                                </span>
+                              )}
+                            </div>
                           )}
                           {pendentesNoPrazo > 0 && (
                             <div
                               style={{ width: `${pctPendentes}%` }}
-                              className="bg-[#ffc107] h-full hover:brightness-110 transition-all cursor-default"
+                              className="bg-[#ffc107] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
                               title={`Pendentes: ${pendentesNoPrazo}`}
-                            />
+                            >
+                              {pctPendentes >= 10 && (
+                                <span className="text-xs font-bold text-black drop-shadow-sm">
+                                  {pctPendentes.toFixed(0)}%
+                                </span>
+                              )}
+                            </div>
                           )}
                           {stats.atrasadas > 0 && (
                             <div
                               style={{ width: `${pctAtrasadas}%` }}
-                              className={cn(
-                                'h-full hover:brightness-110 transition-all cursor-default',
-                                corAtrasado,
-                              )}
+                              className="bg-[#ea5543] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
                               title={`Atrasados: ${stats.atrasadas}`}
-                            />
+                            >
+                              {pctAtrasadas >= 10 && (
+                                <span className="text-xs font-bold text-white drop-shadow-sm">
+                                  {pctAtrasadas.toFixed(0)}%
+                                </span>
+                              )}
+                            </div>
                           )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-4 pt-1">
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1.5 mb-1">
-                              <div className="w-2.5 h-2.5 rounded-sm bg-[#16a34a] ring-2 ring-[#16a34a]/20" />
+                              <div className="w-2.5 h-2.5 rounded-sm bg-[#16a34a]" />
                               <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Ativos
                               </span>
                             </div>
-                            <span className="text-2xl font-bold tabular-nums">
-                              {stats.concluidas}
-                            </span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-2xl font-bold tabular-nums">
+                                {stats.concluidas}
+                              </span>
+                              <span className="text-xs text-muted-foreground font-medium">
+                                ({pctConcluidas.toFixed(0)}%)
+                              </span>
+                            </div>
                           </div>
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1.5 mb-1">
-                              <div className="w-2.5 h-2.5 rounded-sm bg-[#ffc107] ring-2 ring-[#ffc107]/20" />
+                              <div className="w-2.5 h-2.5 rounded-sm bg-[#ffc107]" />
                               <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Pendentes
                               </span>
                             </div>
-                            <span className="text-2xl font-bold tabular-nums">
-                              {pendentesNoPrazo}
-                            </span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-2xl font-bold tabular-nums">
+                                {pendentesNoPrazo}
+                              </span>
+                              <span className="text-xs text-muted-foreground font-medium">
+                                ({pctPendentes.toFixed(0)}%)
+                              </span>
+                            </div>
                           </div>
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1.5 mb-1">
-                              <div
-                                className={cn(
-                                  'w-2.5 h-2.5 rounded-sm ring-2',
-                                  stats.atrasadas > 1
-                                    ? 'bg-[#ea5543] ring-[#ea5543]/20'
-                                    : 'bg-orange-400 ring-orange-400/20',
-                                )}
-                              />
+                              <div className="w-2.5 h-2.5 rounded-sm bg-[#ea5543]" />
                               <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
                                 Atrasados
                               </span>
                             </div>
-                            <span
-                              className={cn(
-                                'text-2xl font-bold tabular-nums',
-                                stats.atrasadas > 1 ? 'text-[#ea5543]' : '',
-                              )}
-                            >
-                              {stats.atrasadas}
-                            </span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-2xl font-bold tabular-nums text-[#ea5543]">
+                                {stats.atrasadas}
+                              </span>
+                              <span className="text-xs text-[#ea5543]/80 font-medium">
+                                ({pctAtrasadas.toFixed(0)}%)
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
