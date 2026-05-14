@@ -459,6 +459,13 @@ export default function PDI() {
     : colabDetails?.cargo?.descritivos_funcao
   const cargoNome = cargoObj?.nome || '-'
 
+  const getMediaColor = (val: number) => {
+    if (!val) return 'text-foreground'
+    if (val >= 6) return 'text-[#16a34a]'
+    if (val >= 4) return 'text-[#ffc107]'
+    return 'text-[#ea5543]'
+  }
+
   const CustomScatterTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload
@@ -554,138 +561,151 @@ export default function PDI() {
         </div>
       ) : (
         <>
-          {colabDetails && (
-            <Card className="mb-6 overflow-hidden">
-              <CardContent className="p-0">
-                <div className="bg-gradient-to-r from-primary/10 to-transparent p-6 border-b border-border/50">
-                  <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-                    <Avatar className="h-20 w-20 border-2 border-primary/20 shadow-sm">
-                      <AvatarFallback className="text-2xl font-bold bg-background text-primary">
-                        {colabNome.substring(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+            {colabDetails && (
+              <Card className="overflow-hidden h-full flex flex-col">
+                <CardContent className="p-0 flex-1 flex flex-col">
+                  <div className="bg-gradient-to-r from-primary/10 to-transparent p-6 border-b border-border/50 flex-1 flex flex-col justify-center">
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                      <Avatar className="h-20 w-20 border-2 border-primary/20 shadow-sm shrink-0">
+                        <AvatarFallback className="text-2xl font-bold bg-background text-primary">
+                          {colabNome.substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
 
-                    <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-6 w-full">
-                      <div>
-                        <h3 className="text-lg font-bold text-foreground mb-2 flex items-center gap-2">
-                          <User className="w-4 h-4 text-primary" />
-                          {colabNome}
-                        </h3>
-                        <div className="space-y-1.5 text-sm text-muted-foreground">
-                          <p className="flex items-center gap-2">
-                            <ShieldAlert className="w-3.5 h-3.5" />
+                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 w-full">
+                        <div className="col-span-1 sm:col-span-2 text-center sm:text-left">
+                          <h3 className="text-lg font-bold text-foreground mb-2 flex items-center justify-center sm:justify-start gap-2">
+                            <User className="w-4 h-4 text-primary" />
+                            {colabNome}
+                          </h3>
+                        </div>
+
+                        <div className="space-y-1.5 text-sm text-muted-foreground text-center sm:text-left">
+                          <p className="flex items-center justify-center sm:justify-start gap-2">
+                            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                             Gestor:{' '}
                             <span className="font-medium text-foreground">
                               {colabDetails.colab?.eh_gestor ? 'Sim' : 'Não'}
                             </span>
                           </p>
-                          <p className="flex items-center gap-2">
-                            <Star className="w-3.5 h-3.5 text-yellow-500" />
+                          <p className="flex items-center justify-center sm:justify-start gap-2">
+                            <Star className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
                             Avaliador Resp.:{' '}
                             <span className="font-medium text-foreground">{avaliadorResp}</span>
                           </p>
                         </div>
-                      </div>
 
-                      <div className="space-y-1.5 text-sm text-muted-foreground mt-1 md:mt-0">
-                        <div className="flex items-start gap-2">
-                          <Building className="w-3.5 h-3.5 mt-0.5" />
-                          <div className="flex flex-col">
-                            <span>
-                              Setor:{' '}
-                              <span className="font-medium text-foreground">{setorNome}</span>
-                            </span>
-                            <span className="text-xs mt-0.5">
-                              Desde: {formatDate(colabDetails.setor?.data_ingresso)}
-                            </span>
+                        <div className="space-y-1.5 text-sm text-muted-foreground text-center sm:text-left">
+                          <div className="flex items-start justify-center sm:justify-start gap-2">
+                            <Building className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                            <div className="flex flex-col">
+                              <span>
+                                Setor:{' '}
+                                <span className="font-medium text-foreground">{setorNome}</span>
+                              </span>
+                              <span className="text-xs mt-0.5">
+                                Desde: {formatDate(colabDetails.setor?.data_ingresso)}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="space-y-1.5 text-sm text-muted-foreground mt-1 md:mt-0">
-                        <div className="flex items-start gap-2">
-                          <Briefcase className="w-3.5 h-3.5 mt-0.5" />
-                          <div className="flex flex-col">
-                            <span>
-                              Cargo:{' '}
-                              <span className="font-medium text-foreground">{cargoNome}</span>
-                            </span>
-                            <span className="text-xs mt-0.5">
-                              Desde: {formatDate(colabDetails.cargo?.data_ingresso)}
-                            </span>
+                        <div className="space-y-1.5 text-sm text-muted-foreground text-center sm:text-left">
+                          <div className="flex items-start justify-center sm:justify-start gap-2">
+                            <Briefcase className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                            <div className="flex flex-col">
+                              <span>
+                                Cargo:{' '}
+                                <span className="font-medium text-foreground">{cargoNome}</span>
+                              </span>
+                              <span className="text-xs mt-0.5">
+                                Desde: {formatDate(colabDetails.cargo?.data_ingresso)}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                        <p className="flex items-center gap-2 mt-2!">
-                          <Calendar className="w-3.5 h-3.5" />
-                          <span>
-                            Contrato desde:{' '}
-                            <span className="font-medium text-foreground">
-                              {formatDate(colabDetails.contrato?.data_contratacao)}
+
+                        <div className="space-y-1.5 text-sm text-muted-foreground text-center sm:text-left">
+                          <p className="flex items-center justify-center sm:justify-start gap-2 mt-2!">
+                            <Calendar className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Contrato:{' '}
+                              <span className="font-medium text-foreground">
+                                {formatDate(colabDetails.contrato?.data_contratacao)}
+                              </span>
                             </span>
-                          </span>
-                        </p>
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+                </CardContent>
+              </Card>
+            )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">
-                  PDIs Ativos (Concluídas)
-                </p>
-                <p className="text-3xl font-bold text-foreground">{stats.concluidas}</p>
-              </CardContent>
-            </Card>
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Pendentes</p>
-                <p className="text-3xl font-bold text-foreground">{stats.pendentes}</p>
-              </CardContent>
-            </Card>
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Atrasados</p>
-                <p className="text-3xl font-bold text-[#ea5543]">{stats.atrasadas}</p>
-              </CardContent>
-            </Card>
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">Média Performance</p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.mediaPerf.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">Média Potencial</p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.mediaPot.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="flex flex-col">
-              <CardContent className="p-6 flex-1 flex flex-col justify-center">
-                <p className="text-sm font-medium text-muted-foreground mb-1">Média Geral</p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.mediaGeral.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </p>
-              </CardContent>
-            </Card>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 h-full">
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Ativos</p>
+                  <p className="text-3xl font-bold text-foreground">{stats.concluidas}</p>
+                </CardContent>
+              </Card>
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Pendentes</p>
+                  <p className="text-3xl font-bold text-foreground">{stats.pendentes}</p>
+                </CardContent>
+              </Card>
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Atrasados</p>
+                  <p
+                    className={cn(
+                      'text-3xl font-bold',
+                      stats.atrasadas > 1 ? 'text-[#ea5543]' : 'text-foreground',
+                    )}
+                  >
+                    {stats.atrasadas}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">
+                    Média Performance
+                  </p>
+                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaPerf))}>
+                    {stats.mediaPerf.toLocaleString('pt-BR', {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 2,
+                    })}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Média Potencial</p>
+                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaPot))}>
+                    {stats.mediaPot.toLocaleString('pt-BR', {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 2,
+                    })}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="flex flex-col">
+                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Média Geral</p>
+                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaGeral))}>
+                    {stats.mediaGeral.toLocaleString('pt-BR', {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 2,
+                    })}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
           {processedData && processedData.length > 0 ? (
