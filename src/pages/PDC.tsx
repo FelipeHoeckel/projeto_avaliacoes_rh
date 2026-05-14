@@ -271,9 +271,14 @@ const RankingList = ({
     .filter((d) => d.nome.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b[dataKey] - a[dataKey])
 
+  const average = useMemo(() => {
+    if (data.length === 0) return 0
+    return data.reduce((acc, item) => acc + item[dataKey], 0) / data.length
+  }, [data, dataKey])
+
   return (
-    <Card className="flex flex-col h-[450px] shadow-sm">
-      <CardHeader className="pb-3">
+    <Card className="flex flex-col h-[480px] shadow-sm">
+      <CardHeader className="pb-3 shrink-0">
         <CardTitle className="text-base flex items-center gap-2">
           <Icon className="h-4 w-4" style={{ color: colorClass }} />
           {title}
@@ -285,60 +290,92 @@ const RankingList = ({
           className="h-8 text-sm mt-2"
         />
       </CardHeader>
-      <CardContent className="flex-1 overflow-y-auto pr-2 space-y-2">
-        {filtered.length === 0 ? (
-          <div className="text-center text-sm text-muted-foreground mt-10">
-            Nenhum colaborador encontrado
-          </div>
-        ) : (
-          filtered.map((item, idx) => (
-            <div
-              key={item.id}
-              className={cn(
-                'flex items-center gap-3 p-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors hover:bg-muted/50',
-                highlightedColab === item.id ? 'bg-muted ring-1 ring-border shadow-sm' : '',
-                highlightedColab !== null && highlightedColab !== item.id
-                  ? 'opacity-40 grayscale'
-                  : 'opacity-100',
-              )}
-              onMouseEnter={() => setHighlightedColab(item.id)}
-              onMouseLeave={() => setHighlightedColab(null)}
-              onClick={() => toggleColaborador(item.id)}
-            >
-              <div className="w-5 text-right font-bold text-muted-foreground text-xs">
-                {idx + 1}º
+      <CardContent className="flex-1 overflow-hidden flex flex-col gap-3 pb-4">
+        {data.length > 0 && (
+          <div className="bg-muted/40 p-2.5 rounded-md border border-border/50 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-5 flex justify-center">
+                <Target className="h-4 w-4 text-muted-foreground" />
               </div>
-              <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
-                <AvatarFallback
-                  className="text-[10px] bg-background font-bold"
-                  style={{ color: item.color }}
-                >
-                  {item.nome.substring(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
               <div className="flex-1 overflow-hidden">
-                <div className="text-sm font-medium truncate select-none" title={item.nome}>
-                  {item.nome}
+                <div className="text-xs font-semibold text-muted-foreground mb-1">
+                  Média da Equipe
                 </div>
-                <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-all duration-500 opacity-75"
                     style={{
-                      width: `${(item[dataKey] / 10) * 100}%`,
+                      width: `${(average / 10) * 100}%`,
                       backgroundColor: colorClass,
                     }}
                   />
                 </div>
               </div>
               <div
-                className="font-bold text-sm tabular-nums w-8 text-right"
+                className="font-bold text-sm tabular-nums w-8 text-right opacity-80"
                 style={{ color: colorClass }}
               >
-                {item[dataKey].toFixed(1)}
+                {average.toFixed(1)}
               </div>
             </div>
-          ))
+          </div>
         )}
+
+        <div className="flex-1 overflow-y-auto pr-2 space-y-2">
+          {filtered.length === 0 ? (
+            <div className="text-center text-sm text-muted-foreground mt-10">
+              Nenhum colaborador encontrado
+            </div>
+          ) : (
+            filtered.map((item, idx) => (
+              <div
+                key={item.id}
+                className={cn(
+                  'flex items-center gap-3 p-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors hover:bg-muted/50',
+                  highlightedColab === item.id ? 'bg-muted ring-1 ring-border shadow-sm' : '',
+                  highlightedColab !== null && highlightedColab !== item.id
+                    ? 'opacity-40 grayscale'
+                    : 'opacity-100',
+                )}
+                onMouseEnter={() => setHighlightedColab(item.id)}
+                onMouseLeave={() => setHighlightedColab(null)}
+                onClick={() => toggleColaborador(item.id)}
+              >
+                <div className="w-5 text-right font-bold text-muted-foreground text-xs">
+                  {idx + 1}º
+                </div>
+                <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
+                  <AvatarFallback
+                    className="text-[10px] bg-background font-bold"
+                    style={{ color: item.color }}
+                  >
+                    {item.nome.substring(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 overflow-hidden">
+                  <div className="text-sm font-medium truncate select-none" title={item.nome}>
+                    {item.nome}
+                  </div>
+                  <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${(item[dataKey] / 10) * 100}%`,
+                        backgroundColor: colorClass,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div
+                  className="font-bold text-sm tabular-nums w-8 text-right"
+                  style={{ color: colorClass }}
+                >
+                  {item[dataKey].toFixed(1)}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </CardContent>
     </Card>
   )
@@ -1012,7 +1049,7 @@ export default function PDC() {
                         <div
                           key={`horizontal-${colab.id}`}
                           className={cn(
-                            'group flex flex-col items-center gap-2 cursor-pointer transition-all duration-300 rounded-xl p-2 min-w-[100px]',
+                            'group flex flex-col items-center gap-2 cursor-pointer transition-all duration-300 rounded-xl p-2 min-w-[110px] max-w-[140px]',
                             isSelected
                               ? 'bg-background shadow-sm ring-1 ring-border scale-105'
                               : 'hover:bg-muted/50 hover:scale-105',
@@ -1051,7 +1088,7 @@ export default function PDC() {
                           </div>
                           <span
                             className={cn(
-                              'text-xs font-medium text-center truncate w-full max-w-[120px] transition-colors',
+                              'text-xs font-medium text-center line-clamp-2 w-full transition-colors leading-tight',
                               isSelected
                                 ? 'text-foreground'
                                 : 'text-muted-foreground group-hover:text-foreground',
