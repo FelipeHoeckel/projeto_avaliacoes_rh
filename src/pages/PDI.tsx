@@ -393,11 +393,15 @@ export default function PDI() {
       processedData.forEach((d) => {
         sumPerf += d.performance
       })
-      const mediaGeral = (sumPerf / processedData.length).toFixed(1)
+      const media = sumPerf / processedData.length
+      const mediaGeral = media.toLocaleString('pt-BR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 2,
+      })
       return { concluidas, pendentes, atrasadas, mediaGeral }
     }
 
-    return { concluidas, pendentes, atrasadas, mediaGeral: '0.0' }
+    return { concluidas, pendentes, atrasadas, mediaGeral: '0,0' }
   }, [filteredAvaliacoes, processedData])
 
   const currentEvalData =
@@ -422,13 +426,29 @@ export default function PDI() {
     ? colabDetails?.setor?.setores[0]
     : colabDetails?.setor?.setores
   const gestorObj = Array.isArray(setorObj?.gestor) ? setorObj?.gestor[0] : setorObj?.gestor
-  const avaliadorResp = gestorObj?.nome || 'Não definido'
+
+  let avaliadorResp = 'Não definido'
+  if (allAvaliacoes && allAvaliacoes.length > 0) {
+    const avsComGestor = allAvaliacoes.filter((av) => av.gestor_id)
+    if (avsComGestor.length > 0) {
+      const lastAv = avsComGestor[avsComGestor.length - 1]
+      const g = Array.isArray(lastAv.gestor) ? lastAv.gestor[0] : lastAv.gestor
+      if (g && g.nome) avaliadorResp = g.nome
+    }
+  }
+  if (
+    avaliadorResp === 'Não definido' &&
+    gestorObj?.nome &&
+    gestorObj?.nome !== colabDetails?.colab?.nome
+  ) {
+    avaliadorResp = gestorObj.nome
+  }
+
   const setorNome = setorObj?.nome || '-'
   const cargoObj = Array.isArray(colabDetails?.cargo?.descritivos_funcao)
     ? colabDetails?.cargo?.descritivos_funcao[0]
     : colabDetails?.cargo?.descritivos_funcao
   const cargoNome = cargoObj?.nome || '-'
-  const cargoCbo = cargoObj?.cbo || ''
 
   const CustomScatterTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -484,7 +504,7 @@ export default function PDI() {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-          {evaluators.length > 0 && selectedColab && (
+          {selectedColab && (
             <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
               <SelectTrigger className="w-full sm:w-52">
                 <SelectValue placeholder="Todos Avaliadores" />
@@ -579,9 +599,7 @@ export default function PDI() {
                           <div className="flex flex-col">
                             <span>
                               Cargo:{' '}
-                              <span className="font-medium text-foreground">
-                                {cargoNome} {cargoCbo ? `(CBO: ${cargoCbo})` : ''}
-                              </span>
+                              <span className="font-medium text-foreground">{cargoNome}</span>
                             </span>
                             <span className="text-xs mt-0.5">
                               Desde: {formatDate(colabDetails.cargo?.data_ingresso)}
