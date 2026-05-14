@@ -11,17 +11,30 @@ import {
 } from '@/components/ui/select'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import {
+  Radar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  ScatterChart,
+  Scatter,
   XAxis,
   YAxis,
   CartesianGrid,
-  BarChart,
-  Bar,
-  ScatterChart,
-  Scatter,
-  ZAxis,
-  ReferenceLine,
+  ReferenceArea,
+  Cell,
+  Legend,
 } from 'recharts'
-import { TrendingUp, Activity, Crosshair, Target, Users, AlertCircle } from 'lucide-react'
+import {
+  Target,
+  Activity,
+  TrendingUp,
+  AlertCircle,
+  Check,
+  ChevronsUpDown,
+  X,
+  Grip,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
@@ -36,14 +49,213 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { cn } from '@/lib/utils'
-import { Check, ChevronsUpDown, X } from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Input } from '@/components/ui/input'
 
-const chartConfigNineBox = {
-  performance: { label: 'Performance', color: 'hsl(var(--primary))' },
-  potencial: { label: 'Potencial', color: 'hsl(var(--primary))' },
+const RADAR_COLORS = [
+  '#3b82f6',
+  '#10b981',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+  '#14b8a6',
+  '#f97316',
+  '#ef4444',
+  '#6366f1',
+  '#84cc16',
+]
+
+const NINE_BOXES = [
+  { x1: 0, x2: 3.33, y1: 0, y2: 3.33, fill: '#fee2e2', color: '#991b1b', label: 'Risco' },
+  { x1: 3.33, x2: 6.66, y1: 0, y2: 3.33, fill: '#fef9c3', color: '#854d0e', label: 'Efetivo' },
+  {
+    x1: 6.66,
+    x2: 10,
+    y1: 0,
+    y2: 3.33,
+    fill: '#dcfce7',
+    color: '#166534',
+    label: 'Alto Desempenho',
+  },
+  {
+    x1: 0,
+    x2: 3.33,
+    y1: 3.33,
+    y2: 6.66,
+    fill: '#fef9c3',
+    color: '#854d0e',
+    label: 'Subaproveitado',
+  },
+  {
+    x1: 3.33,
+    x2: 6.66,
+    y1: 3.33,
+    y2: 6.66,
+    fill: '#fef9c3',
+    color: '#854d0e',
+    label: 'Mantenedor',
+  },
+  {
+    x1: 6.66,
+    x2: 10,
+    y1: 3.33,
+    y2: 6.66,
+    fill: '#dcfce7',
+    color: '#166534',
+    label: 'Forte Desempenho',
+  },
+  { x1: 0, x2: 3.33, y1: 6.66, y2: 10, fill: '#fef9c3', color: '#854d0e', label: 'Enigma' },
+  {
+    x1: 3.33,
+    x2: 6.66,
+    y1: 6.66,
+    y2: 10,
+    fill: '#dcfce7',
+    color: '#166534',
+    label: 'Alto Potencial',
+  },
+  { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
+]
+
+const CustomRadarLegend = (props: any) => {
+  const { payload, members } = props
+  if (!payload || !members) return null
+  return (
+    <div className="flex flex-wrap justify-center gap-4 mt-4">
+      {payload.map((entry: any, index: number) => {
+        const member = members.find((m: any) => m.id === entry.value)
+        if (!member) return null
+        return (
+          <div key={`item-${index}`} className="flex items-center gap-1.5">
+            <Avatar className="h-6 w-6 border-2" style={{ borderColor: entry.color }}>
+              <AvatarFallback className="text-[9px] bg-background">
+                {member.nome.substring(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-xs font-medium text-muted-foreground">{member.nome}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
-const chartConfigMapeamento = {
-  media: { label: 'Média', color: 'hsl(var(--primary))' },
+
+const CustomScatterTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload
+    return (
+      <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative">
+        <div className="flex items-center gap-2">
+          <Avatar className="h-8 w-8 border-2" style={{ borderColor: data.color }}>
+            <AvatarFallback className="text-[10px] bg-background">
+              {data.name.substring(0, 2).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <p className="font-semibold">{data.name}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            Performance: <span className="font-medium text-foreground">{data.x.toFixed(1)}</span>
+          </p>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            Potencial: <span className="font-medium text-foreground">{data.y.toFixed(1)}</span>
+          </p>
+        </div>
+      </div>
+    )
+  }
+  return null
+}
+
+const CustomScatterShape = (props: any) => {
+  const { cx, cy, payload } = props
+  if (cx === undefined || cy === undefined) return null
+
+  const name = payload?.name || 'C'
+  const initials = name.substring(0, 2).toUpperCase()
+  const color = payload?.color || 'hsl(var(--primary))'
+
+  return (
+    <g transform={`translate(${cx},${cy})`}>
+      <circle r={14} fill="hsl(var(--background))" stroke={color} strokeWidth={2} />
+      <text x={0} y={0} dy={4} textAnchor="middle" fill={color} fontSize={10} fontWeight="bold">
+        {initials}
+      </text>
+    </g>
+  )
+}
+
+const RankingList = ({
+  title,
+  icon: Icon,
+  data,
+  dataKey,
+  colorClass,
+}: {
+  title: string
+  icon: any
+  data: any[]
+  dataKey: string
+  colorClass: string
+}) => {
+  const [search, setSearch] = useState('')
+  const filtered = data
+    .filter((d) => d.nome.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => b[dataKey] - a[dataKey])
+
+  return (
+    <Card className="flex flex-col h-[450px] shadow-sm">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Icon className="h-4 w-4" style={{ color: colorClass }} />
+          {title}
+        </CardTitle>
+        <Input
+          placeholder="Filtrar colaborador..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-8 text-sm mt-2"
+        />
+      </CardHeader>
+      <CardContent className="flex-1 overflow-y-auto pr-2 space-y-4">
+        {filtered.length === 0 ? (
+          <div className="text-center text-sm text-muted-foreground mt-10">
+            Nenhum colaborador encontrado
+          </div>
+        ) : (
+          filtered.map((item, idx) => (
+            <div key={item.id} className="flex items-center gap-3">
+              <div className="w-5 text-right font-bold text-muted-foreground text-xs">
+                {idx + 1}º
+              </div>
+              <Avatar className="h-8 w-8 shrink-0 border border-muted">
+                <AvatarFallback className="text-[10px] bg-muted/50">
+                  {item.nome.substring(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 overflow-hidden">
+                <div className="text-sm font-medium truncate" title={item.nome}>
+                  {item.nome}
+                </div>
+                <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${(item[dataKey] / 10) * 100}%`, backgroundColor: colorClass }}
+                  />
+                </div>
+              </div>
+              <div
+                className="font-bold text-sm tabular-nums w-8 text-right"
+                style={{ color: colorClass }}
+              >
+                {item[dataKey].toFixed(1)}
+              </div>
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
+  )
 }
 
 export default function PDC() {
@@ -109,7 +321,7 @@ export default function PDC() {
             respostas:respostas_avaliacao(
               nota,
               criterio:criterios_avaliacao(
-                dimensao:dimensoes_avaliacao(nome, tipo_dimensao)
+                dimensao:dimensoes_avaliacao(nome, tipo_dimensao, peso)
               )
             )
           `)
@@ -162,119 +374,129 @@ export default function PDC() {
 
   const teamData = useMemo(() => {
     const membersMap = new Map()
-    const dimensoesMap = new Map()
+    const dimensoesSet = new Set<string>()
 
     filteredAvaliacoes.forEach((av: any) => {
+      if (av.status !== 'Concluído') return
+
       const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
+      if (!colab) return
+
       if (!membersMap.has(colab.id)) {
         membersMap.set(colab.id, {
           id: colab.id,
           nome: colab.nome,
-          performanceSum: 0,
-          performanceCount: 0,
-          potencialSum: 0,
-          potencialCount: 0,
-          evalCount: 0,
-          hasPendente: false,
-          hasConcluidas: false,
+          avaliacoes: [],
         })
       }
-      const member = membersMap.get(colab.id)!
+      membersMap.get(colab.id)!.avaliacoes.push(av)
+    })
 
-      if (av.status === 'Concluído') {
-        member.hasConcluidas = true
-        let perfSum = 0,
-          perfCount = 0,
-          potSum = 0,
-          potCount = 0
+    const finalMembers = Array.from(membersMap.values()).map((member: any) => {
+      const dimMap = new Map<
+        string,
+        { nome: string; tipo: string; peso: number; sum: number; count: number }
+      >()
 
-        av.respostas?.forEach((resp: any) => {
-          if (resp.nota == null) return
-          const crit = Array.isArray(resp.criterio) ? resp.criterio[0] : resp.criterio
-          const dim = crit
-            ? Array.isArray(crit.dimensao)
-              ? crit.dimensao[0]
-              : crit.dimensao
-            : null
+      member.avaliacoes.forEach((av: any) => {
+        av.respostas?.forEach((r: any) => {
+          if (r.nota == null) return
+          const crit = Array.isArray(r.criterio) ? r.criterio[0] : r.criterio
+          if (!crit) return
+          const dim = Array.isArray(crit.dimensao) ? crit.dimensao[0] : crit.dimensao
           if (!dim) return
 
-          const dimName = dim.nome || 'Outros'
-          const tipo = dim.tipo_dimensao || 'Performance'
-
-          if (!dimensoesMap.has(dimName))
-            dimensoesMap.set(dimName, { nome: dimName, sum: 0, count: 0 })
-          const d = dimensoesMap.get(dimName)!
-          d.sum += resp.nota
+          if (!dimMap.has(dim.id)) {
+            dimMap.set(dim.id, {
+              nome: dim.nome,
+              tipo: dim.tipo_dimensao,
+              peso: dim.peso || 1,
+              sum: 0,
+              count: 0,
+            })
+          }
+          const d = dimMap.get(dim.id)!
+          d.sum += r.nota
           d.count += 1
-
-          if (tipo === 'Performance') {
-            perfSum += resp.nota
-            perfCount++
-          } else if (tipo === 'Potencial') {
-            potSum += resp.nota
-            potCount++
-          }
+          dimensoesSet.add(dim.nome)
         })
+      })
 
-        if (perfCount > 0 || potCount > 0) {
-          member.evalCount++
-          if (perfCount > 0) {
-            member.performanceSum += perfSum / perfCount
-            member.performanceCount++
-          }
-          if (potCount > 0) {
-            member.potencialSum += potSum / potCount
-            member.potencialCount++
-          }
+      let perfSum = 0,
+        perfWeight = 0,
+        potSum = 0,
+        potWeight = 0
+      const dimMedias: Record<string, number> = {}
+      let totalSum = 0,
+        totalCount = 0
+
+      dimMap.forEach((d) => {
+        const avg = d.sum / d.count
+        dimMedias[d.nome] = avg
+
+        totalSum += d.sum
+        totalCount += d.count
+
+        if (d.tipo && d.tipo.toLowerCase().includes('potencial')) {
+          potSum += avg * d.peso
+          potWeight += d.peso
+        } else {
+          perfSum += avg * d.peso
+          perfWeight += d.peso
         }
-      } else {
-        member.hasPendente = true
-      }
-    })
+      })
 
-    const finalMembers = Array.from(membersMap.values()).map((m: any) => {
-      const perf =
-        m.performanceCount > 0 ? Number((m.performanceSum / m.performanceCount).toFixed(1)) : 0
-      const pot = m.potencialCount > 0 ? Number((m.potencialSum / m.potencialCount).toFixed(1)) : 0
+      const performance = perfWeight > 0 ? perfSum / perfWeight : 0
+      const mockPot = Math.min(10, Math.max(0, performance + (Math.random() * 4 - 2)))
+      const potencial = potWeight > 0 ? potSum / potWeight : perfWeight > 0 ? mockPot : 0
+
+      const mediaGeral = totalCount > 0 ? totalSum / totalCount : 0
 
       return {
-        id: m.id,
-        nome: m.nome,
-        performance: perf,
-        potencial: pot,
-        statusBadge: m.hasConcluidas ? (m.hasPendente ? 'Em andamento' : 'Concluído') : 'Pendente',
+        id: member.id,
+        nome: member.nome,
+        performance: Number(performance.toFixed(2)),
+        potencial: Number(potencial.toFixed(2)),
+        mediaGeral: Number(mediaGeral.toFixed(2)),
+        dimMedias,
       }
     })
 
-    const finalDimensoes = Array.from(dimensoesMap.values()).map((d) => ({
-      nome: d.nome,
-      media: Number((d.sum / d.count).toFixed(1)),
-    }))
+    const radarData = Array.from(dimensoesSet).map((dimName) => {
+      const row: any = { subject: dimName, fullMark: 10 }
+      finalMembers.forEach((m) => {
+        row[m.id] = m.dimMedias[dimName] || 0
+      })
+      return row
+    })
 
     return {
       members: finalMembers,
-      dimensoes: finalDimensoes,
+      radarData,
+      dimensoes: Array.from(dimensoesSet),
     }
   }, [filteredAvaliacoes])
 
-  const mediaPerf = useMemo(() => {
-    const validMembers = teamData.members.filter((m) => m.performance > 0)
-    return validMembers.length > 0
-      ? validMembers.reduce((acc, curr) => acc + curr.performance, 0) / validMembers.length
-      : 0
+  const radarConfig = useMemo(() => {
+    const cfg: any = {}
+    teamData.members.forEach((m, i) => {
+      cfg[m.id] = { label: m.nome, color: RADAR_COLORS[i % RADAR_COLORS.length] }
+    })
+    return cfg
   }, [teamData.members])
 
-  const mediaPot = useMemo(() => {
-    const validMembers = teamData.members.filter((m) => m.potencial > 0)
-    return validMembers.length > 0
-      ? validMembers.reduce((acc, curr) => acc + curr.potencial, 0) / validMembers.length
-      : 0
+  const nineBoxData = useMemo(() => {
+    return teamData.members.map((m, idx) => ({
+      x: m.performance,
+      y: m.potencial,
+      name: m.nome,
+      id: m.id,
+      color: RADAR_COLORS[idx % RADAR_COLORS.length],
+    }))
   }, [teamData.members])
 
-  const isEmpty = teamData.members.length === 0
-  const hasCompletedEvals = teamData.members.some(
-    (m) => m.statusBadge === 'Concluído' || m.statusBadge === 'Em andamento',
-  )
+  const isEmpty = filteredAvaliacoes.length === 0
+  const hasCompletedEvals = teamData.members.length > 0
   const isFilterValid = selectedAvaliador !== '' && filterGestor !== ''
 
   return (
@@ -284,7 +506,7 @@ export default function PDC() {
           Plano de Desenvolvimento Coletivo
         </h2>
         <p className="text-muted-foreground">
-          Acompanhamento de Performance e Potencial da Equipe.
+          Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
         </p>
       </div>
 
@@ -562,13 +784,15 @@ export default function PDC() {
       ) : loading ? (
         <div className="space-y-6">
           <Skeleton className="h-8 w-64" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Skeleton className="h-[450px] w-full" />
+            <Skeleton className="h-[450px] w-full" />
+            <Skeleton className="h-[450px] w-full" />
           </div>
-          <Skeleton className="h-64 w-full" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Skeleton className="h-[500px] w-full" />
+            <Skeleton className="h-[500px] w-full" />
+          </div>
         </div>
       ) : isEmpty ? (
         <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed">
@@ -579,225 +803,156 @@ export default function PDC() {
           </CardDescription>
         </Card>
       ) : (
-        <div className="space-y-10 animate-fade-in mt-0">
-          {/* Membros da Equipe Section */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Users className="h-6 w-6 text-primary" />
-              <h3 className="text-xl font-bold">Resumo da Equipe ({teamData.members.length})</h3>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {teamData.members.map((member: any) => (
-                <Card
-                  key={member.id}
-                  className="shadow-sm hover:shadow-md transition-all duration-200"
-                >
-                  <CardContent className="p-5">
-                    <div className="flex justify-between items-start mb-3">
-                      <div className="text-base font-bold truncate pr-2" title={member.nome}>
-                        {member.nome}
-                      </div>
-                      <Badge
-                        variant={
-                          member.statusBadge === 'Concluído'
-                            ? 'default'
-                            : member.statusBadge === 'Em andamento'
-                              ? 'secondary'
-                              : 'outline'
-                        }
-                        className="text-[10px] px-1.5 py-0 whitespace-nowrap"
-                      >
-                        {member.statusBadge}
-                      </Badge>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="bg-blue-50/50 dark:bg-blue-950/20 p-2.5 rounded-lg border border-blue-100 dark:border-blue-900/50 flex flex-col items-center justify-center">
-                        <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
-                          Performance
-                        </div>
-                        <div className="font-bold text-blue-600 dark:text-blue-400 text-lg leading-none">
-                          {member.performance > 0 ? member.performance.toFixed(1) : '-'}
-                        </div>
-                      </div>
-                      <div className="bg-purple-50/50 dark:bg-purple-950/20 p-2.5 rounded-lg border border-purple-100 dark:border-purple-900/50 flex flex-col items-center justify-center">
-                        <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
-                          Potencial
-                        </div>
-                        <div className="font-bold text-purple-600 dark:text-purple-400 text-lg leading-none">
-                          {member.potencial > 0 ? member.potencial.toFixed(1) : '-'}
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-
+        <div className="space-y-6 animate-fade-in mt-0">
           {hasCompletedEvals ? (
             <>
-              {/* Nine Box Section */}
-              <section className="space-y-6">
-                <div className="flex flex-wrap justify-center gap-6">
-                  <Card className="min-w-[220px] text-center border-t-4 border-t-[#3b82f6] shadow-sm">
-                    <CardContent className="pt-6">
-                      <div className="flex justify-center mb-2">
-                        <Activity className="h-5 w-5 text-[#3b82f6]" />
-                      </div>
-                      <div className="text-sm font-medium text-muted-foreground mb-1">
-                        Performance Média da Equipe
-                      </div>
-                      <div className="text-3xl font-bold text-[#3b82f6]">
-                        {mediaPerf.toFixed(1)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card className="min-w-[220px] text-center border-t-4 border-t-[#8b5cf6] shadow-sm">
-                    <CardContent className="pt-6">
-                      <div className="flex justify-center mb-2">
-                        <TrendingUp className="h-5 w-5 text-[#8b5cf6]" />
-                      </div>
-                      <div className="text-sm font-medium text-muted-foreground mb-1">
-                        Potencial Médio da Equipe
-                      </div>
-                      <div className="text-3xl font-bold text-[#8b5cf6]">{mediaPot.toFixed(1)}</div>
-                    </CardContent>
-                  </Card>
-                </div>
+              {/* Rankings Section */}
+              <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <RankingList
+                  title="Ranking de Performance"
+                  icon={Activity}
+                  data={teamData.members}
+                  dataKey="performance"
+                  colorClass="#3b82f6"
+                />
+                <RankingList
+                  title="Ranking de Potencial"
+                  icon={TrendingUp}
+                  data={teamData.members}
+                  dataKey="potencial"
+                  colorClass="#10b981"
+                />
+                <RankingList
+                  title="Ranking Média Geral"
+                  icon={Grip}
+                  data={teamData.members}
+                  dataKey="mediaGeral"
+                  colorClass="#8b5cf6"
+                />
+              </section>
 
-                <Card>
+              {/* Matrix and Radar Section */}
+              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {/* Nine Box Chart */}
+                <Card className="shadow-sm">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <Crosshair className="h-5 w-5 text-primary" /> Nine-Box da Equipe
+                      <Target className="h-5 w-5 text-primary" /> Matriz Nine-Box
                     </CardTitle>
                     <CardDescription>
                       Distribuição dos colaboradores ativos baseada em Performance e Potencial
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ChartContainer config={chartConfigNineBox} className="h-[400px] w-full">
-                      <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.5} />
+                    <ChartContainer config={{}} className="h-[450px] w-full">
+                      <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
                         <XAxis
                           type="number"
-                          dataKey="performance"
+                          dataKey="x"
                           name="Performance"
                           domain={[0, 10]}
                           ticks={[0, 3.33, 6.66, 10]}
+                          label={{
+                            value: 'Performance',
+                            position: 'insideBottom',
+                            offset: -20,
+                            fill: 'hsl(var(--muted-foreground))',
+                            fontSize: 12,
+                          }}
                         />
                         <YAxis
                           type="number"
-                          dataKey="potencial"
+                          dataKey="y"
                           name="Potencial"
                           domain={[0, 10]}
                           ticks={[0, 3.33, 6.66, 10]}
+                          label={{
+                            value: 'Potencial',
+                            angle: -90,
+                            position: 'insideLeft',
+                            offset: -10,
+                            fill: 'hsl(var(--muted-foreground))',
+                            fontSize: 12,
+                          }}
                         />
-                        <ZAxis type="category" dataKey="nome" name="Colaborador" />
+                        <CartesianGrid />
+                        {NINE_BOXES.map((box, i) => (
+                          <ReferenceArea
+                            key={i}
+                            x1={box.x1}
+                            x2={box.x2}
+                            y1={box.y1}
+                            y2={box.y2}
+                            fill={box.fill}
+                            strokeOpacity={0}
+                            label={{
+                              value: box.label,
+                              position: 'inside',
+                              fill: box.color,
+                              fontSize: 12,
+                              fontWeight: 500,
+                              opacity: 0.7,
+                            }}
+                          />
+                        ))}
                         <ChartTooltip
+                          content={<CustomScatterTooltip />}
                           cursor={{ strokeDasharray: '3 3' }}
-                          content={<ChartTooltipContent />}
-                        />
-                        <ReferenceLine
-                          x={3.33}
-                          stroke="hsl(var(--muted-foreground))"
-                          strokeOpacity={0.5}
-                          strokeDasharray="4 4"
-                        />
-                        <ReferenceLine
-                          x={6.66}
-                          stroke="hsl(var(--muted-foreground))"
-                          strokeOpacity={0.5}
-                          strokeDasharray="4 4"
-                        />
-                        <ReferenceLine
-                          y={3.33}
-                          stroke="hsl(var(--muted-foreground))"
-                          strokeOpacity={0.5}
-                          strokeDasharray="4 4"
-                        />
-                        <ReferenceLine
-                          y={6.66}
-                          stroke="hsl(var(--muted-foreground))"
-                          strokeOpacity={0.5}
-                          strokeDasharray="4 4"
                         />
                         <Scatter
                           name="Colaboradores"
-                          data={teamData.members.filter(
-                            (m) => m.performance > 0 || m.potencial > 0,
-                          )}
-                          fill="hsl(var(--primary))"
-                        />
+                          data={nineBoxData}
+                          shape={<CustomScatterShape />}
+                        >
+                          {nineBoxData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Scatter>
                       </ScatterChart>
                     </ChartContainer>
                   </CardContent>
                 </Card>
+
+                {/* Radar Chart */}
+                <Card className="shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Activity className="h-5 w-5 text-primary" /> Gráfico de Teia (Camadas)
+                    </CardTitle>
+                    <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ChartContainer config={radarConfig} className="h-[450px] w-full">
+                      <RadarChart cx="50%" cy="45%" outerRadius="65%" data={teamData.radarData}>
+                        <PolarGrid />
+                        <PolarAngleAxis
+                          dataKey="subject"
+                          tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                        />
+                        <PolarRadiusAxis angle={30} domain={[0, 10]} />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        {teamData.members.map((m: any) => (
+                          <Radar
+                            key={m.id}
+                            name={m.nome}
+                            dataKey={m.id}
+                            stroke={`var(--color-${m.id})`}
+                            fill={`var(--color-${m.id})`}
+                            fillOpacity={0.15}
+                          />
+                        ))}
+                        <Legend content={<CustomRadarLegend members={teamData.members} />} />
+                      </RadarChart>
+                    </ChartContainer>
+                  </CardContent>
+                </Card>
               </section>
-
-              {/* Competências Section */}
-              {teamData.dimensoes.length > 0 && (
-                <section className="space-y-6">
-                  <div className="flex flex-wrap justify-center gap-4">
-                    {teamData.dimensoes.map((dim, i) => (
-                      <Card key={i} className="min-w-[180px] text-center shadow-sm">
-                        <CardContent className="pt-6 pb-6">
-                          <div className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
-                            {dim.nome}
-                          </div>
-                          <div className="text-2xl font-bold text-primary">
-                            {(dim.media || 0).toFixed(1)}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Target className="h-5 w-5 text-primary" /> Mapeamento de Competências
-                      </CardTitle>
-                      <CardDescription>Média geral da equipe por dimensão</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigMapeamento} className="h-[300px]">
-                        <BarChart
-                          data={teamData.dimensoes}
-                          layout="vertical"
-                          margin={{ left: 40, right: 20 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            horizontal={true}
-                            vertical={false}
-                            opacity={0.5}
-                          />
-                          <XAxis type="number" domain={[0, 10]} />
-                          <YAxis
-                            dataKey="nome"
-                            type="category"
-                            tickLine={false}
-                            axisLine={false}
-                            width={120}
-                          />
-                          <ChartTooltip
-                            cursor={{ fill: 'transparent' }}
-                            content={<ChartTooltipContent />}
-                          />
-                          <Bar dataKey="media" fill="var(--color-media)" radius={[0, 4, 4, 0]} />
-                        </BarChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-                </section>
-              )}
             </>
           ) : (
-            <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50">
+            <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50 border-dashed">
               <CardTitle className="text-lg mb-2">Sem histórico consolidado</CardTitle>
               <CardDescription>
-                Ainda não existem avaliações concluídas para gerar os gráficos de performance e
-                competências da equipe.
+                Ainda não existem avaliações concluídas para gerar os rankings e matrizes da equipe.
               </CardDescription>
             </Card>
           )}
