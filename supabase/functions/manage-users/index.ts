@@ -53,6 +53,40 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    if (action === 'inviteUser') {
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
+        email,
+        {
+          data: { name: nome, role },
+        },
+      )
+
+      if (authError)
+        return new Response(JSON.stringify({ error: authError.message }), {
+          headers: corsHeaders,
+          status: 400,
+        })
+
+      const { error: dbError } = await supabaseAdmin.from('usuarios').upsert(
+        {
+          id: authData.user.id,
+          email,
+          nome,
+          role: role || 'Colaborador',
+          status: status !== undefined ? status : true,
+        },
+        { onConflict: 'id' },
+      )
+
+      if (dbError) {
+        console.error('Error upserting user into usuarios table:', dbError)
+      }
+
+      return new Response(JSON.stringify({ success: true, user: authData.user }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (action === 'deleteUser') {
       const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(id)
       if (authError)

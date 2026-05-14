@@ -13,6 +13,7 @@ import {
   ChevronDown,
   AlertCircle,
   ArrowRight,
+  Mail,
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -188,6 +189,9 @@ export default function ColaboradoresTab() {
     ciclos_experiencia_ids: [] as string[],
     atualiza_data_ciclo_recorrente: false,
   })
+
+  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false)
+  const [colaboradorToInvite, setColaboradorToInvite] = useState<any>(null)
 
   const isInactiveReadOnly = Boolean(
     wizardData.id && wizardData.initial_status === 'Inativo' && !isNovaContratacao,
@@ -660,6 +664,56 @@ export default function ColaboradoresTab() {
     }
   }
 
+  const requestInvite = (colab: any) => {
+    if (!colab.email) {
+      toast({
+        title: 'Atenção',
+        description: 'Colaborador não possui e-mail cadastrado.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setColaboradorToInvite(colab)
+    setIsInviteDialogOpen(true)
+  }
+
+  const handleInvite = async () => {
+    if (!colaboradorToInvite?.email) return
+
+    setSaving(true)
+    const res = await supabase.functions.invoke('manage-users', {
+      body: {
+        action: 'inviteUser',
+        email: colaboradorToInvite.email,
+        nome: colaboradorToInvite.nome,
+        role: colaboradorToInvite.eh_gestor ? 'Gestor' : 'Colaborador',
+        status: true,
+      },
+    })
+
+    setSaving(false)
+
+    if (res.error || res.data?.error) {
+      const errorMsg = res.error?.message || res.data?.error || 'Falha ao enviar convite.'
+      if (
+        errorMsg.toLowerCase().includes('already registered') ||
+        errorMsg.toLowerCase().includes('já existe')
+      ) {
+        toast({
+          title: 'Atenção',
+          description: 'Este e-mail já possui um usuário cadastrado.',
+          variant: 'destructive',
+        })
+      } else {
+        toast({ title: 'Erro', description: errorMsg, variant: 'destructive' })
+      }
+    } else {
+      toast({ title: 'Sucesso', description: `Convite enviado para ${colaboradorToInvite.email}.` })
+      setIsInviteDialogOpen(false)
+      setColaboradorToInvite(null)
+    }
+  }
+
   const requestDelete = (colab: any) => {
     setColaboradorToDelete(colab)
     setIsDeleteDialogOpen(true)
@@ -1061,6 +1115,12 @@ export default function ColaboradoresTab() {
                               onClick={() => openDialog(emp)}
                             >
                               <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={() => requestInvite(emp)}
+                            >
+                              <Mail className="mr-2 h-4 w-4 text-muted-foreground" /> Enviar Convite
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
@@ -1800,6 +1860,35 @@ export default function ColaboradoresTab() {
             >
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Sim, Inativar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
+        <AlertDialogContent className="border-border shadow-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enviar Convite de Acesso</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja enviar um convite de acesso ao sistema para{' '}
+              <strong>{colaboradorToInvite?.nome}</strong> através do e-mail{' '}
+              <strong>{colaboradorToInvite?.email}</strong>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={saving}
+              className="hover:text-primary hover:bg-primary/10 border-transparent"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleInvite}
+              disabled={saving}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Enviar Convite
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
