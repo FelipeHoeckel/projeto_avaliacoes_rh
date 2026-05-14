@@ -565,17 +565,15 @@ export default function PDC() {
         title: 'Ranking de Oportunidades (Menores Notas)',
         headers: ['Critério', 'Média Equipe'],
         widths: ['*', 'auto'],
-        rows: teamAggregates.critMedias
-          .slice(0, 15)
-          .map((c: any, idx: number) => [
-            `${idx + 1}º ${c.titulo}`,
-            {
-              text: c.media.toFixed(1),
-              color: getPrintColor(c.media),
-              bold: true,
-              alignment: 'center',
-            },
-          ]),
+        rows: teamAggregates.critMedias.slice(0, 15).map((c: any, idx: number) => [
+          `${idx + 1}º ${c.titulo}`,
+          {
+            text: c.media.toFixed(1),
+            color: getPrintColor(c.media),
+            bold: true,
+            alignment: 'center',
+          },
+        ]),
       })
 
       const payload = {
