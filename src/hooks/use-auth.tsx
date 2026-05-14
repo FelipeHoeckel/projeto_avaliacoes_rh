@@ -8,6 +8,7 @@ export interface UserProfile {
   email: string
   role: 'Admin' | 'Gestor' | 'RH' | 'Colaborador'
   status: boolean
+  avatar_url?: string
 }
 
 interface AuthContextType {
