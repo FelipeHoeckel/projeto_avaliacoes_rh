@@ -15,6 +15,6 @@
     "delete-colaborador": 1,
     "get-colaboradores": 1,
     "recalculate-recurrent-evaluations": 6,
-    "generate-pdf": 1
+    "generate-pdf": 2
   }
 }

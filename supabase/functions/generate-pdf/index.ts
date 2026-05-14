@@ -17,16 +17,8 @@ Deno.serve(async (req: Request) => {
     const { title, info, tables } = await req.json()
 
     // Using standard PDF fonts supported natively by PDFKit
-    const fonts = {
-      Helvetica: {
-        normal: 'Helvetica',
-        bold: 'Helvetica-Bold',
-        italics: 'Helvetica-Oblique',
-        bolditalics: 'Helvetica-BoldOblique',
-      },
-    }
-
-    const printer = new PdfPrinter(fonts)
+    // No need to pass font paths, just use the standard names in docDefinition
+    const printer = new PdfPrinter({})
 
     const content: any[] = []
 

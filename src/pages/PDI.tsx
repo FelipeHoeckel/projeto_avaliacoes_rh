@@ -24,7 +24,7 @@ import {
   Calendar,
   Star,
   ShieldAlert,
-  Printer,
+  Download,
 } from 'lucide-react'
 import {
   Radar,
@@ -296,11 +296,12 @@ export default function PDI() {
         description: 'PDF gerado e baixado com sucesso.',
         className: 'bg-[#16a34a] text-white border-none',
       })
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
       toast({
         title: 'Erro',
-        description: 'Não foi possível gerar o PDF. Tente novamente mais tarde.',
+        description:
+          err.message || 'Não foi possível gerar o relatório. Tente novamente mais tarde.',
         className: 'bg-[#ea5543] text-white border-none',
       })
     } finally {
@@ -772,9 +773,9 @@ export default function PDI() {
               {isExporting ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
-                <Printer className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 mr-2" />
               )}
-              {isExporting ? 'Gerando PDF...' : 'Exportar PDF'}
+              {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
             </Button>
           )}
         </div>
