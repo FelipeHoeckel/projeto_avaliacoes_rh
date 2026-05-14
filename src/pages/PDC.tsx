@@ -55,9 +55,10 @@ import {
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown, X } from 'lucide-react'
 
-const chartConfigMedia = { media: { label: 'Média Geral', color: 'hsl(var(--primary))' } }
-const chartConfigPerf = { perf: { label: 'Performance', color: '#3b82f6' } }
-const chartConfigPot = { pot: { label: 'Potencial', color: '#8b5cf6' } }
+const chartConfigPerfPot = {
+  perf: { label: 'Performance', color: '#3b82f6' },
+  pot: { label: 'Potencial', color: '#8b5cf6' },
+}
 const chartConfigDimensoes = {
   tec: { label: 'Técnicas', color: '#3b82f6' },
   comp: { label: 'Comportamental', color: '#8b5cf6' },
@@ -127,7 +128,7 @@ export default function PDC() {
         const query = supabase
           .from('avaliacoes')
           .select(`
-            id, ciclo, data_vencimento, status,
+            id, ciclo, data_vencimento, created_at, status,
             colaborador:colaboradores!avaliacoes_colaborador_id_fkey(
               id, nome, status, eh_gestor,
               historico_setores(setor_id, status, setor:setores(id, nome))
@@ -215,10 +216,15 @@ export default function PDC() {
           potSum = 0,
           potCount = 0
 
-        const cicloName = av.ciclo || 'Atual'
-        if (!evolutionMap.has(cicloName)) {
-          evolutionMap.set(cicloName, {
-            ciclo: cicloName,
+        const dateObj = new Date(av.data_vencimento || av.created_at || '2099-01-01')
+        const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0')
+        const year = dateObj.getUTCFullYear()
+        const monthYear = `${month}/${year}`
+
+        if (!evolutionMap.has(monthYear)) {
+          evolutionMap.set(monthYear, {
+            periodo: monthYear,
+            timestamp: new Date(year, dateObj.getUTCMonth(), 1).getTime(),
             sum: 0,
             count: 0,
             perfSum: 0,
@@ -226,13 +232,9 @@ export default function PDC() {
             potSum: 0,
             potCount: 0,
             dims: {},
-            dataRef: av.data_vencimento || '2099-01-01',
           })
         }
-        const evo = evolutionMap.get(cicloName)!
-        if ((av.data_vencimento || '2099-01-01') < evo.dataRef) {
-          evo.dataRef = av.data_vencimento || '2099-01-01'
-        }
+        const evo = evolutionMap.get(monthYear)!
 
         av.respostas?.forEach((resp: any) => {
           if (resp.nota == null) return
@@ -309,10 +311,10 @@ export default function PDC() {
 
     const dynConfig: any = {}
     const finalEvolution = Array.from(evolutionMap.values())
-      .sort((a, b) => a.dataRef.localeCompare(b.dataRef))
+      .sort((a, b) => a.timestamp - b.timestamp)
       .map((e, i) => {
         const res: any = {
-          ciclo: e.ciclo,
+          periodo: e.periodo,
           media: e.count > 0 ? Number((e.sum / e.count).toFixed(1)) : 0,
           perf: e.perfCount > 0 ? Number((e.perfSum / e.perfCount).toFixed(1)) : 0,
           pot: e.potCount > 0 ? Number((e.potSum / e.potCount).toFixed(1)) : 0,
@@ -909,19 +911,30 @@ export default function PDC() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <Card>
                     <CardHeader>
-                      <CardTitle>Evolução da Média Geral</CardTitle>
+                      <CardTitle>Evolução de Performance e Potencial</CardTitle>
+                      <CardDescription>Média da equipe por período (Mês/Ano)</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <ChartContainer config={chartConfigMedia} className="h-[250px]">
+                      <ChartContainer config={chartConfigPerfPot} className="h-[300px]">
                         <LineChart data={teamData.evolution}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="ciclo" />
+                          <XAxis dataKey="periodo" />
                           <YAxis domain={[0, 10]} />
                           <ChartTooltip content={<ChartTooltipContent />} />
+                          <ChartLegend content={<ChartLegendContent />} />
                           <Line
                             type="monotone"
-                            dataKey="media"
-                            stroke="var(--color-media)"
+                            dataKey="perf"
+                            name="Performance"
+                            stroke="var(--color-perf)"
+                            strokeWidth={3}
+                            dot={{ r: 4 }}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="pot"
+                            name="Potencial"
+                            stroke="var(--color-pot)"
                             strokeWidth={3}
                             dot={{ r: 4 }}
                           />
@@ -932,13 +945,14 @@ export default function PDC() {
 
                   <Card>
                     <CardHeader>
-                      <CardTitle>Evolução das Dimensões</CardTitle>
+                      <CardTitle>Evolução das Competências</CardTitle>
+                      <CardDescription>Média por dimensão ao longo do tempo</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <ChartContainer config={teamData.configDimensoes} className="h-[250px]">
+                      <ChartContainer config={teamData.configDimensoes} className="h-[300px]">
                         <LineChart data={teamData.evolution}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="ciclo" />
+                          <XAxis dataKey="periodo" />
                           <YAxis domain={[0, 10]} />
                           <ChartTooltip content={<ChartTooltipContent />} />
                           <ChartLegend content={<ChartLegendContent />} />
@@ -951,52 +965,6 @@ export default function PDC() {
                               strokeWidth={2}
                             />
                           ))}
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Evolução de Performance</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigPerf} className="h-[250px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="ciclo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Line
-                            type="monotone"
-                            dataKey="perf"
-                            stroke="var(--color-perf)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Evolução de Potencial</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigPot} className="h-[250px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="ciclo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Line
-                            type="monotone"
-                            dataKey="pot"
-                            stroke="var(--color-pot)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
                         </LineChart>
                       </ChartContainer>
                     </CardContent>
