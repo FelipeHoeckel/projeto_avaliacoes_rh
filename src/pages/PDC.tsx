@@ -400,26 +400,6 @@ export default function PDC() {
                   <CommandList>
                     <CommandEmpty>Nenhum avaliador encontrado.</CommandEmpty>
                     <CommandGroup>
-                      <CommandItem
-                        value="all_avaliadores_reset"
-                        onSelect={() => {
-                          if (selectedAvaliadores.length === gestores.length) {
-                            setSelectedAvaliadores([])
-                          } else {
-                            setSelectedAvaliadores(gestores.map((g) => g.id))
-                          }
-                        }}
-                      >
-                        <Check
-                          className={cn(
-                            'mr-2 h-4 w-4',
-                            selectedAvaliadores.length === gestores.length
-                              ? 'opacity-100'
-                              : 'opacity-0',
-                          )}
-                        />
-                        Selecionar Todos
-                      </CommandItem>
                       {gestores.map((g) => (
                         <CommandItem
                           key={g.id}
@@ -446,6 +426,21 @@ export default function PDC() {
                 </Command>
               </PopoverContent>
             </Popover>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Perfil <span className="text-red-500">*</span>
+            </Label>
+            <Select value={filterGestor} onValueChange={setFilterGestor}>
+              <SelectTrigger className="bg-background">
+                <SelectValue placeholder="Selecione o Perfil" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="yes">Apenas Gestores</SelectItem>
+                <SelectItem value="no">Apenas Não Gestores</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -535,22 +530,6 @@ export default function PDC() {
                     {s.nome}
                   </SelectItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Perfil <span className="text-red-500">*</span>
-            </Label>
-            <Select value={filterGestor} onValueChange={setFilterGestor}>
-              <SelectTrigger className="bg-background">
-                <SelectValue placeholder="Selecione o Perfil" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="yes">Apenas Gestores</SelectItem>
-                <SelectItem value="no">Apenas Não Gestores</SelectItem>
               </SelectContent>
             </Select>
           </div>
