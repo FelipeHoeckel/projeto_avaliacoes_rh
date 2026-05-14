@@ -1192,68 +1192,269 @@ export default function PDI() {
                 </Card>
               </TabsContent>
 
-              <TabsContent value="evolucao">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Histórico de Desempenho</CardTitle>
-                    <CardDescription>Evolução das notas ao longo das avaliações</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ChartContainer
-                      config={{
-                        performance: { label: 'Performance', color: '#ea5543' },
-                        potencial: { label: 'Potencial', color: '#16a34a' },
-                      }}
-                      className="h-[400px] w-full"
-                    >
-                      <LineChart
-                        data={processedData}
-                        margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+              <TabsContent value="evolucao" className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Evolução da Média Geral */}
+                  <Card className="shadow-sm">
+                    <CardHeader>
+                      <CardTitle>Evolução da Média Geral</CardTitle>
+                      <CardDescription>Progressão da nota média total</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer
+                        config={{
+                          notaGeral: { label: 'Média Geral', color: 'hsl(var(--primary))' },
+                        }}
+                        className="h-[300px] w-full"
                       >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis
-                          dataKey="labelX"
-                          tickLine={false}
-                          axisLine={false}
-                          tick={{ fontSize: 12 }}
-                        />
-                        <YAxis
-                          domain={[0, 10]}
-                          tickLine={false}
-                          axisLine={false}
-                          tick={{ fontSize: 12 }}
-                        />
-                        <RechartsTooltip
-                          content={<CustomLineTooltip />}
-                          cursor={{ strokeDasharray: '3 3' }}
-                        />
-                        <ChartLegend
-                          content={<ChartLegendContent />}
-                          verticalAlign="top"
-                          height={36}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="performance"
-                          name="Performance"
-                          stroke="var(--color-performance)"
-                          strokeWidth={3}
-                          dot={{ r: 6, strokeWidth: 2 }}
-                          activeDot={{ r: 8 }}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="potencial"
-                          name="Potencial"
-                          stroke="var(--color-potencial)"
-                          strokeWidth={3}
-                          dot={{ r: 6, strokeWidth: 2 }}
-                          activeDot={{ r: 8 }}
-                        />
-                      </LineChart>
-                    </ChartContainer>
-                  </CardContent>
-                </Card>
+                        <LineChart
+                          data={processedData}
+                          margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="labelX"
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <YAxis
+                            domain={[0, 10]}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <RechartsTooltip
+                            content={<CustomLineTooltip />}
+                            cursor={{ strokeDasharray: '3 3' }}
+                          />
+                          <ChartLegend
+                            content={<ChartLegendContent />}
+                            verticalAlign="top"
+                            height={36}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="notaGeral"
+                            name="Média Geral"
+                            stroke="var(--color-notaGeral)"
+                            strokeWidth={3}
+                            dot={{ r: 6, strokeWidth: 2 }}
+                            activeDot={{ r: 8 }}
+                          />
+                        </LineChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+
+                  {/* Evolução das Dimensões */}
+                  <Card className="shadow-sm">
+                    <CardHeader>
+                      <CardTitle>Evolução das Dimensões</CardTitle>
+                      <CardDescription>Notas médias por dimensão ao longo do tempo</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {(() => {
+                        const allDims = Array.from(
+                          new Set(
+                            processedData.flatMap((d: any) =>
+                              d.mediasDimensoes
+                                ?.map((md: any) => md.dimensao)
+                                .filter((dim: string) => dim !== 'Total Geral'),
+                            ),
+                          ),
+                        ) as string[]
+
+                        const dimensionChartData = processedData.map((d: any) => {
+                          const obj: any = { labelX: d.labelX }
+                          d.mediasDimensoes?.forEach((md: any) => {
+                            if (md.dimensao !== 'Total Geral') {
+                              const safeDim = md.dimensao.replace(/[^a-zA-Z0-9_]/g, '')
+                              obj[safeDim] = md.nota
+                            }
+                          })
+                          return obj
+                        })
+
+                        const DIMENSION_COLORS = [
+                          '#3b82f6',
+                          '#10b981',
+                          '#f59e0b',
+                          '#8b5cf6',
+                          '#ec4899',
+                          '#14b8a6',
+                          '#f97316',
+                          '#ef4444',
+                        ]
+
+                        const config = allDims.reduce(
+                          (acc, dim, i) => {
+                            const safeDim = dim.replace(/[^a-zA-Z0-9_]/g, '')
+                            acc[safeDim] = {
+                              label: dim,
+                              color: DIMENSION_COLORS[i % DIMENSION_COLORS.length],
+                            }
+                            return acc
+                          },
+                          {} as Record<string, { label: string; color: string }>,
+                        )
+
+                        return (
+                          <ChartContainer config={config} className="h-[300px] w-full">
+                            <LineChart
+                              data={dimensionChartData}
+                              margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                              <XAxis
+                                dataKey="labelX"
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fontSize: 12 }}
+                              />
+                              <YAxis
+                                domain={[0, 10]}
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fontSize: 12 }}
+                              />
+                              <RechartsTooltip
+                                content={<CustomLineTooltip />}
+                                cursor={{ strokeDasharray: '3 3' }}
+                              />
+                              <ChartLegend
+                                content={<ChartLegendContent />}
+                                verticalAlign="top"
+                                height={36}
+                              />
+                              {allDims.map((dim) => {
+                                const safeDim = dim.replace(/[^a-zA-Z0-9_]/g, '')
+                                return (
+                                  <Line
+                                    key={safeDim}
+                                    type="monotone"
+                                    dataKey={safeDim}
+                                    name={dim}
+                                    stroke={`var(--color-${safeDim})`}
+                                    strokeWidth={2}
+                                    dot={{ r: 4, strokeWidth: 2 }}
+                                    activeDot={{ r: 6 }}
+                                  />
+                                )
+                              })}
+                            </LineChart>
+                          </ChartContainer>
+                        )
+                      })()}
+                    </CardContent>
+                  </Card>
+
+                  {/* Evolução de Performance */}
+                  <Card className="shadow-sm">
+                    <CardHeader>
+                      <CardTitle>Evolução de Performance</CardTitle>
+                      <CardDescription>Acompanhamento da nota de performance</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer
+                        config={{
+                          performance: { label: 'Performance', color: '#ea5543' },
+                        }}
+                        className="h-[300px] w-full"
+                      >
+                        <LineChart
+                          data={processedData}
+                          margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="labelX"
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <YAxis
+                            domain={[0, 10]}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <RechartsTooltip
+                            content={<CustomLineTooltip />}
+                            cursor={{ strokeDasharray: '3 3' }}
+                          />
+                          <ChartLegend
+                            content={<ChartLegendContent />}
+                            verticalAlign="top"
+                            height={36}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="performance"
+                            name="Performance"
+                            stroke="var(--color-performance)"
+                            strokeWidth={3}
+                            dot={{ r: 6, strokeWidth: 2 }}
+                            activeDot={{ r: 8 }}
+                          />
+                        </LineChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+
+                  {/* Evolução de Potencial */}
+                  <Card className="shadow-sm">
+                    <CardHeader>
+                      <CardTitle>Evolução de Potencial</CardTitle>
+                      <CardDescription>Acompanhamento da nota de potencial</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer
+                        config={{
+                          potencial: { label: 'Potencial', color: '#16a34a' },
+                        }}
+                        className="h-[300px] w-full"
+                      >
+                        <LineChart
+                          data={processedData}
+                          margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="labelX"
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <YAxis
+                            domain={[0, 10]}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <RechartsTooltip
+                            content={<CustomLineTooltip />}
+                            cursor={{ strokeDasharray: '3 3' }}
+                          />
+                          <ChartLegend
+                            content={<ChartLegendContent />}
+                            verticalAlign="top"
+                            height={36}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="potencial"
+                            name="Potencial"
+                            stroke="var(--color-potencial)"
+                            strokeWidth={3}
+                            dot={{ r: 6, strokeWidth: 2 }}
+                            activeDot={{ r: 8 }}
+                          />
+                        </LineChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
             </Tabs>
           ) : (
