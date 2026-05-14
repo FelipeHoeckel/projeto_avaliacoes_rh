@@ -328,8 +328,12 @@ export default function PDI() {
         })
       }
 
+      const initials = colabNome.substring(0, 2).toUpperCase()
+      const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="#fde8e8"/><text x="30" y="38" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#ea5543">${initials}</text></svg>`
+
       const payload = {
         title: 'Relatório do Plano de Desenvolvimento Individual',
+        avatar: { svg: avatarSvg, width: 60 },
         info: infoArr,
         tables,
       }

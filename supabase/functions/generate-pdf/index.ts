@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    const { title, info, tables } = await req.json()
+    const { title, info, avatar, tables } = await req.json()
 
     // Using standard PDF fonts supported natively by PDFKit
     const fonts = {
@@ -70,14 +70,36 @@ Deno.serve(async (req: Request) => {
         infoBody.push(row)
       }
 
-      content.push({
+      const infoTable = {
         table: {
           widths: ['*', '*'],
           body: infoBody,
         },
         layout: 'noBorders',
-        margin: [0, 0, 0, 20],
-      })
+      }
+
+      if (avatar && avatar.svg) {
+        content.push({
+          columns: [
+            {
+              svg: avatar.svg,
+              width: avatar.width || 60,
+              margin: [0, 0, 15, 0],
+            },
+            {
+              ...infoTable,
+              width: '*',
+            },
+          ],
+          margin: [0, 0, 0, 20],
+          columnGap: 10,
+        })
+      } else {
+        content.push({
+          ...infoTable,
+          margin: [0, 0, 0, 20],
+        })
+      }
     }
 
     if (tables && tables.length > 0) {
