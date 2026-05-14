@@ -29,6 +29,14 @@ import {
   LabelList,
 } from 'recharts'
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
   Target,
   Activity,
   TrendingUp,
@@ -42,6 +50,7 @@ import {
   Calendar as CalendarIcon,
   Briefcase,
   Building,
+  BookOpen,
 } from 'lucide-react'
 import { type DateRange } from 'react-day-picker'
 import { ptBR } from 'date-fns/locale'
@@ -458,7 +467,6 @@ const RadarTooltipPortal = ({
         let x = e.clientX + 15
         let y = e.clientY + 15
 
-        // Prevent tooltip from overflowing the viewport
         const tooltipRect = tooltipRef.current.getBoundingClientRect()
         if (x + tooltipRect.width > window.innerWidth) {
           x = e.clientX - tooltipRect.width - 10
@@ -533,6 +541,32 @@ export default function PDC() {
 
       const tables: any[] = []
 
+      const pendentesNoPrazo = stats.pendentes - stats.atrasadas
+
+      tables.push({
+        title: 'Status das Avaliações (PDIs)',
+        headers: ['Total', 'Concluídas', 'Pendentes', 'Atrasadas'],
+        widths: ['*', '*', '*', '*'],
+        rows: [
+          [
+            { text: stats.total.toString(), bold: true, alignment: 'center' },
+            {
+              text: stats.concluidas.toString(),
+              color: '#16a34a',
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: pendentesNoPrazo.toString(),
+              color: '#d97706',
+              bold: true,
+              alignment: 'center',
+            },
+            { text: stats.atrasadas.toString(), color: '#dc2626', bold: true, alignment: 'center' },
+          ],
+        ],
+      })
+
       tables.push({
         title: 'Ranking Geral da Equipe',
         headers: ['Colaborador', 'Performance', 'Potencial', 'Média Geral'],
@@ -562,8 +596,29 @@ export default function PDC() {
           ]),
       })
 
+      const dims = Array.from(new Set(teamData.dimensoes)) as string[]
+
+      if (dims.length > 0) {
+        tables.push({
+          title: 'Médias de Dimensões por Colaborador',
+          headers: ['Colaborador', ...dims],
+          widths: ['*', ...dims.map(() => 'auto')],
+          rows: teamData.members.map((m: any) => {
+            return [
+              m.nome,
+              ...dims.map((d: string) => ({
+                text: m.dimMedias[d] ? m.dimMedias[d].toFixed(1) : '-',
+                color: m.dimMedias[d] ? getPrintColor(m.dimMedias[d]) : '#374151',
+                bold: true,
+                alignment: 'center',
+              })),
+            ]
+          }),
+        })
+      }
+
       tables.push({
-        title: 'Média Geral por Dimensões',
+        title: 'Média Geral por Dimensões (Toda a Equipe)',
         headers: ['Dimensão', 'Média Equipe'],
         widths: ['*', 'auto'],
         rows: teamAggregates.dimMedias.map((d: any) => [
@@ -578,11 +633,11 @@ export default function PDC() {
       })
 
       tables.push({
-        title: 'Ranking de Oportunidades (Menores Notas)',
+        title: 'Média Geral por Critérios (Toda a Equipe)',
         headers: ['Critério', 'Média Equipe'],
         widths: ['*', 'auto'],
-        rows: teamAggregates.critMedias.slice(0, 15).map((c: any, idx: number) => [
-          `${idx + 1}º ${c.titulo}`,
+        rows: teamAggregates.critMedias.map((c: any) => [
+          c.titulo,
           {
             text: c.media.toFixed(1),
             color: getPrintColor(c.media),
@@ -780,7 +835,7 @@ export default function PDC() {
           .from('avaliacoes')
           .select(
             `
-            id, ciclo, data_vencimento, created_at, status,
+            id, ciclo, data_vencimento, data_limite, created_at, status,
             colaborador:colaboradores!avaliacoes_colaborador_id_fkey(
               id, nome, status, eh_gestor,
               historico_setores(setor_id, status, setor:setores(id, nome))
@@ -908,6 +963,22 @@ export default function PDC() {
     })
   }, [rawAvaliacoes, selectedColaboradores, selectedSetores, filterGestor, date])
 
+  const stats = useMemo(() => {
+    const concluidas = filteredAvaliacoes.filter((av) => av.status === 'Concluído').length
+    const pendentes = filteredAvaliacoes.filter((av) => av.status === 'Pendente').length
+    const today = new Date().toISOString().split('T')[0]
+    const atrasadas = filteredAvaliacoes.filter(
+      (av) => av.status === 'Pendente' && av.data_limite && av.data_limite < today,
+    ).length
+
+    return {
+      concluidas,
+      pendentes,
+      atrasadas,
+      total: concluidas + pendentes,
+    }
+  }, [filteredAvaliacoes])
+
   const teamData = useMemo(() => {
     const membersMap = new Map()
     const dimensoesSet = new Set<string>()
@@ -1013,7 +1084,7 @@ export default function PDC() {
     return {
       members: finalMembers,
       radarData,
-      dimensoes: Array.from(dimensoesSet),
+      dimensoes: Array.from(dimensoesSet).sort(),
     }
   }, [filteredAvaliacoes, availableColaboradores])
 
@@ -1071,7 +1142,7 @@ export default function PDC() {
 
     const critMedias = Array.from(critStats.values())
       .map((c) => ({ titulo: c.titulo, media: c.sum / c.count }))
-      .sort((a, b) => a.media - b.media)
+      .sort((a, b) => b.media - a.media)
 
     return { dimMedias, critMedias }
   }, [filteredAvaliacoes])
@@ -1626,6 +1697,128 @@ export default function PDC() {
                 </ScrollArea>
               </section>
 
+              {/* Status Section */}
+              <section className="w-full">
+                <Card className="shadow-sm">
+                  <CardContent className="p-4">
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between mb-1">
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Status das Avaliações (PDIs)
+                        </h3>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-2xl font-bold tabular-nums leading-none text-foreground">
+                            {stats.total}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">
+                            Total
+                          </span>
+                        </div>
+                      </div>
+
+                      {stats.total > 0 ? (
+                        <>
+                          <div className="w-full h-6 bg-muted/20 rounded-md overflow-hidden flex ring-1 ring-border/50">
+                            {stats.concluidas > 0 && (
+                              <div
+                                style={{ width: `${(stats.concluidas / stats.total) * 100}%` }}
+                                className="bg-[#16a34a] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
+                                title={`Concluídas: ${stats.concluidas}`}
+                              >
+                                {(stats.concluidas / stats.total) * 100 >= 10 && (
+                                  <span className="text-xs font-bold text-white drop-shadow-sm">
+                                    {((stats.concluidas / stats.total) * 100).toFixed(0)}%
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {stats.pendentes - stats.atrasadas > 0 && (
+                              <div
+                                style={{
+                                  width: `${((stats.pendentes - stats.atrasadas) / stats.total) * 100}%`,
+                                }}
+                                className="bg-[#ffc107] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
+                                title={`Pendentes: ${stats.pendentes - stats.atrasadas}`}
+                              >
+                                {((stats.pendentes - stats.atrasadas) / stats.total) * 100 >=
+                                  10 && (
+                                  <span className="text-xs font-bold text-black drop-shadow-sm">
+                                    {(
+                                      ((stats.pendentes - stats.atrasadas) / stats.total) *
+                                      100
+                                    ).toFixed(0)}
+                                    %
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {stats.atrasadas > 0 && (
+                              <div
+                                style={{ width: `${(stats.atrasadas / stats.total) * 100}%` }}
+                                className="bg-[#ea5543] h-full hover:brightness-110 transition-all cursor-default flex items-center justify-center"
+                                title={`Atrasadas: ${stats.atrasadas}`}
+                              >
+                                {(stats.atrasadas / stats.total) * 100 >= 10 && (
+                                  <span className="text-xs font-bold text-white drop-shadow-sm">
+                                    {((stats.atrasadas / stats.total) * 100).toFixed(0)}%
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <div className="w-2 h-2 rounded-sm bg-[#16a34a]" />
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                                  Concluídas
+                                </span>
+                              </div>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xl font-bold tabular-nums">
+                                  {stats.concluidas}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <div className="w-2 h-2 rounded-sm bg-[#ffc107]" />
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                                  Pendentes
+                                </span>
+                              </div>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xl font-bold tabular-nums">
+                                  {stats.pendentes - stats.atrasadas}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <div className="w-2 h-2 rounded-sm bg-[#ea5543]" />
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                                  Atrasadas
+                                </span>
+                              </div>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xl font-bold tabular-nums text-[#ea5543]">
+                                  {stats.atrasadas}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-sm text-muted-foreground text-center py-4">
+                          Nenhuma avaliação encontrada
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+
               {/* Rankings Section */}
               <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <RankingList
@@ -1823,6 +2016,9 @@ export default function PDC() {
                         <Activity className="h-4 w-4 text-blue-500" />
                         Média Geral por Dimensões
                       </CardTitle>
+                      <CardDescription className="text-xs">
+                        Média consolidada da equipe por dimensão
+                      </CardDescription>
                     </CardHeader>
                     <CardContent className="flex-1 overflow-hidden p-4 pt-0">
                       {teamAggregates.dimMedias.length > 0 ? (
@@ -1883,78 +2079,126 @@ export default function PDC() {
                     </CardContent>
                   </Card>
 
-                  {/* Menores Notas por Critério */}
-                  <Card className="shadow-sm flex-1 flex flex-col">
+                  {/* Média por Critérios */}
+                  <Card className="shadow-sm flex-1 flex flex-col max-h-[400px]">
                     <CardHeader className="pb-3 shrink-0">
                       <CardTitle className="text-base flex items-center gap-2">
-                        <AlertCircle className="h-4 w-4 text-red-500" />
-                        Ranking de Oportunidades (Menores Notas)
+                        <BookOpen className="h-4 w-4 text-purple-500" />
+                        Média Geral por Critérios
                       </CardTitle>
                       <CardDescription className="text-xs">
-                        Critérios com as menores médias
+                        Visão geral de todos os critérios avaliados
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex-1 overflow-hidden p-4 pt-0">
-                      {teamAggregates.critMedias.length > 0 ? (
-                        <ChartContainer
-                          config={{}}
-                          className="w-full h-full min-h-[250px] aspect-auto"
-                        >
-                          <BarChart
-                            data={teamAggregates.critMedias
-                              .slice(0, 10)
-                              .map((c, i) => ({ ...c, shortTitle: `${i + 1}º ${c.titulo}` }))}
-                            layout="vertical"
-                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                            <XAxis type="number" domain={[0, 10]} hide />
-                            <YAxis
-                              dataKey="shortTitle"
-                              type="category"
-                              width={140}
-                              tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                              tickFormatter={(value) =>
-                                value.length > 22 ? `${value.substring(0, 22)}...` : value
-                              }
-                              axisLine={false}
-                              tickLine={false}
-                            />
-                            <ChartTooltip
-                              cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                              content={<CustomBarTooltip dataKeyName="titulo" />}
-                            />
-                            <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
-                              {teamAggregates.critMedias.slice(0, 10).map((entry, index) => {
-                                const color =
-                                  entry.media >= 6
-                                    ? '#22c55e'
-                                    : entry.media >= 4
-                                      ? '#eab308'
-                                      : '#ef4444'
-                                return <Cell key={`cell-${index}`} fill={color} />
-                              })}
-                              <LabelList
-                                dataKey="media"
-                                position="right"
-                                formatter={(val: number) => val.toFixed(1)}
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: 'bold',
-                                  fill: 'hsl(var(--foreground))',
-                                }}
-                              />
-                            </Bar>
-                          </BarChart>
-                        </ChartContainer>
-                      ) : (
-                        <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
-                          Nenhum dado disponível
-                        </div>
-                      )}
+                    <CardContent className="flex-1 overflow-hidden p-0">
+                      <ScrollArea className="h-[320px] w-full px-4 pb-4">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Critério</TableHead>
+                              <TableHead className="text-right">Média</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {teamAggregates.critMedias.map((c: any, i: number) => (
+                              <TableRow key={i}>
+                                <TableCell className="font-medium text-sm">{c.titulo}</TableCell>
+                                <TableCell className="text-right">
+                                  <span
+                                    className="font-bold"
+                                    style={{ color: getPrintColor(c.media) }}
+                                  >
+                                    {c.media.toFixed(1)}
+                                  </span>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </ScrollArea>
                     </CardContent>
                   </Card>
                 </div>
+              </section>
+
+              <section className="w-full">
+                <Card className="shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Activity className="h-5 w-5 text-primary" /> Médias de Dimensões por
+                      Colaborador
+                    </CardTitle>
+                    <CardDescription>
+                      Detalhamento do resultado de cada dimensão para cada colaborador avaliado.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="rounded-md border overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="min-w-[200px] whitespace-nowrap bg-muted/30">
+                              Colaborador
+                            </TableHead>
+                            {teamData.dimensoes.map((dim: string) => (
+                              <TableHead
+                                key={dim}
+                                className="text-center whitespace-nowrap px-4 bg-muted/30"
+                              >
+                                {dim}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {teamData.members.map((m: any) => (
+                            <TableRow
+                              key={m.id}
+                              className={cn(
+                                'cursor-pointer transition-colors hover:bg-muted/50',
+                                highlightedColab === m.id ? 'bg-muted' : '',
+                              )}
+                              onMouseEnter={() => setHighlightedColab(m.id)}
+                              onMouseLeave={() => setHighlightedColab(null)}
+                              onClick={() => toggleColaborador(m.id)}
+                            >
+                              <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap">
+                                <Avatar className="h-6 w-6 border" style={{ borderColor: m.color }}>
+                                  <AvatarFallback
+                                    className="text-[9px] font-bold bg-background"
+                                    style={{ color: m.color }}
+                                  >
+                                    {m.nome.substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="truncate max-w-[200px]" title={m.nome}>
+                                  {m.nome}
+                                </span>
+                              </TableCell>
+                              {teamData.dimensoes.map((dim: string) => {
+                                const val = m.dimMedias[dim]
+                                return (
+                                  <TableCell key={dim} className="text-center whitespace-nowrap">
+                                    {val !== undefined ? (
+                                      <span
+                                        className="font-semibold"
+                                        style={{ color: getPrintColor(val) }}
+                                      >
+                                        {val.toFixed(1)}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground">-</span>
+                                    )}
+                                  </TableCell>
+                                )
+                              })}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
               </section>
             </>
           ) : (
