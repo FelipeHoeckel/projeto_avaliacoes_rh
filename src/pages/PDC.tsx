@@ -9,17 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-} from '@/components/ui/chart'
-import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -30,15 +21,7 @@ import {
   ZAxis,
   ReferenceLine,
 } from 'recharts'
-import {
-  TrendingUp,
-  Activity,
-  Crosshair,
-  Target,
-  BrainCircuit,
-  Users,
-  AlertCircle,
-} from 'lucide-react'
+import { TrendingUp, Activity, Crosshair, Target, Users, AlertCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
@@ -55,21 +38,6 @@ import {
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown, X } from 'lucide-react'
 
-const chartConfigMediaGeral = {
-  media: { label: 'Média', color: 'hsl(var(--primary))' },
-}
-const chartConfigPerf = {
-  perf: { label: 'Performance', color: '#3b82f6' },
-}
-const chartConfigPot = {
-  pot: { label: 'Potencial', color: '#8b5cf6' },
-}
-const chartConfigDimensoes = {
-  tec: { label: 'Técnicas', color: '#3b82f6' },
-  comp: { label: 'Comportamental', color: '#8b5cf6' },
-  lid: { label: 'Liderança', color: '#ec4899' },
-  foc: { label: 'Foco Resultados', color: '#f59e0b' },
-}
 const chartConfigNineBox = {
   performance: { label: 'Performance', color: 'hsl(var(--primary))' },
   potencial: { label: 'Potencial', color: 'hsl(var(--primary))' },
@@ -195,7 +163,6 @@ export default function PDC() {
   const teamData = useMemo(() => {
     const membersMap = new Map()
     const dimensoesMap = new Map()
-    const evolutionMap = new Map()
 
     filteredAvaliacoes.forEach((av: any) => {
       const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
@@ -221,27 +188,6 @@ export default function PDC() {
           potSum = 0,
           potCount = 0
 
-        const dateObj = new Date(av.data_vencimento || av.created_at || '2099-01-01')
-        const day = String(dateObj.getUTCDate()).padStart(2, '0')
-        const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0')
-        const year = dateObj.getUTCFullYear()
-        const dateKey = `${day}/${month}/${year}`
-
-        if (!evolutionMap.has(dateKey)) {
-          evolutionMap.set(dateKey, {
-            periodo: dateKey,
-            timestamp: new Date(year, dateObj.getUTCMonth(), dateObj.getUTCDate()).getTime(),
-            sum: 0,
-            count: 0,
-            perfSum: 0,
-            perfCount: 0,
-            potSum: 0,
-            potCount: 0,
-            dims: {},
-          })
-        }
-        const evo = evolutionMap.get(dateKey)!
-
         av.respostas?.forEach((resp: any) => {
           if (resp.nota == null) return
           const crit = Array.isArray(resp.criterio) ? resp.criterio[0] : resp.criterio
@@ -264,20 +210,10 @@ export default function PDC() {
           if (tipo === 'Performance') {
             perfSum += resp.nota
             perfCount++
-            evo.perfSum += resp.nota
-            evo.perfCount++
           } else if (tipo === 'Potencial') {
             potSum += resp.nota
             potCount++
-            evo.potSum += resp.nota
-            evo.potCount++
           }
-
-          evo.sum += resp.nota
-          evo.count++
-          if (!evo.dims[dimName]) evo.dims[dimName] = { sum: 0, count: 0 }
-          evo.dims[dimName].sum += resp.nota
-          evo.dims[dimName].count++
         })
 
         if (perfCount > 0 || potCount > 0) {
@@ -315,37 +251,9 @@ export default function PDC() {
       media: Number((d.sum / d.count).toFixed(1)),
     }))
 
-    const dynConfig: any = {}
-    const finalEvolution = Array.from(evolutionMap.values())
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .map((e, i) => {
-        const res: any = {
-          periodo: e.periodo,
-          media: e.count > 0 ? Number((e.sum / e.count).toFixed(1)) : 0,
-          perf: e.perfCount > 0 ? Number((e.perfSum / e.perfCount).toFixed(1)) : 0,
-          pot: e.potCount > 0 ? Number((e.potSum / e.potCount).toFixed(1)) : 0,
-        }
-        Object.keys(e.dims).forEach((k, idx) => {
-          const safeKey =
-            k
-              .normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .replace(/[^a-zA-Z0-9]/g, '')
-              .toLowerCase() || `dim${idx}`
-          res[safeKey] =
-            e.dims[k].count > 0 ? Number((e.dims[k].sum / e.dims[k].count).toFixed(1)) : 0
-          if (!dynConfig[safeKey]) {
-            dynConfig[safeKey] = { label: k, color: `hsl(${(idx * 50) % 360}, 70%, 50%)` }
-          }
-        })
-        return res
-      })
-
     return {
       members: finalMembers,
       dimensoes: finalDimensoes,
-      evolution: finalEvolution,
-      configDimensoes: Object.keys(dynConfig).length > 0 ? dynConfig : chartConfigDimensoes,
     }
   }, [filteredAvaliacoes])
 
@@ -364,7 +272,9 @@ export default function PDC() {
   }, [teamData.members])
 
   const isEmpty = teamData.members.length === 0
-  const hasCompletedEvals = teamData.evolution.length > 0
+  const hasCompletedEvals = teamData.members.some(
+    (m) => m.statusBadge === 'Concluído' || m.statusBadge === 'Em andamento',
+  )
   const isFilterValid = selectedAvaliador !== '' && filterGestor !== ''
 
   return (
@@ -374,7 +284,7 @@ export default function PDC() {
           Plano de Desenvolvimento Coletivo
         </h2>
         <p className="text-muted-foreground">
-          Acompanhamento de Performance, Potencial e Evolução da Equipe.
+          Acompanhamento de Performance e Potencial da Equipe.
         </p>
       </div>
 
@@ -669,375 +579,229 @@ export default function PDC() {
           </CardDescription>
         </Card>
       ) : (
-        <Tabs defaultValue="resumo" className="space-y-6">
-          <TabsList className="bg-slate-100/50 dark:bg-slate-800/50 w-full sm:w-auto h-auto flex-wrap sm:flex-nowrap p-1">
-            <TabsTrigger value="resumo" className="px-6 py-2 w-full sm:w-auto">
-              Resumo da Equipe
-            </TabsTrigger>
-            <TabsTrigger value="historico" className="px-6 py-2 w-full sm:w-auto">
-              Evolução Histórica
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="resumo" className="space-y-10 animate-fade-in mt-0">
-            {/* Membros da Equipe Section */}
-            <section className="space-y-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Users className="h-6 w-6 text-primary" />
-                <h3 className="text-xl font-bold">Resumo da Equipe ({teamData.members.length})</h3>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {teamData.members.map((member: any) => (
-                  <Card
-                    key={member.id}
-                    className="shadow-sm hover:shadow-md transition-all duration-200"
-                  >
-                    <CardContent className="p-5">
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="text-base font-bold truncate pr-2" title={member.nome}>
-                          {member.nome}
-                        </div>
-                        <Badge
-                          variant={
-                            member.statusBadge === 'Concluído'
-                              ? 'default'
-                              : member.statusBadge === 'Em andamento'
-                                ? 'secondary'
-                                : 'outline'
-                          }
-                          className="text-[10px] px-1.5 py-0 whitespace-nowrap"
-                        >
-                          {member.statusBadge}
-                        </Badge>
+        <div className="space-y-10 animate-fade-in mt-0">
+          {/* Membros da Equipe Section */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Users className="h-6 w-6 text-primary" />
+              <h3 className="text-xl font-bold">Resumo da Equipe ({teamData.members.length})</h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {teamData.members.map((member: any) => (
+                <Card
+                  key={member.id}
+                  className="shadow-sm hover:shadow-md transition-all duration-200"
+                >
+                  <CardContent className="p-5">
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="text-base font-bold truncate pr-2" title={member.nome}>
+                        {member.nome}
                       </div>
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div className="bg-blue-50/50 dark:bg-blue-950/20 p-2.5 rounded-lg border border-blue-100 dark:border-blue-900/50 flex flex-col items-center justify-center">
-                          <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
-                            Performance
-                          </div>
-                          <div className="font-bold text-blue-600 dark:text-blue-400 text-lg leading-none">
-                            {member.performance > 0 ? member.performance.toFixed(1) : '-'}
-                          </div>
+                      <Badge
+                        variant={
+                          member.statusBadge === 'Concluído'
+                            ? 'default'
+                            : member.statusBadge === 'Em andamento'
+                              ? 'secondary'
+                              : 'outline'
+                        }
+                        className="text-[10px] px-1.5 py-0 whitespace-nowrap"
+                      >
+                        {member.statusBadge}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="bg-blue-50/50 dark:bg-blue-950/20 p-2.5 rounded-lg border border-blue-100 dark:border-blue-900/50 flex flex-col items-center justify-center">
+                        <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
+                          Performance
                         </div>
-                        <div className="bg-purple-50/50 dark:bg-purple-950/20 p-2.5 rounded-lg border border-purple-100 dark:border-purple-900/50 flex flex-col items-center justify-center">
-                          <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
-                            Potencial
-                          </div>
-                          <div className="font-bold text-purple-600 dark:text-purple-400 text-lg leading-none">
-                            {member.potencial > 0 ? member.potencial.toFixed(1) : '-'}
-                          </div>
+                        <div className="font-bold text-blue-600 dark:text-blue-400 text-lg leading-none">
+                          {member.performance > 0 ? member.performance.toFixed(1) : '-'}
                         </div>
+                      </div>
+                      <div className="bg-purple-50/50 dark:bg-purple-950/20 p-2.5 rounded-lg border border-purple-100 dark:border-purple-900/50 flex flex-col items-center justify-center">
+                        <div className="text-muted-foreground mb-1 text-[11px] uppercase font-semibold tracking-wider">
+                          Potencial
+                        </div>
+                        <div className="font-bold text-purple-600 dark:text-purple-400 text-lg leading-none">
+                          {member.potencial > 0 ? member.potencial.toFixed(1) : '-'}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+
+          {hasCompletedEvals ? (
+            <>
+              {/* Nine Box Section */}
+              <section className="space-y-6">
+                <div className="flex flex-wrap justify-center gap-6">
+                  <Card className="min-w-[220px] text-center border-t-4 border-t-[#3b82f6] shadow-sm">
+                    <CardContent className="pt-6">
+                      <div className="flex justify-center mb-2">
+                        <Activity className="h-5 w-5 text-[#3b82f6]" />
+                      </div>
+                      <div className="text-sm font-medium text-muted-foreground mb-1">
+                        Performance Média da Equipe
+                      </div>
+                      <div className="text-3xl font-bold text-[#3b82f6]">
+                        {mediaPerf.toFixed(1)}
                       </div>
                     </CardContent>
                   </Card>
-                ))}
-              </div>
-            </section>
+                  <Card className="min-w-[220px] text-center border-t-4 border-t-[#8b5cf6] shadow-sm">
+                    <CardContent className="pt-6">
+                      <div className="flex justify-center mb-2">
+                        <TrendingUp className="h-5 w-5 text-[#8b5cf6]" />
+                      </div>
+                      <div className="text-sm font-medium text-muted-foreground mb-1">
+                        Potencial Médio da Equipe
+                      </div>
+                      <div className="text-3xl font-bold text-[#8b5cf6]">{mediaPot.toFixed(1)}</div>
+                    </CardContent>
+                  </Card>
+                </div>
 
-            {hasCompletedEvals ? (
-              <>
-                {/* Nine Box Section */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Crosshair className="h-5 w-5 text-primary" /> Nine-Box da Equipe
+                    </CardTitle>
+                    <CardDescription>
+                      Distribuição dos colaboradores ativos baseada em Performance e Potencial
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ChartContainer config={chartConfigNineBox} className="h-[400px] w-full">
+                      <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" opacity={0.5} />
+                        <XAxis
+                          type="number"
+                          dataKey="performance"
+                          name="Performance"
+                          domain={[0, 10]}
+                          ticks={[0, 3.33, 6.66, 10]}
+                        />
+                        <YAxis
+                          type="number"
+                          dataKey="potencial"
+                          name="Potencial"
+                          domain={[0, 10]}
+                          ticks={[0, 3.33, 6.66, 10]}
+                        />
+                        <ZAxis type="category" dataKey="nome" name="Colaborador" />
+                        <ChartTooltip
+                          cursor={{ strokeDasharray: '3 3' }}
+                          content={<ChartTooltipContent />}
+                        />
+                        <ReferenceLine
+                          x={3.33}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeOpacity={0.5}
+                          strokeDasharray="4 4"
+                        />
+                        <ReferenceLine
+                          x={6.66}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeOpacity={0.5}
+                          strokeDasharray="4 4"
+                        />
+                        <ReferenceLine
+                          y={3.33}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeOpacity={0.5}
+                          strokeDasharray="4 4"
+                        />
+                        <ReferenceLine
+                          y={6.66}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeOpacity={0.5}
+                          strokeDasharray="4 4"
+                        />
+                        <Scatter
+                          name="Colaboradores"
+                          data={teamData.members.filter(
+                            (m) => m.performance > 0 || m.potencial > 0,
+                          )}
+                          fill="hsl(var(--primary))"
+                        />
+                      </ScatterChart>
+                    </ChartContainer>
+                  </CardContent>
+                </Card>
+              </section>
+
+              {/* Competências Section */}
+              {teamData.dimensoes.length > 0 && (
                 <section className="space-y-6">
-                  <div className="flex flex-wrap justify-center gap-6">
-                    <Card className="min-w-[220px] text-center border-t-4 border-t-[#3b82f6] shadow-sm">
-                      <CardContent className="pt-6">
-                        <div className="flex justify-center mb-2">
-                          <Activity className="h-5 w-5 text-[#3b82f6]" />
-                        </div>
-                        <div className="text-sm font-medium text-muted-foreground mb-1">
-                          Performance Média da Equipe
-                        </div>
-                        <div className="text-3xl font-bold text-[#3b82f6]">
-                          {mediaPerf.toFixed(1)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    <Card className="min-w-[220px] text-center border-t-4 border-t-[#8b5cf6] shadow-sm">
-                      <CardContent className="pt-6">
-                        <div className="flex justify-center mb-2">
-                          <TrendingUp className="h-5 w-5 text-[#8b5cf6]" />
-                        </div>
-                        <div className="text-sm font-medium text-muted-foreground mb-1">
-                          Potencial Médio da Equipe
-                        </div>
-                        <div className="text-3xl font-bold text-[#8b5cf6]">
-                          {mediaPot.toFixed(1)}
-                        </div>
-                      </CardContent>
-                    </Card>
+                  <div className="flex flex-wrap justify-center gap-4">
+                    {teamData.dimensoes.map((dim, i) => (
+                      <Card key={i} className="min-w-[180px] text-center shadow-sm">
+                        <CardContent className="pt-6 pb-6">
+                          <div className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
+                            {dim.nome}
+                          </div>
+                          <div className="text-2xl font-bold text-primary">
+                            {(dim.media || 0).toFixed(1)}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </div>
 
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
-                        <Crosshair className="h-5 w-5 text-primary" /> Nine-Box da Equipe
+                        <Target className="h-5 w-5 text-primary" /> Mapeamento de Competências
                       </CardTitle>
-                      <CardDescription>
-                        Distribuição dos colaboradores ativos baseada em Performance e Potencial
-                      </CardDescription>
+                      <CardDescription>Média geral da equipe por dimensão</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <ChartContainer config={chartConfigNineBox} className="h-[400px] w-full">
-                        <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                          <CartesianGrid strokeDasharray="3 3" opacity={0.5} />
-                          <XAxis
-                            type="number"
-                            dataKey="performance"
-                            name="Performance"
-                            domain={[0, 10]}
-                            ticks={[0, 3.33, 6.66, 10]}
+                      <ChartContainer config={chartConfigMapeamento} className="h-[300px]">
+                        <BarChart
+                          data={teamData.dimensoes}
+                          layout="vertical"
+                          margin={{ left: 40, right: 20 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            horizontal={true}
+                            vertical={false}
+                            opacity={0.5}
                           />
+                          <XAxis type="number" domain={[0, 10]} />
                           <YAxis
-                            type="number"
-                            dataKey="potencial"
-                            name="Potencial"
-                            domain={[0, 10]}
-                            ticks={[0, 3.33, 6.66, 10]}
+                            dataKey="nome"
+                            type="category"
+                            tickLine={false}
+                            axisLine={false}
+                            width={120}
                           />
-                          <ZAxis type="category" dataKey="nome" name="Colaborador" />
                           <ChartTooltip
-                            cursor={{ strokeDasharray: '3 3' }}
+                            cursor={{ fill: 'transparent' }}
                             content={<ChartTooltipContent />}
                           />
-                          <ReferenceLine
-                            x={3.33}
-                            stroke="hsl(var(--muted-foreground))"
-                            strokeOpacity={0.5}
-                            strokeDasharray="4 4"
-                          />
-                          <ReferenceLine
-                            x={6.66}
-                            stroke="hsl(var(--muted-foreground))"
-                            strokeOpacity={0.5}
-                            strokeDasharray="4 4"
-                          />
-                          <ReferenceLine
-                            y={3.33}
-                            stroke="hsl(var(--muted-foreground))"
-                            strokeOpacity={0.5}
-                            strokeDasharray="4 4"
-                          />
-                          <ReferenceLine
-                            y={6.66}
-                            stroke="hsl(var(--muted-foreground))"
-                            strokeOpacity={0.5}
-                            strokeDasharray="4 4"
-                          />
-                          <Scatter
-                            name="Colaboradores"
-                            data={teamData.members.filter(
-                              (m) => m.performance > 0 || m.potencial > 0,
-                            )}
-                            fill="hsl(var(--primary))"
-                          />
-                        </ScatterChart>
+                          <Bar dataKey="media" fill="var(--color-media)" radius={[0, 4, 4, 0]} />
+                        </BarChart>
                       </ChartContainer>
                     </CardContent>
                   </Card>
                 </section>
-
-                {/* Competências Section */}
-                {teamData.dimensoes.length > 0 && (
-                  <section className="space-y-6">
-                    <div className="flex flex-wrap justify-center gap-4">
-                      {teamData.dimensoes.map((dim, i) => (
-                        <Card key={i} className="min-w-[180px] text-center shadow-sm">
-                          <CardContent className="pt-6 pb-6">
-                            <div className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
-                              {dim.nome}
-                            </div>
-                            <div className="text-2xl font-bold text-primary">
-                              {(dim.media || 0).toFixed(1)}
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <Target className="h-5 w-5 text-primary" /> Mapeamento de Competências
-                        </CardTitle>
-                        <CardDescription>Média geral da equipe por dimensão</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <ChartContainer config={chartConfigMapeamento} className="h-[300px]">
-                          <BarChart
-                            data={teamData.dimensoes}
-                            layout="vertical"
-                            margin={{ left: 40, right: 20 }}
-                          >
-                            <CartesianGrid
-                              strokeDasharray="3 3"
-                              horizontal={true}
-                              vertical={false}
-                              opacity={0.5}
-                            />
-                            <XAxis type="number" domain={[0, 10]} />
-                            <YAxis
-                              dataKey="nome"
-                              type="category"
-                              tickLine={false}
-                              axisLine={false}
-                              width={120}
-                            />
-                            <ChartTooltip
-                              cursor={{ fill: 'transparent' }}
-                              content={<ChartTooltipContent />}
-                            />
-                            <Bar dataKey="media" fill="var(--color-media)" radius={[0, 4, 4, 0]} />
-                          </BarChart>
-                        </ChartContainer>
-                      </CardContent>
-                    </Card>
-                  </section>
-                )}
-              </>
-            ) : (
-              <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50">
-                <CardTitle className="text-lg mb-2">Sem histórico consolidado</CardTitle>
-                <CardDescription>
-                  Ainda não existem avaliações concluídas para gerar os gráficos de performance e
-                  competências da equipe.
-                </CardDescription>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="historico" className="space-y-10 animate-fade-in mt-0">
-            {hasCompletedEvals ? (
-              <section className="space-y-6">
-                {/* Histórico Section */}
-                <div className="flex items-center gap-2 mb-4">
-                  <BrainCircuit className="h-6 w-6 text-primary" />
-                  <h3 className="text-xl font-bold">Evolução Histórica da Equipe</h3>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Média Geral</CardTitle>
-                      <CardDescription>Média geral da equipe por período (Diário)</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigMediaGeral} className="h-[300px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="periodo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <ChartLegend content={<ChartLegendContent />} />
-                          <Line
-                            type="monotone"
-                            dataKey="media"
-                            name="Média Geral"
-                            stroke="var(--color-media)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Média por Dimensões</CardTitle>
-                      <CardDescription>
-                        Média por dimensão ao longo do tempo (Diário)
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={teamData.configDimensoes} className="h-[300px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="periodo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <ChartLegend content={<ChartLegendContent />} />
-                          {Object.keys(teamData.configDimensoes).map((key) => (
-                            <Line
-                              key={key}
-                              type="monotone"
-                              dataKey={key}
-                              stroke={`var(--color-${key})`}
-                              strokeWidth={2}
-                            />
-                          ))}
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Média de Performance</CardTitle>
-                      <CardDescription>
-                        Média de performance da equipe por período (Diário)
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigPerf} className="h-[300px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="periodo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <ChartLegend content={<ChartLegendContent />} />
-                          <Line
-                            type="monotone"
-                            dataKey="perf"
-                            name="Performance"
-                            stroke="var(--color-perf)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Média de Potencial</CardTitle>
-                      <CardDescription>
-                        Média de potencial da equipe por período (Diário)
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer config={chartConfigPot} className="h-[300px]">
-                        <LineChart data={teamData.evolution}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
-                          <XAxis dataKey="periodo" />
-                          <YAxis domain={[0, 10]} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <ChartLegend content={<ChartLegendContent />} />
-                          <Line
-                            type="monotone"
-                            dataKey="pot"
-                            name="Potencial"
-                            stroke="var(--color-pot)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-                </div>
-              </section>
-            ) : (
-              <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50">
-                <CardTitle className="text-lg mb-2">Sem histórico consolidado</CardTitle>
-                <CardDescription>
-                  Ainda não existem avaliações concluídas para exibir a evolução histórica da
-                  equipe.
-                </CardDescription>
-              </Card>
-            )}
-          </TabsContent>
-        </Tabs>
+              )}
+            </>
+          ) : (
+            <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50">
+              <CardTitle className="text-lg mb-2">Sem histórico consolidado</CardTitle>
+              <CardDescription>
+                Ainda não existem avaliações concluídas para gerar os gráficos de performance e
+                competências da equipe.
+              </CardDescription>
+            </Card>
+          )}
+        </div>
       )}
     </div>
   )
