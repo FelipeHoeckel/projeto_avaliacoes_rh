@@ -118,21 +118,38 @@ const NINE_BOXES = [
 ]
 
 const CustomRadarLegend = (props: any) => {
-  const { payload, members } = props
+  const { payload, members, highlightedColab, setHighlightedColab, toggleColaborador } = props
   if (!payload || !members) return null
   return (
     <div className="flex flex-wrap justify-center gap-4 mt-4">
       {payload.map((entry: any, index: number) => {
         const member = members.find((m: any) => m.id === entry.value)
         if (!member) return null
+
+        const isHighlighted = highlightedColab === member.id
+        const isFaded = highlightedColab !== null && highlightedColab !== member.id
+
         return (
-          <div key={`item-${index}`} className="flex items-center gap-1.5">
-            <Avatar className="h-6 w-6 border-2" style={{ borderColor: entry.color }}>
-              <AvatarFallback className="text-[9px] bg-background">
+          <div
+            key={`item-${index}`}
+            className={cn(
+              'flex items-center gap-1.5 cursor-pointer transition-all duration-200 p-1.5 rounded-md hover:bg-muted/50',
+              isHighlighted ? 'bg-muted shadow-sm ring-1 ring-border scale-105' : '',
+              isFaded ? 'opacity-40 grayscale' : 'opacity-100',
+            )}
+            onMouseEnter={() => setHighlightedColab(member.id)}
+            onMouseLeave={() => setHighlightedColab(null)}
+            onClick={() => toggleColaborador(member.id)}
+          >
+            <Avatar className="h-6 w-6 border-2" style={{ borderColor: member.color }}>
+              <AvatarFallback
+                className="text-[9px] bg-background font-bold"
+                style={{ color: member.color }}
+              >
                 {member.nome.substring(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <span className="text-xs font-medium text-muted-foreground">{member.nome}</span>
+            <span className="text-xs font-medium text-foreground select-none">{member.nome}</span>
           </div>
         )
       })}
@@ -144,10 +161,13 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload
     return (
-      <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative">
+      <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative pointer-events-none">
         <div className="flex items-center gap-2">
           <Avatar className="h-8 w-8 border-2" style={{ borderColor: data.color }}>
-            <AvatarFallback className="text-[10px] bg-background">
+            <AvatarFallback
+              className="text-[10px] bg-background font-bold"
+              style={{ color: data.color }}
+            >
               {data.name.substring(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>
@@ -168,17 +188,40 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
 }
 
 const CustomScatterShape = (props: any) => {
-  const { cx, cy, payload } = props
+  const { cx, cy, payload, highlightedColab } = props
   if (cx === undefined || cy === undefined) return null
 
   const name = payload?.name || 'C'
+  const id = payload?.id
   const initials = name.substring(0, 2).toUpperCase()
   const color = payload?.color || 'hsl(var(--primary))'
 
+  const isHighlighted = highlightedColab === id
+  const isFaded = highlightedColab !== null && highlightedColab !== id
+
   return (
-    <g transform={`translate(${cx},${cy})`}>
-      <circle r={14} fill="hsl(var(--background))" stroke={color} strokeWidth={2} />
-      <text x={0} y={0} dy={4} textAnchor="middle" fill={color} fontSize={10} fontWeight="bold">
+    <g
+      transform={`translate(${cx},${cy})`}
+      className="transition-all duration-300 ease-in-out cursor-pointer"
+      style={{ opacity: isFaded ? 0.3 : 1 }}
+    >
+      <circle
+        r={isHighlighted ? 18 : 14}
+        fill="hsl(var(--background))"
+        stroke={color}
+        strokeWidth={isHighlighted ? 3 : 2}
+        className="transition-all duration-300"
+      />
+      <text
+        x={0}
+        y={0}
+        dy={isHighlighted ? 5 : 4}
+        textAnchor="middle"
+        fill={color}
+        fontSize={isHighlighted ? 12 : 10}
+        fontWeight="bold"
+        className="transition-all duration-300 pointer-events-none select-none"
+      >
         {initials}
       </text>
     </g>
@@ -191,12 +234,18 @@ const RankingList = ({
   data,
   dataKey,
   colorClass,
+  highlightedColab,
+  setHighlightedColab,
+  toggleColaborador,
 }: {
   title: string
   icon: any
   data: any[]
   dataKey: string
   colorClass: string
+  highlightedColab: string | null
+  setHighlightedColab: (id: string | null) => void
+  toggleColaborador: (id: string) => void
 }) => {
   const [search, setSearch] = useState('')
   const filtered = data
@@ -217,30 +266,48 @@ const RankingList = ({
           className="h-8 text-sm mt-2"
         />
       </CardHeader>
-      <CardContent className="flex-1 overflow-y-auto pr-2 space-y-4">
+      <CardContent className="flex-1 overflow-y-auto pr-2 space-y-2">
         {filtered.length === 0 ? (
           <div className="text-center text-sm text-muted-foreground mt-10">
             Nenhum colaborador encontrado
           </div>
         ) : (
           filtered.map((item, idx) => (
-            <div key={item.id} className="flex items-center gap-3">
+            <div
+              key={item.id}
+              className={cn(
+                'flex items-center gap-3 p-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors hover:bg-muted/50',
+                highlightedColab === item.id ? 'bg-muted ring-1 ring-border shadow-sm' : '',
+                highlightedColab !== null && highlightedColab !== item.id
+                  ? 'opacity-40 grayscale'
+                  : 'opacity-100',
+              )}
+              onMouseEnter={() => setHighlightedColab(item.id)}
+              onMouseLeave={() => setHighlightedColab(null)}
+              onClick={() => toggleColaborador(item.id)}
+            >
               <div className="w-5 text-right font-bold text-muted-foreground text-xs">
                 {idx + 1}º
               </div>
-              <Avatar className="h-8 w-8 shrink-0 border border-muted">
-                <AvatarFallback className="text-[10px] bg-muted/50">
+              <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
+                <AvatarFallback
+                  className="text-[10px] bg-background font-bold"
+                  style={{ color: item.color }}
+                >
                   {item.nome.substring(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 overflow-hidden">
-                <div className="text-sm font-medium truncate" title={item.nome}>
+                <div className="text-sm font-medium truncate select-none" title={item.nome}>
                   {item.nome}
                 </div>
                 <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
                   <div
-                    className="h-full rounded-full"
-                    style={{ width: `${(item[dataKey] / 10) * 100}%`, backgroundColor: colorClass }}
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${(item[dataKey] / 10) * 100}%`,
+                      backgroundColor: colorClass,
+                    }}
                   />
                 </div>
               </div>
@@ -269,6 +336,7 @@ export default function PDC() {
   const [loading, setLoading] = useState(false)
   const [rawAvaliacoes, setRawAvaliacoes] = useState<any[]>([])
   const [openAvaliador, setOpenAvaliador] = useState(false)
+  const [highlightedColab, setHighlightedColab] = useState<string | null>(null)
 
   useEffect(() => {
     async function loadInitialData() {
@@ -312,7 +380,8 @@ export default function PDC() {
       try {
         const query = supabase
           .from('avaliacoes')
-          .select(`
+          .select(
+            `
             id, ciclo, data_vencimento, created_at, status,
             colaborador:colaboradores!avaliacoes_colaborador_id_fkey(
               id, nome, status, eh_gestor,
@@ -324,7 +393,8 @@ export default function PDC() {
                 dimensao:dimensoes_avaliacao(id, nome, tipo_dimensao, peso)
               )
             )
-          `)
+          `,
+          )
           .eq('gestor_id', selectedAvaliador)
 
         const { data: avData } = await query
@@ -341,6 +411,18 @@ export default function PDC() {
     setSelectedSetores([])
   }, [selectedAvaliador])
 
+  const toggleColaborador = (id: string) => {
+    setSelectedColaboradores((prev) => {
+      if (prev.length === 0) {
+        return [id]
+      }
+      if (prev.includes(id)) {
+        return prev.filter((x) => x !== id)
+      }
+      return [...prev, id]
+    })
+  }
+
   const availableColaboradores = useMemo(() => {
     const map = new Map()
     rawAvaliacoes.forEach((av) => {
@@ -349,7 +431,12 @@ export default function PDC() {
         map.set(colab.id, colab)
       }
     })
-    return Array.from(map.values()).sort((a: any, b: any) => a.nome.localeCompare(b.nome))
+    return Array.from(map.values())
+      .sort((a: any, b: any) => a.nome.localeCompare(b.nome))
+      .map((c: any, i: number) => ({
+        ...c,
+        color: RADAR_COLORS[i % RADAR_COLORS.length],
+      }))
   }, [rawAvaliacoes])
 
   const filteredAvaliacoes = useMemo(() => {
@@ -452,6 +539,9 @@ export default function PDC() {
       const potencial = potWeight > 0 ? potSum / potWeight : 0
       const mediaGeral = totalWeight > 0 ? totalWeightedSum / totalWeight : 0
 
+      const baseColab = availableColaboradores.find((c: any) => c.id === member.id)
+      const color = baseColab?.color || RADAR_COLORS[0]
+
       return {
         id: member.id,
         nome: member.nome,
@@ -459,6 +549,7 @@ export default function PDC() {
         potencial: Number(potencial.toFixed(2)),
         mediaGeral: Number(mediaGeral.toFixed(2)),
         dimMedias,
+        color,
       }
     })
 
@@ -475,23 +566,23 @@ export default function PDC() {
       radarData,
       dimensoes: Array.from(dimensoesSet),
     }
-  }, [filteredAvaliacoes])
+  }, [filteredAvaliacoes, availableColaboradores])
 
   const radarConfig = useMemo(() => {
     const cfg: any = {}
-    teamData.members.forEach((m, i) => {
-      cfg[m.id] = { label: m.nome, color: RADAR_COLORS[i % RADAR_COLORS.length] }
+    teamData.members.forEach((m) => {
+      cfg[m.id] = { label: m.nome, color: m.color }
     })
     return cfg
   }, [teamData.members])
 
   const nineBoxData = useMemo(() => {
-    return teamData.members.map((m, idx) => ({
+    return teamData.members.map((m) => ({
       x: m.performance,
       y: m.potencial,
       name: m.nome,
       id: m.id,
-      color: RADAR_COLORS[idx % RADAR_COLORS.length],
+      color: m.color,
     }))
   }, [teamData.members])
 
@@ -814,6 +905,9 @@ export default function PDC() {
                   data={teamData.members}
                   dataKey="performance"
                   colorClass="#3b82f6"
+                  highlightedColab={highlightedColab}
+                  setHighlightedColab={setHighlightedColab}
+                  toggleColaborador={toggleColaborador}
                 />
                 <RankingList
                   title="Ranking de Potencial"
@@ -821,6 +915,9 @@ export default function PDC() {
                   data={teamData.members}
                   dataKey="potencial"
                   colorClass="#10b981"
+                  highlightedColab={highlightedColab}
+                  setHighlightedColab={setHighlightedColab}
+                  toggleColaborador={toggleColaborador}
                 />
                 <RankingList
                   title="Ranking Média Geral"
@@ -828,6 +925,9 @@ export default function PDC() {
                   data={teamData.members}
                   dataKey="mediaGeral"
                   colorClass="#8b5cf6"
+                  highlightedColab={highlightedColab}
+                  setHighlightedColab={setHighlightedColab}
+                  toggleColaborador={toggleColaborador}
                 />
               </section>
 
@@ -902,7 +1002,15 @@ export default function PDC() {
                         <Scatter
                           name="Colaboradores"
                           data={nineBoxData}
-                          shape={<CustomScatterShape />}
+                          shape={<CustomScatterShape highlightedColab={highlightedColab} />}
+                          onMouseEnter={(data: any) =>
+                            setHighlightedColab(data?.id || data?.payload?.id)
+                          }
+                          onMouseLeave={() => setHighlightedColab(null)}
+                          onClick={(data: any) => {
+                            const id = data?.id || data?.payload?.id
+                            if (id) toggleColaborador(id)
+                          }}
                         >
                           {nineBoxData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
@@ -931,17 +1039,36 @@ export default function PDC() {
                         />
                         <PolarRadiusAxis angle={30} domain={[0, 10]} />
                         <ChartTooltip content={<ChartTooltipContent />} />
-                        {teamData.members.map((m: any) => (
-                          <Radar
-                            key={m.id}
-                            name={m.nome}
-                            dataKey={m.id}
-                            stroke={`var(--color-${m.id})`}
-                            fill={`var(--color-${m.id})`}
-                            fillOpacity={0.15}
-                          />
-                        ))}
-                        <Legend content={<CustomRadarLegend members={teamData.members} />} />
+                        {teamData.members.map((m: any) => {
+                          const isHighlighted = highlightedColab === m.id
+                          const isFaded = highlightedColab !== null && highlightedColab !== m.id
+                          return (
+                            <Radar
+                              key={m.id}
+                              name={m.nome}
+                              dataKey={m.id}
+                              stroke={m.color}
+                              fill={m.color}
+                              fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
+                              strokeOpacity={isFaded ? 0.1 : 1}
+                              strokeWidth={isHighlighted ? 3 : 2}
+                              style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
+                              onMouseEnter={() => setHighlightedColab(m.id)}
+                              onMouseLeave={() => setHighlightedColab(null)}
+                              onClick={() => toggleColaborador(m.id)}
+                            />
+                          )
+                        })}
+                        <Legend
+                          content={
+                            <CustomRadarLegend
+                              members={teamData.members}
+                              highlightedColab={highlightedColab}
+                              setHighlightedColab={setHighlightedColab}
+                              toggleColaborador={toggleColaborador}
+                            />
+                          }
+                        />
                       </RadarChart>
                     </ChartContainer>
                   </CardContent>
