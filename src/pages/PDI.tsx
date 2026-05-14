@@ -436,23 +436,6 @@ export default function PDI() {
     : colabDetails?.setor?.setores
   const gestorObj = Array.isArray(setorObj?.gestor) ? setorObj?.gestor[0] : setorObj?.gestor
 
-  let avaliadorResp = 'Não definido'
-  if (allAvaliacoes && allAvaliacoes.length > 0) {
-    const avsComGestor = allAvaliacoes.filter((av) => av.gestor_id)
-    if (avsComGestor.length > 0) {
-      const lastAv = avsComGestor[avsComGestor.length - 1]
-      const g = Array.isArray(lastAv.gestor) ? lastAv.gestor[0] : lastAv.gestor
-      if (g && g.nome) avaliadorResp = g.nome
-    }
-  }
-  if (
-    avaliadorResp === 'Não definido' &&
-    gestorObj?.nome &&
-    gestorObj?.nome !== colabDetails?.colab?.nome
-  ) {
-    avaliadorResp = gestorObj.nome
-  }
-
   const setorNome = setorObj?.nome || '-'
   const cargoObj = Array.isArray(colabDetails?.cargo?.descritivos_funcao)
     ? colabDetails?.cargo?.descritivos_funcao[0]
@@ -460,7 +443,7 @@ export default function PDI() {
   const cargoNome = cargoObj?.nome || '-'
 
   const getMediaColor = (val: number) => {
-    if (!val) return 'text-foreground'
+    if (!val || val === 0) return 'text-foreground'
     if (val >= 6) return 'text-[#16a34a]'
     if (val >= 4) return 'text-[#ffc107]'
     return 'text-[#ea5543]'
@@ -589,11 +572,6 @@ export default function PDI() {
                               {colabDetails.colab?.eh_gestor ? 'Sim' : 'Não'}
                             </span>
                           </p>
-                          <p className="flex items-center justify-center sm:justify-start gap-2">
-                            <Star className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
-                            Avaliador Resp.:{' '}
-                            <span className="font-medium text-foreground">{avaliadorResp}</span>
-                          </p>
                         </div>
 
                         <div className="space-y-1.5 text-sm text-muted-foreground text-center sm:text-left">
@@ -644,67 +622,147 @@ export default function PDI() {
               </Card>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 h-full">
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Ativos</p>
-                  <p className="text-3xl font-bold text-foreground">{stats.concluidas}</p>
-                </CardContent>
-              </Card>
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Pendentes</p>
-                  <p className="text-3xl font-bold text-foreground">{stats.pendentes}</p>
-                </CardContent>
-              </Card>
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Atrasados</p>
-                  <p
-                    className={cn(
-                      'text-3xl font-bold',
-                      stats.atrasadas > 1 ? 'text-[#ea5543]' : 'text-foreground',
-                    )}
-                  >
-                    {stats.atrasadas}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">
-                    Média Performance
-                  </p>
-                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaPerf))}>
-                    {stats.mediaPerf.toLocaleString('pt-BR', {
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 2,
-                    })}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">Média Potencial</p>
-                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaPot))}>
-                    {stats.mediaPot.toLocaleString('pt-BR', {
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 2,
-                    })}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="flex flex-col">
-                <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
-                  <p className="text-sm font-medium text-muted-foreground mb-1">Média Geral</p>
-                  <p className={cn('text-3xl font-bold', getMediaColor(stats.mediaGeral))}>
-                    {stats.mediaGeral.toLocaleString('pt-BR', {
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 2,
-                    })}
-                  </p>
-                </CardContent>
-              </Card>
+            <div className="flex flex-col gap-4 h-full">
+              {(() => {
+                const total = stats.concluidas + stats.pendentes
+                const pendentesNoPrazo = stats.pendentes - stats.atrasadas
+                const pctConcluidas = total > 0 ? (stats.concluidas / total) * 100 : 0
+                const pctPendentes = total > 0 ? (pendentesNoPrazo / total) * 100 : 0
+                const pctAtrasadas = total > 0 ? (stats.atrasadas / total) * 100 : 0
+                const corAtrasado = stats.atrasadas > 1 ? 'bg-[#ea5543]' : 'bg-orange-400'
+
+                return (
+                  <Card className="flex-none shadow-sm">
+                    <CardContent className="p-5 sm:p-6">
+                      <div className="flex flex-col gap-4">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                          Status dos PDIs
+                        </p>
+                        <div className="flex items-center gap-5">
+                          <div className="flex-1 h-10 bg-muted/60 rounded-full overflow-hidden flex ring-1 ring-border/50">
+                            {stats.concluidas > 0 && (
+                              <div
+                                style={{ width: `${pctConcluidas}%` }}
+                                className="bg-[#16a34a] hover:brightness-110 transition-all cursor-default"
+                                title={`Ativos: ${stats.concluidas}`}
+                              />
+                            )}
+                            {pendentesNoPrazo > 0 && (
+                              <div
+                                style={{ width: `${pctPendentes}%` }}
+                                className="bg-[#ffc107] hover:brightness-110 transition-all cursor-default"
+                                title={`Pendentes: ${pendentesNoPrazo}`}
+                              />
+                            )}
+                            {stats.atrasadas > 0 && (
+                              <div
+                                style={{ width: `${pctAtrasadas}%` }}
+                                className={cn(
+                                  'hover:brightness-110 transition-all cursor-default',
+                                  corAtrasado,
+                                )}
+                                title={`Atrasados: ${stats.atrasadas}`}
+                              />
+                            )}
+                          </div>
+                          <div className="flex flex-col items-center justify-center shrink-0 min-w-[3.5rem] bg-muted/30 px-3 py-1.5 rounded-lg border">
+                            <span className="text-3xl font-bold tabular-nums text-foreground leading-none">
+                              {total}
+                            </span>
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground mt-1 tracking-widest">
+                              Total
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-[#16a34a] ring-2 ring-[#16a34a]/20" />
+                            Ativos ({stats.concluidas})
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-[#ffc107] ring-2 ring-[#ffc107]/20" />
+                            Pendentes ({pendentesNoPrazo})
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                'w-3 h-3 rounded-full ring-2',
+                                stats.atrasadas > 1
+                                  ? 'bg-[#ea5543] ring-[#ea5543]/20'
+                                  : 'bg-orange-400 ring-orange-400/20',
+                              )}
+                            />
+                            Atrasados ({stats.atrasadas})
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })()}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                <Card className="flex flex-col shadow-sm">
+                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                    <p className="text-sm font-medium text-muted-foreground mb-2">
+                      Média Performance
+                    </p>
+                    <div className="flex items-center justify-center h-14 w-full">
+                      <p
+                        className={cn(
+                          'text-4xl font-bold tracking-tight',
+                          getMediaColor(stats.mediaPerf),
+                        )}
+                      >
+                        {stats.mediaPerf.toLocaleString('pt-BR', {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="flex flex-col shadow-sm">
+                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center">
+                    <p className="text-sm font-medium text-muted-foreground mb-2">
+                      Média Potencial
+                    </p>
+                    <div className="flex items-center justify-center h-14 w-full">
+                      <p
+                        className={cn(
+                          'text-4xl font-bold tracking-tight',
+                          getMediaColor(stats.mediaPot),
+                        )}
+                      >
+                        {stats.mediaPot.toLocaleString('pt-BR', {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="flex flex-col shadow-sm border-primary/20">
+                  <CardContent className="p-4 flex-1 flex flex-col justify-center items-center text-center bg-primary/5 rounded-xl">
+                    <p className="text-sm font-bold text-primary mb-2 uppercase tracking-wide">
+                      Média Geral
+                    </p>
+                    <div className="flex items-center justify-center h-14 w-full">
+                      <p
+                        className={cn(
+                          'text-4xl font-bold tracking-tight drop-shadow-sm',
+                          getMediaColor(stats.mediaGeral),
+                        )}
+                      >
+                        {stats.mediaGeral.toLocaleString('pt-BR', {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
 
