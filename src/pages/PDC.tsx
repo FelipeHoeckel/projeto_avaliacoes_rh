@@ -117,39 +117,57 @@ const NINE_BOXES = [
   { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
 ]
 
-const CustomRadarLegend = (props: any) => {
-  const { payload, members, highlightedColab, setHighlightedColab, toggleColaborador } = props
-  if (!payload || !members) return null
-  return (
-    <div className="flex flex-wrap justify-center gap-4 mt-4">
-      {payload.map((entry: any, index: number) => {
-        const member = members.find((m: any) => m.id === entry.value)
-        if (!member) return null
+const RadarLegend = ({
+  members,
+  highlightedColab,
+  setHighlightedColab,
+  toggleColaborador,
+}: {
+  members: any[]
+  highlightedColab: string | null
+  setHighlightedColab: (id: string | null) => void
+  toggleColaborador: (id: string) => void
+}) => {
+  if (!members || members.length === 0) return null
 
+  return (
+    <div className="flex flex-wrap justify-center gap-3 mt-2 pt-4 border-t border-border/50">
+      {members.map((member: any, index: number) => {
         const isHighlighted = highlightedColab === member.id
         const isFaded = highlightedColab !== null && highlightedColab !== member.id
 
         return (
           <div
-            key={`item-${index}`}
+            key={`legend-item-${index}`}
             className={cn(
-              'flex items-center gap-1.5 cursor-pointer transition-all duration-200 p-1.5 rounded-md hover:bg-muted/50',
-              isHighlighted ? 'bg-muted shadow-sm ring-1 ring-border scale-105' : '',
+              'flex items-center gap-2 cursor-pointer transition-all duration-200 p-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent',
+              isHighlighted ? 'bg-muted shadow-sm border-border scale-105' : '',
               isFaded ? 'opacity-40 grayscale' : 'opacity-100',
             )}
             onMouseEnter={() => setHighlightedColab(member.id)}
             onMouseLeave={() => setHighlightedColab(null)}
             onClick={() => toggleColaborador(member.id)}
           >
-            <Avatar className="h-6 w-6 border-2" style={{ borderColor: member.color }}>
-              <AvatarFallback
-                className="text-[9px] bg-background font-bold"
-                style={{ color: member.color }}
-              >
-                {member.nome.substring(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className="text-xs font-medium text-foreground select-none">{member.nome}</span>
+            <div className="flex items-center justify-center relative shrink-0">
+              <Avatar className="h-6 w-6 border-2" style={{ borderColor: member.color }}>
+                <AvatarFallback
+                  className="text-[9px] bg-background font-bold"
+                  style={{ color: member.color }}
+                >
+                  {member.nome.substring(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div
+                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-background shadow-sm"
+                style={{ backgroundColor: member.color }}
+              />
+            </div>
+            <span
+              className="text-xs font-medium text-foreground select-none truncate max-w-[120px]"
+              title={member.nome}
+            >
+              {member.nome}
+            </span>
           </div>
         )
       })}
@@ -1094,8 +1112,8 @@ export default function PDC() {
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ChartContainer config={radarConfig} className="h-[450px] w-full">
-                      <RadarChart cx="50%" cy="45%" outerRadius="65%" data={teamData.radarData}>
+                    <ChartContainer config={radarConfig} className="h-[400px] w-full">
+                      <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
                         <PolarGrid />
                         <PolarAngleAxis
                           dataKey="subject"
@@ -1129,21 +1147,17 @@ export default function PDC() {
                             />
                           )
                         })}
-                        <Legend
-                          content={
-                            <CustomRadarLegend
-                              members={teamData.members}
-                              highlightedColab={highlightedColab}
-                              setHighlightedColab={(id: string | null) => {
-                                setHighlightedColab(id)
-                                setRadarHoveredColab(id)
-                              }}
-                              toggleColaborador={toggleColaborador}
-                            />
-                          }
-                        />
                       </RadarChart>
                     </ChartContainer>
+                    <RadarLegend
+                      members={teamData.members}
+                      highlightedColab={highlightedColab}
+                      setHighlightedColab={(id: string | null) => {
+                        setHighlightedColab(id)
+                        setRadarHoveredColab(id)
+                      }}
+                      toggleColaborador={toggleColaborador}
+                    />
                   </CardContent>
                 </Card>
               </section>
