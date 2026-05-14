@@ -563,6 +563,18 @@ export default function PDI() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4 pt-4 border-t w-full">
+                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
+                      <Calendar className="w-5 h-5 text-primary/60 shrink-0" />
+                      <div className="flex flex-col text-left">
+                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                          Data de Contrato
+                        </span>
+                        <span className="text-sm font-medium text-foreground">
+                          {formatDate(colabDetails.contrato?.data_contratacao)}
+                        </span>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
                       <Building className="w-5 h-5 text-primary/60 shrink-0" />
                       <div className="flex flex-col overflow-hidden text-left">
@@ -575,6 +587,11 @@ export default function PDI() {
                         >
                           {setorNome}
                         </span>
+                        {colabDetails.setor?.data_ingresso && (
+                          <span className="text-xs text-muted-foreground mt-0.5">
+                            Ingresso: {formatDate(colabDetails.setor.data_ingresso)}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -590,18 +607,11 @@ export default function PDI() {
                         >
                           {cargoNome}
                         </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
-                      <Calendar className="w-5 h-5 text-primary/60 shrink-0" />
-                      <div className="flex flex-col text-left">
-                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
-                          Data de Contrato
-                        </span>
-                        <span className="text-sm font-medium text-foreground">
-                          {formatDate(colabDetails.contrato?.data_contratacao)}
-                        </span>
+                        {colabDetails.cargo?.data_ingresso && (
+                          <span className="text-xs text-muted-foreground mt-0.5">
+                            Ingresso: {formatDate(colabDetails.cargo.data_ingresso)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
