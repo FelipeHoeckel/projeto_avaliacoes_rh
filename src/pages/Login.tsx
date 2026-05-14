@@ -9,8 +9,8 @@ import { Building2, Loader2 } from 'lucide-react'
 
 export default function Login() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('felipe.hoeckel@dicorpo.com.br')
-  const [password, setPassword] = useState('Fe_12122003@')
+  const [email, setEmail] = useState('adm@dicorpo.com.br')
+  const [password, setPassword] = useState('inovacao2026*')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { signIn, user, loading } = useAuth()
   const { toast } = useToast()
