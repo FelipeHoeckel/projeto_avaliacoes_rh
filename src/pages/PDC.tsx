@@ -1012,7 +1012,7 @@ export default function PDC() {
                         <div
                           key={`horizontal-${colab.id}`}
                           className={cn(
-                            'group flex flex-col items-center gap-2 cursor-pointer transition-all duration-300 rounded-xl p-2 min-w-[80px]',
+                            'group flex flex-col items-center gap-2 cursor-pointer transition-all duration-300 rounded-xl p-2 min-w-[100px]',
                             isSelected
                               ? 'bg-background shadow-sm ring-1 ring-border scale-105'
                               : 'hover:bg-muted/50 hover:scale-105',
@@ -1051,14 +1051,14 @@ export default function PDC() {
                           </div>
                           <span
                             className={cn(
-                              'text-xs font-medium text-center truncate w-full max-w-[80px] transition-colors',
+                              'text-xs font-medium text-center truncate w-full max-w-[120px] transition-colors',
                               isSelected
                                 ? 'text-foreground'
                                 : 'text-muted-foreground group-hover:text-foreground',
                             )}
                             title={colab.nome}
                           >
-                            {colab.nome.split(' ')[0]}
+                            {colab.nome}
                           </span>
                         </div>
                       )
