@@ -228,68 +228,49 @@ export default function PDI() {
         ]),
       })
 
-      if (currentEvalData) {
+      // 1. Coletar todas as dimensões únicas
+      const todasDimensoesSet = new Set<string>()
+      processedData.forEach((d) => {
+        d.mediasDimensoes?.forEach((md: any) => {
+          if (md.dimensao !== 'Total Geral') {
+            todasDimensoesSet.add(md.dimensao)
+          }
+        })
+      })
+      const todasDimensoes = Array.from(todasDimensoesSet).sort()
+
+      // 2. Criar a tabela de Evolução Histórica (Dimensões)
+      if (todasDimensoes.length > 0) {
         tables.push({
-          title: `Médias por Dimensão (Avaliação: ${currentEvalData.labelX})`,
-          headers: ['Dimensão', 'Nota Média'],
-          widths: ['*', 'auto'],
-          rows:
-            currentEvalData.mediasDimensoes
-              ?.filter((d: any) => d.dimensao !== 'Total Geral')
-              .map((d: any) => [
-                d.dimensao,
-                {
-                  text: d.nota.toLocaleString('pt-BR', {
+          title: 'Evolução Histórica por Dimensão (Ciclos)',
+          headers: ['Ciclo', 'Data', ...todasDimensoes],
+          widths: ['auto', 'auto', ...todasDimensoes.map(() => '*')],
+          rows: processedData.map((d: any) => {
+            const row: any[] = [d.ciclo, d.dataFormatada]
+            todasDimensoes.forEach((dim) => {
+              const dimData = d.mediasDimensoes?.find((md: any) => md.dimensao === dim)
+              if (dimData) {
+                row.push({
+                  text: dimData.nota.toLocaleString('pt-BR', {
                     minimumFractionDigits: 1,
                     maximumFractionDigits: 2,
                   }),
-                  color: getPrintColor(d.nota),
+                  color: getPrintColor(dimData.nota),
                   bold: true,
                   alignment: 'center',
-                },
-              ]) || [],
+                })
+              } else {
+                row.push({ text: '-', alignment: 'center' })
+              }
+            })
+            return row
+          }),
         })
+      }
 
-        const todasDimensoesMap = new Map<string, { sum: number; count: number }>()
-        processedData.forEach((d) => {
-          d.mediasDimensoes?.forEach((md: any) => {
-            if (!todasDimensoesMap.has(md.dimensao)) {
-              todasDimensoesMap.set(md.dimensao, { sum: 0, count: 0 })
-            }
-            const current = todasDimensoesMap.get(md.dimensao)!
-            current.sum += md.nota
-            current.count += 1
-          })
-        })
-
-        const mediasTodasDimensoes = Array.from(todasDimensoesMap.entries())
-          .filter(([dim]) => dim !== 'Total Geral')
-          .map(([dimensao, val]) => ({
-            dimensao,
-            nota: val.sum / val.count,
-          }))
-          .sort((a, b) => a.nota - b.nota)
-
+      if (currentEvalData) {
         tables.push({
-          title: 'Médias por Dimensão (Todas as Avaliações)',
-          headers: ['Dimensão', 'Nota Média Geral'],
-          widths: ['*', 'auto'],
-          rows: mediasTodasDimensoes.map((d) => [
-            d.dimensao,
-            {
-              text: d.nota.toLocaleString('pt-BR', {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 2,
-              }),
-              color: getPrintColor(d.nota),
-              bold: true,
-              alignment: 'center',
-            },
-          ]),
-        })
-
-        tables.push({
-          title: 'Respostas Detalhadas',
+          title: 'Respostas Detalhadas (Última Avaliação)',
           headers: ['Dimensão', 'Critério', 'Nota', 'Justificativa'],
           widths: ['auto', '*', 'auto', '*'],
           rows:
@@ -315,14 +296,41 @@ export default function PDI() {
         ? colabDetails?.cargo?.descritivos_funcao[0]
         : colabDetails?.cargo?.descritivos_funcao
 
+      const infoArr: any[] = [
+        {
+          label: 'Colaborador:',
+          value: colabNome,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ea5543" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        },
+        {
+          label: 'Setor:',
+          value: setorObj?.nome || '-',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ea5543" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>',
+        },
+        {
+          label: 'Cargo:',
+          value: cargoObj?.nome || '-',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ea5543" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+        },
+        {
+          label: 'Data de Contrato:',
+          value: formatDate(colabDetails?.contrato?.data_contratacao),
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ea5543" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
+        },
+      ]
+
+      if (selectedAvaliador !== 'all') {
+        const evNome = evaluators.find((e) => e.id === selectedAvaliador)?.nome || 'Avaliador'
+        infoArr.push({
+          label: 'Avaliador:',
+          value: evNome,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ea5543" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        })
+      }
+
       const payload = {
         title: 'Relatório do Plano de Desenvolvimento Individual',
-        info: [
-          ['Colaborador:', colabNome],
-          ['Setor:', setorObj?.nome || '-'],
-          ['Cargo:', cargoObj?.nome || '-'],
-          ['Data de Contrato:', formatDate(colabDetails?.contrato?.data_contratacao)],
-        ],
+        info: infoArr,
         tables,
       }
 
@@ -944,6 +952,23 @@ export default function PDI() {
                         )}
                       </div>
                     </div>
+
+                    {selectedAvaliador !== 'all' && (
+                      <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
+                        <User className="w-5 h-5 text-primary shrink-0" />
+                        <div className="flex flex-col overflow-hidden text-left">
+                          <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
+                            Avaliador Filtrado
+                          </span>
+                          <span
+                            className="text-sm font-bold text-foreground truncate"
+                            title={evaluators.find((e) => e.id === selectedAvaliador)?.nome || ''}
+                          >
+                            {evaluators.find((e) => e.id === selectedAvaliador)?.nome || '-'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

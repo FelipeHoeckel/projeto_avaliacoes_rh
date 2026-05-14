@@ -47,15 +47,26 @@ Deno.serve(async (req: Request) => {
     if (info && info.length > 0) {
       const infoBody = []
       for (let i = 0; i < info.length; i += 2) {
-        const row = []
-
-        row.push({ text: [{ text: info[i][0] + ' ', bold: true }, info[i][1]] })
-
-        if (info[i + 1]) {
-          row.push({ text: [{ text: info[i + 1][0] + ' ', bold: true }, info[i + 1][1]] })
-        } else {
-          row.push({ text: '' })
+        const buildCell = (cellData: any) => {
+          if (!cellData) return { text: '' }
+          if (typeof cellData === 'object' && cellData.svg) {
+            return {
+              columns: [
+                { svg: cellData.svg, width: 14, margin: [0, 0, 6, 0] },
+                {
+                  text: [{ text: cellData.label + ' ', bold: true }, cellData.value],
+                  margin: [0, 1, 0, 0],
+                },
+              ],
+            }
+          }
+          if (Array.isArray(cellData)) {
+            return { text: [{ text: cellData[0] + ' ', bold: true }, cellData[1]] }
+          }
+          return { text: '' }
         }
+
+        const row = [buildCell(info[i]), buildCell(info[i + 1])]
         infoBody.push(row)
       }
 
