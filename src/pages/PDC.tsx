@@ -39,7 +39,12 @@ import {
   Grip,
   Download,
   Loader2,
+  Calendar as CalendarIcon,
 } from 'lucide-react'
+import { DayPicker, type DateRange } from 'react-day-picker'
+import 'react-day-picker/style.css'
+import { ptBR } from 'date-fns/locale'
+import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
@@ -581,14 +586,36 @@ export default function PDC() {
         info: [
           ['Avaliador Responsável:', gestores.find((g) => g.id === selectedAvaliador)?.nome || '-'],
           [
-            'Filtros de Colaborador:',
+            'Colaboradores Avaliados:',
             selectedColaboradores.length > 0
-              ? `${selectedColaboradores.length} colaborador(es)`
-              : 'Todos',
+              ? selectedColaboradores
+                  .map((id) => availableColaboradores.find((c) => c.id === id)?.nome)
+                  .filter(Boolean)
+                  .join(', ')
+              : 'Todos da equipe',
           ],
           [
-            'Filtros de Setor:',
-            selectedSetores.length > 0 ? `${selectedSetores.length} setor(es)` : 'Todos',
+            'Período Avaliado:',
+            date?.from
+              ? `${format(date.from, 'dd/MM/yyyy', { locale: ptBR })} a ${date.to ? format(date.to, 'dd/MM/yyyy', { locale: ptBR }) : format(date.from, 'dd/MM/yyyy', { locale: ptBR })}`
+              : 'Todo o período',
+          ],
+          [
+            'Perfil Filtrado:',
+            filterGestor === 'yes'
+              ? 'Apenas Gestores'
+              : filterGestor === 'no'
+                ? 'Apenas Não Gestores'
+                : 'Todos',
+          ],
+          [
+            'Setor(es) Filtrado(s):',
+            selectedSetores.length > 0
+              ? selectedSetores
+                  .map((id) => setores.find((s) => s.id === id)?.nome)
+                  .filter(Boolean)
+                  .join(', ')
+              : 'Todos',
           ],
           ['Data de Emissão:', new Date().toLocaleDateString('pt-BR')],
         ],
@@ -653,6 +680,7 @@ export default function PDC() {
   const [openAvaliador, setOpenAvaliador] = useState(false)
   const [highlightedColab, setHighlightedColab] = useState<string | null>(null)
   const [radarHoveredColab, setRadarHoveredColab] = useState<string | null>(null)
+  const [date, setDate] = useState<DateRange | undefined>()
 
   useEffect(() => {
     async function loadInitialData() {
@@ -780,9 +808,22 @@ export default function PDC() {
       if (filterGestor === 'yes' && !colab.eh_gestor) return false
       if (filterGestor === 'no' && colab.eh_gestor) return false
 
+      if (date?.from && av.data_vencimento) {
+        const vDate = new Date(av.data_vencimento + 'T12:00:00Z')
+        const fromDate = new Date(date.from)
+        fromDate.setHours(0, 0, 0, 0)
+        if (vDate < fromDate) return false
+      }
+      if (date?.to && av.data_vencimento) {
+        const vDate = new Date(av.data_vencimento + 'T12:00:00Z')
+        const toDate = new Date(date.to)
+        toDate.setHours(23, 59, 59, 999)
+        if (vDate > toDate) return false
+      }
+
       return true
     })
-  }, [rawAvaliacoes, selectedColaboradores, selectedSetores, filterGestor])
+  }, [rawAvaliacoes, selectedColaboradores, selectedSetores, filterGestor, date])
 
   const teamData = useMemo(() => {
     const membersMap = new Map()
@@ -965,34 +1006,33 @@ export default function PDC() {
   return (
     <div className="space-y-10 animate-fade-in pb-10">
       <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
+        <div className="flex-1">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground text-left">
             Plano de Desenvolvimento Coletivo
           </h2>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground text-left mt-1">
             Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
           </p>
         </div>
         {isFilterValid && hasCompletedEvals && (
           <Button
             onClick={handleExportPDF}
-            variant="outline"
+            className="shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-5 rounded-md shadow-sm transition-all text-base"
             disabled={isExporting}
-            className="shrink-0"
           >
             {isExporting ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
             ) : (
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-5 h-5 mr-2" />
             )}
-            {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
+            {isExporting ? 'Gerando...' : 'Gerar Relatório'}
           </Button>
         )}
       </div>
 
       <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* Avaliador */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1207,6 +1247,50 @@ export default function PDC() {
                     </CommandGroup>
                   </CommandList>
                 </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Período */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Período
+            </Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    'w-full justify-start text-left font-normal bg-background px-3 h-10',
+                    !date && 'text-muted-foreground',
+                  )}
+                  disabled={!isFilterValid}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4 opacity-50 shrink-0" />
+                  <span className="truncate">
+                    {date?.from ? (
+                      date.to ? (
+                        <>
+                          {format(date.from, 'dd/MM/yy', { locale: ptBR })} a{' '}
+                          {format(date.to, 'dd/MM/yy', { locale: ptBR })}
+                        </>
+                      ) : (
+                        format(date.from, 'dd/MM/yy', { locale: ptBR })
+                      )
+                    ) : (
+                      'Filtrar período'
+                    )}
+                  </span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <DayPicker
+                  mode="range"
+                  selected={date}
+                  onSelect={setDate as any}
+                  locale={ptBR}
+                  className="p-3"
+                />
               </PopoverContent>
             </Popover>
           </div>
