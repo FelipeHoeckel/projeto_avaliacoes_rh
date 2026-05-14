@@ -810,25 +810,26 @@ export default function PDC() {
   const hasCompletedEvals = teamData.members.length > 0
   const isFilterValid = selectedAvaliador !== '' && filterGestor !== ''
 
+  const getPrintColor = (val: number) => {
+    if (val >= 6) return '#16a34a'
+    if (val >= 4) return '#d97706'
+    return '#dc2626'
+  }
+
   return (
     <div className="space-y-10 animate-fade-in pb-10">
       <style>{`
         @media print {
-          @page { size: landscape; margin: 10mm; }
+          @page { size: portrait; margin: 10mm; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
           .print\\:hidden { display: none !important; }
+          .print\\:block { display: block !important; }
           nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
           main { padding: 0 !important; margin: 0 !important; }
-          .overflow-y-auto { overflow: visible !important; max-height: none !important; }
-          .shadow-sm { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
-          .bg-card { background-color: white !important; }
-          .text-card-foreground { color: black !important; }
-          .h-\\[450px\\], .h-\\[480px\\], .h-\\[400px\\] { height: auto !important; min-height: 400px !important; }
-          .recharts-wrapper { width: 100% !important; height: auto !important; }
         }
       `}</style>
       <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 print:hidden">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Plano de Desenvolvimento Coletivo
@@ -1113,7 +1114,7 @@ export default function PDC() {
       </div>
 
       {!isFilterValid ? (
-        <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed">
+        <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed print:hidden">
           <AlertCircle className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
           <CardTitle className="text-xl mb-2">Filtros Obrigatórios</CardTitle>
           <CardDescription>
@@ -1121,7 +1122,7 @@ export default function PDC() {
           </CardDescription>
         </Card>
       ) : loading ? (
-        <div className="space-y-6">
+        <div className="space-y-6 print:hidden">
           <Skeleton className="h-8 w-64" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Skeleton className="h-[450px] w-full" />
@@ -1134,7 +1135,7 @@ export default function PDC() {
           </div>
         </div>
       ) : isEmpty ? (
-        <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed">
+        <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed print:hidden">
           <AlertCircle className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
           <CardTitle className="text-xl mb-2">Nenhum dado encontrado</CardTitle>
           <CardDescription>
@@ -1142,7 +1143,7 @@ export default function PDC() {
           </CardDescription>
         </Card>
       ) : (
-        <div className="space-y-6 animate-fade-in mt-0">
+        <div className="print:hidden space-y-6 animate-fade-in mt-0">
           {hasCompletedEvals ? (
             <>
               {/* Horizontal Scrollable Collaborators */}
@@ -1568,6 +1569,140 @@ export default function PDC() {
               </CardDescription>
             </Card>
           )}
+        </div>
+      )}
+
+      {/* PRINT LAYOUT */}
+      {isFilterValid && !loading && !isEmpty && hasCompletedEvals && (
+        <div className="hidden print:block w-full text-black bg-white text-sm font-sans">
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold border-b-2 border-gray-300 pb-2 mb-4 text-gray-800">
+              Relatório do Plano de Desenvolvimento Coletivo (Equipe)
+            </h1>
+            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200 mb-4">
+              <div>
+                <span className="font-semibold text-gray-600">Avaliador Responsável:</span>{' '}
+                {gestores.find((g) => g.id === selectedAvaliador)?.nome || '-'}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Filtros de Colaborador:</span>{' '}
+                {selectedColaboradores.length > 0
+                  ? `${selectedColaboradores.length} colaborador(es)`
+                  : 'Todos'}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Filtros de Setor:</span>{' '}
+                {selectedSetores.length > 0 ? `${selectedSetores.length} setor(es)` : 'Todos'}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Data de Emissão:</span>{' '}
+                {new Date().toLocaleDateString('pt-BR')}
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-8 break-inside-avoid">
+            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+              Ranking Geral da Equipe
+            </h2>
+            <table className="w-full border-collapse border border-gray-300">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-gray-300 p-2 text-left">Colaborador</th>
+                  <th className="border border-gray-300 p-2 text-center w-24">Performance</th>
+                  <th className="border border-gray-300 p-2 text-center w-24">Potencial</th>
+                  <th className="border border-gray-300 p-2 text-center w-24">Média Geral</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...teamData.members]
+                  .sort((a, b) => b.mediaGeral - a.mediaGeral)
+                  .map((m: any, idx: number) => (
+                    <tr key={m.id} className="border-b border-gray-200">
+                      <td className="border border-gray-300 p-2">
+                        <strong className="text-gray-500 mr-2">{idx + 1}º</strong> {m.nome}
+                      </td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(m.performance) }}
+                      >
+                        {m.performance.toFixed(1)}
+                      </td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(m.potencial) }}
+                      >
+                        {m.potencial.toFixed(1)}
+                      </td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(m.mediaGeral) }}
+                      >
+                        {m.mediaGeral.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="grid grid-cols-2 gap-8 break-inside-avoid">
+            <div>
+              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+                Média Geral por Dimensões
+              </h2>
+              <table className="w-full border-collapse border border-gray-300">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
+                    <th className="border border-gray-300 p-2 text-center w-24">Média Equipe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teamAggregates.dimMedias.map((d: any, idx: number) => (
+                    <tr key={idx} className="border-b border-gray-200">
+                      <td className="border border-gray-300 p-2">{d.nome}</td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(d.media) }}
+                      >
+                        {d.media.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+                Ranking de Oportunidades (Menores Notas)
+              </h2>
+              <table className="w-full border-collapse border border-gray-300">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-300 p-2 text-left">Critério</th>
+                    <th className="border border-gray-300 p-2 text-center w-24">Média Equipe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teamAggregates.critMedias.slice(0, 15).map((c: any, idx: number) => (
+                    <tr key={idx} className="border-b border-gray-200">
+                      <td className="border border-gray-300 p-2">
+                        <strong className="text-gray-500 mr-1">{idx + 1}º</strong> {c.titulo}
+                      </td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(c.media) }}
+                      >
+                        {c.media.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
     </div>

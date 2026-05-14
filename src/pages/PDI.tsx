@@ -523,6 +523,13 @@ export default function PDI() {
     return null
   }
 
+  const getPrintColor = (val: number) => {
+    if (!val || val === 0) return '#000000'
+    if (val >= 6) return '#16a34a'
+    if (val >= 4) return '#d97706'
+    return '#dc2626'
+  }
+
   return (
     <div className="space-y-6">
       <style>{`
@@ -530,16 +537,12 @@ export default function PDI() {
           @page { size: portrait; margin: 10mm; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
           .print\\:hidden { display: none !important; }
+          .print\\:block { display: block !important; }
           nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
           main { padding: 0 !important; margin: 0 !important; }
-          .shadow-sm { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
-          .bg-card { background-color: white !important; }
-          .text-card-foreground { color: black !important; }
-          .overflow-y-auto { overflow: visible !important; max-height: none !important; }
-          .recharts-wrapper { width: 100% !important; height: auto !important; }
         }
       `}</style>
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 print:hidden">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Plano de Desenvolvimento Individual
@@ -590,16 +593,16 @@ export default function PDI() {
       </div>
 
       {!selectedColab ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground print:hidden">
           <Target className="h-12 w-12 mb-4 opacity-50" />
           <p>Selecione um colaborador para visualizar seu Plano de Desenvolvimento.</p>
         </div>
       ) : loading ? (
-        <div className="flex items-center justify-center py-20">
+        <div className="flex items-center justify-center py-20 print:hidden">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <>
+        <div className="print:hidden space-y-6">
           <div className="grid grid-cols-1 xl:grid-cols-10 gap-6 mb-6">
             {colabDetails && (
               <Card className="overflow-hidden h-full flex flex-col xl:col-span-4 shadow-sm">
@@ -1489,7 +1492,200 @@ export default function PDI() {
               <p>O colaborador não possui avaliações concluídas para gerar o gráfico.</p>
             </div>
           )}
-        </>
+        </div>
+      )}
+
+      {/* PRINT LAYOUT */}
+      {selectedColab && !loading && processedData && processedData.length > 0 && (
+        <div className="hidden print:block w-full text-black bg-white text-sm font-sans">
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold border-b-2 border-gray-300 pb-2 mb-4 text-gray-800">
+              Relatório do Plano de Desenvolvimento Individual
+            </h1>
+            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+              <div>
+                <span className="font-semibold text-gray-600">Colaborador:</span> {colabNome}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Setor:</span> {setorNome}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Cargo:</span> {cargoNome}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-600">Data de Contrato:</span>{' '}
+                {formatDate(colabDetails?.contrato?.data_contratacao)}
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-8 break-inside-avoid">
+            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+              Resumo Geral
+            </h2>
+            <div className="flex justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+              <div className="text-center">
+                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                  Média Performance
+                </div>
+                <div
+                  className="text-2xl font-bold"
+                  style={{ color: getPrintColor(stats.mediaPerf) }}
+                >
+                  {stats.mediaPerf.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </div>
+              </div>
+              <div className="text-center border-l border-r border-gray-300 px-12">
+                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                  Média Potencial
+                </div>
+                <div
+                  className="text-2xl font-bold"
+                  style={{ color: getPrintColor(stats.mediaPot) }}
+                >
+                  {stats.mediaPot.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </div>
+              </div>
+              <div className="text-center">
+                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                  Média Geral
+                </div>
+                <div
+                  className="text-2xl font-bold"
+                  style={{ color: getPrintColor(stats.mediaGeral) }}
+                >
+                  {stats.mediaGeral.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-8 break-inside-avoid">
+            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+              Evolução Histórica (Ciclos)
+            </h2>
+            <table className="w-full border-collapse border border-gray-300">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-gray-300 p-2 text-left">Ciclo</th>
+                  <th className="border border-gray-300 p-2 text-left">Data</th>
+                  <th className="border border-gray-300 p-2 text-center">Performance</th>
+                  <th className="border border-gray-300 p-2 text-center">Potencial</th>
+                  <th className="border border-gray-300 p-2 text-center">Média Geral</th>
+                </tr>
+              </thead>
+              <tbody>
+                {processedData?.map((d: any) => (
+                  <tr key={d.id} className="border-b border-gray-200">
+                    <td className="border border-gray-300 p-2">{d.ciclo}</td>
+                    <td className="border border-gray-300 p-2">{d.dataFormatada}</td>
+                    <td
+                      className="border border-gray-300 p-2 text-center font-semibold"
+                      style={{ color: getPrintColor(d.performance) }}
+                    >
+                      {d.performance.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                    <td
+                      className="border border-gray-300 p-2 text-center font-semibold"
+                      style={{ color: getPrintColor(d.potencial) }}
+                    >
+                      {d.potencial.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                    <td
+                      className="border border-gray-300 p-2 text-center font-semibold"
+                      style={{ color: getPrintColor(d.notaGeral) }}
+                    >
+                      {d.notaGeral.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {currentEvalData && (
+            <div className="mb-8 break-inside-avoid">
+              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
+                Detalhamento da Última Avaliação: {currentEvalData.labelX}
+              </h2>
+
+              <h3 className="font-semibold mb-2 mt-4 text-gray-600">Médias por Dimensão</h3>
+              <table className="w-full border-collapse border border-gray-300 mb-6">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
+                    <th className="border border-gray-300 p-2 text-center w-32">Nota Média</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentEvalData.mediasDimensoes
+                    ?.filter((d: any) => d.dimensao !== 'Total Geral')
+                    .map((d: any, idx: number) => (
+                      <tr key={idx} className="border-b border-gray-200">
+                        <td className="border border-gray-300 p-2">{d.dimensao}</td>
+                        <td
+                          className="border border-gray-300 p-2 text-center font-semibold"
+                          style={{ color: getPrintColor(d.nota) }}
+                        >
+                          {d.nota.toLocaleString('pt-BR', {
+                            minimumFractionDigits: 1,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+
+              <h3 className="font-semibold mb-2 mt-4 text-gray-600">Respostas Detalhadas</h3>
+              <table className="w-full border-collapse border border-gray-300">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
+                    <th className="border border-gray-300 p-2 text-left">Critério</th>
+                    <th className="border border-gray-300 p-2 text-center w-16">Nota</th>
+                    <th className="border border-gray-300 p-2 text-left w-1/3">Justificativa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentEvalData.respostasDetalhadas?.map((resp: any, idx: number) => (
+                    <tr key={idx} className="border-b border-gray-200">
+                      <td className="border border-gray-300 p-2 text-gray-700">{resp.dimensao}</td>
+                      <td className="border border-gray-300 p-2 font-medium">{resp.criterio}</td>
+                      <td
+                        className="border border-gray-300 p-2 text-center font-bold"
+                        style={{ color: getPrintColor(resp.nota) }}
+                      >
+                        {resp.nota}
+                      </td>
+                      <td className="border border-gray-300 p-2 text-gray-600 italic text-xs leading-tight">
+                        {resp.observacao}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
