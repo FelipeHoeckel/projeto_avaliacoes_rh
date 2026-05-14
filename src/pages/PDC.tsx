@@ -355,8 +355,12 @@ export default function PDC() {
       ) : (
         <Tabs defaultValue="resumo" className="space-y-6">
           <TabsList className="bg-slate-100/50 dark:bg-slate-800/50 w-full sm:w-auto h-auto flex-wrap sm:flex-nowrap p-1">
-            <TabsTrigger value="resumo" className="px-6 py-2 w-full sm:w-auto">Resumo da Equipe</TabsTrigger>
-            <TabsTrigger value="historico" className="px-6 py-2 w-full sm:w-auto">Evolução Histórica</TabsTrigger>
+            <TabsTrigger value="resumo" className="px-6 py-2 w-full sm:w-auto">
+              Resumo da Equipe
+            </TabsTrigger>
+            <TabsTrigger value="historico" className="px-6 py-2 w-full sm:w-auto">
+              Evolução Histórica
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-10 animate-fade-in mt-0">
@@ -440,7 +444,9 @@ export default function PDC() {
                         <div className="text-sm font-medium text-muted-foreground mb-1">
                           Potencial Médio da Equipe
                         </div>
-                        <div className="text-3xl font-bold text-[#8b5cf6]">{mediaPot.toFixed(1)}</div>
+                        <div className="text-3xl font-bold text-[#8b5cf6]">
+                          {mediaPot.toFixed(1)}
+                        </div>
                       </CardContent>
                     </Card>
                   </div>
@@ -585,8 +591,8 @@ export default function PDC() {
 
           <TabsContent value="historico" className="space-y-10 animate-fade-in mt-0">
             {hasCompletedEvals ? (
-              {/* Histórico Section */}
               <section className="space-y-6">
+                {/* Histórico Section */}
                 <div className="flex items-center gap-2 mb-4">
                   <BrainCircuit className="h-6 w-6 text-primary" />
                   <h3 className="text-xl font-bold">Evolução Histórica da Equipe</h3>
@@ -693,7 +699,8 @@ export default function PDC() {
               <Card className="flex flex-col items-center justify-center p-8 mt-6 text-center bg-slate-50 dark:bg-slate-900/50">
                 <CardTitle className="text-lg mb-2">Sem histórico consolidado</CardTitle>
                 <CardDescription>
-                  Ainda não existem avaliações concluídas para exibir a evolução histórica da equipe.
+                  Ainda não existem avaliações concluídas para exibir a evolução histórica da
+                  equipe.
                 </CardDescription>
               </Card>
             )}
