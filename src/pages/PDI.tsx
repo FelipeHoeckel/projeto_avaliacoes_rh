@@ -41,8 +41,6 @@ import {
   Cell,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
 } from 'recharts'
 import {
   ChartContainer,
@@ -103,74 +101,6 @@ const NINE_BOXES = [
   },
   { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
 ]
-
-const DonutKPI = ({
-  title,
-  value,
-  data,
-  dataKey,
-}: {
-  title: string
-  value: number
-  data: any[]
-  dataKey: string
-}) => {
-  const chartData =
-    data && data.length > 0
-      ? data.map((d, i) => ({
-          name: d.labelX,
-          value: d[dataKey],
-          fill: `hsl(var(--chart-${(i % 5) + 1}))`,
-        }))
-      : [{ name: 'Sem dados', value: 1, fill: 'hsl(var(--muted))' }]
-
-  const config =
-    data && data.length > 0
-      ? data.reduce((acc, d, i) => {
-          acc[d.labelX] = { label: d.labelX, color: `hsl(var(--chart-${(i % 5) + 1}))` }
-          return acc
-        }, {} as any)
-      : {}
-
-  return (
-    <Card className="flex flex-col">
-      <CardContent className="p-4 flex-1 flex flex-col items-center justify-center relative">
-        <p className="text-sm font-medium text-muted-foreground mb-1 text-center">{title}</p>
-        <div className="h-[120px] w-full relative flex items-center justify-center">
-          <ChartContainer config={config} className="h-[120px] w-full aspect-auto">
-            <PieChart>
-              <Pie
-                data={chartData}
-                cx="50%"
-                cy="50%"
-                innerRadius={35}
-                outerRadius={50}
-                stroke="none"
-                dataKey="value"
-                isAnimationActive={false}
-              >
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.fill} />
-                ))}
-              </Pie>
-              {data && data.length > 0 && (
-                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-              )}
-            </PieChart>
-          </ChartContainer>
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-xl font-bold text-foreground">
-              {value.toLocaleString('pt-BR', {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 2,
-              })}
-            </span>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
 
 const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '-'
@@ -723,25 +653,39 @@ export default function PDI() {
                 <p className="text-3xl font-bold text-[#ea5543]">{stats.atrasadas}</p>
               </CardContent>
             </Card>
-
-            <DonutKPI
-              title="Média Geral"
-              value={stats.mediaGeral}
-              data={processedData || []}
-              dataKey="notaGeral"
-            />
-            <DonutKPI
-              title="Média Performance"
-              value={stats.mediaPerf}
-              data={processedData || []}
-              dataKey="performance"
-            />
-            <DonutKPI
-              title="Média Potencial"
-              value={stats.mediaPot}
-              data={processedData || []}
-              dataKey="potencial"
-            />
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
+                <p className="text-sm font-medium text-muted-foreground mb-1">Média Performance</p>
+                <p className="text-3xl font-bold text-foreground">
+                  {stats.mediaPerf.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
+                <p className="text-sm font-medium text-muted-foreground mb-1">Média Potencial</p>
+                <p className="text-3xl font-bold text-foreground">
+                  {stats.mediaPot.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
+                <p className="text-sm font-medium text-muted-foreground mb-1">Média Geral</p>
+                <p className="text-3xl font-bold text-foreground">
+                  {stats.mediaGeral.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </CardContent>
+            </Card>
           </div>
 
           {processedData && processedData.length > 0 ? (
