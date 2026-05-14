@@ -42,8 +42,19 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { cn } from '@/lib/utils'
+import { Check, ChevronsUpDown } from 'lucide-react'
 
 const chartConfigMedia = { media: { label: 'Média Geral', color: 'hsl(var(--primary))' } }
 const chartConfigPerf = { perf: { label: 'Performance', color: '#3b82f6' } }
@@ -67,7 +78,7 @@ export default function PDC() {
   const [gestores, setGestores] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
   const [selectedGestor, setSelectedGestor] = useState<string>('')
-  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedColaboradores, setSelectedColaboradores] = useState<string[]>([])
   const [filterSetor, setFilterSetor] = useState('all')
   const [filterGestor, setFilterGestor] = useState('all')
   const [loading, setLoading] = useState(false)
@@ -138,14 +149,27 @@ export default function PDC() {
     }
 
     fetchTeamData()
+    setSelectedColaboradores([])
   }, [selectedGestor])
+
+  const availableColaboradores = useMemo(() => {
+    const map = new Map()
+    rawAvaliacoes.forEach((av) => {
+      const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
+      if (colab && colab.status === 'Ativo') {
+        map.set(colab.id, colab)
+      }
+    })
+    return Array.from(map.values()).sort((a: any, b: any) => a.nome.localeCompare(b.nome))
+  }, [rawAvaliacoes])
 
   const filteredAvaliacoes = useMemo(() => {
     return rawAvaliacoes.filter((av) => {
       const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
       if (!colab || colab.status !== 'Ativo') return false
 
-      if (searchTerm && !colab.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false
+      if (selectedColaboradores.length > 0 && !selectedColaboradores.includes(colab.id))
+        return false
 
       if (filterSetor !== 'all') {
         const activeSetor = colab.historico_setores?.find((s: any) => s.status === 'Ativo')
@@ -157,7 +181,7 @@ export default function PDC() {
 
       return true
     })
-  }, [rawAvaliacoes, searchTerm, filterSetor, filterGestor])
+  }, [rawAvaliacoes, selectedColaboradores, filterSetor, filterGestor])
 
   const teamData = useMemo(() => {
     const membersMap = new Map()
@@ -370,15 +394,70 @@ export default function PDC() {
           <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             Colaborador
           </Label>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nome..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 bg-background"
-            />
-          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                role="combobox"
+                className={cn(
+                  'w-full justify-between bg-background px-3 font-normal',
+                  selectedColaboradores.length === 0 && 'text-muted-foreground',
+                )}
+              >
+                <span className="truncate">
+                  {selectedColaboradores.length > 0
+                    ? `${selectedColaboradores.length} selecionado(s)`
+                    : 'Todos os Colaboradores'}
+                </span>
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[280px] p-0" align="start">
+              <Command>
+                <CommandInput placeholder="Buscar colaborador..." />
+                <CommandList>
+                  <CommandEmpty>Nenhum colaborador encontrado.</CommandEmpty>
+                  <CommandGroup>
+                    <CommandItem
+                      value="all_colaboradores_reset"
+                      onSelect={() => {
+                        setSelectedColaboradores([])
+                      }}
+                    >
+                      <Check
+                        className={cn(
+                          'mr-2 h-4 w-4',
+                          selectedColaboradores.length === 0 ? 'opacity-100' : 'opacity-0',
+                        )}
+                      />
+                      Todos
+                    </CommandItem>
+                    {availableColaboradores.map((colab) => (
+                      <CommandItem
+                        key={colab.id}
+                        value={`${colab.nome} ${colab.id}`}
+                        onSelect={() => {
+                          setSelectedColaboradores((prev) =>
+                            prev.includes(colab.id)
+                              ? prev.filter((id) => id !== colab.id)
+                              : [...prev, colab.id],
+                          )
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            'mr-2 h-4 w-4',
+                            selectedColaboradores.includes(colab.id) ? 'opacity-100' : 'opacity-0',
+                          )}
+                        />
+                        {colab.nome}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </div>
 
         <div className="space-y-1.5">
