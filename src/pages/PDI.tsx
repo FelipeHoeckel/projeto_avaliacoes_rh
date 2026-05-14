@@ -470,6 +470,36 @@ export default function PDI() {
     return null
   }
 
+  const CustomScatterShape = (props: any) => {
+    const { cx, cy, payload } = props
+    if (cx === undefined || cy === undefined) return null
+
+    const name = payload?.name || 'C'
+    const initials = name.substring(0, 2).toUpperCase()
+
+    return (
+      <g transform={`translate(${cx},${cy})`}>
+        <circle
+          r={16}
+          fill="hsl(var(--primary) / 0.1)"
+          stroke="hsl(var(--primary))"
+          strokeWidth={2}
+        />
+        <text
+          x={0}
+          y={0}
+          dy={5}
+          textAnchor="middle"
+          fill="hsl(var(--primary))"
+          fontSize={12}
+          fontWeight="bold"
+        >
+          {initials}
+        </text>
+      </g>
+    )
+  }
+
   const CustomLineTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload
@@ -752,7 +782,7 @@ export default function PDI() {
                 <Card className="flex flex-col shadow-sm">
                   <CardContent className="p-3 flex-1 flex flex-col justify-center items-center text-center">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
-                      Média Perf.
+                      Média Performance
                     </p>
                     <div className="flex items-center justify-center h-10 w-full">
                       <p
@@ -772,7 +802,7 @@ export default function PDI() {
                 <Card className="flex flex-col shadow-sm">
                   <CardContent className="p-3 flex-1 flex flex-col justify-center items-center text-center">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
-                      Média Pot.
+                      Média Potencial
                     </p>
                     <div className="flex items-center justify-center h-10 w-full">
                       <p
@@ -914,7 +944,12 @@ export default function PDI() {
                             content={<CustomScatterTooltip />}
                             cursor={{ strokeDasharray: '3 3' }}
                           />
-                          <Scatter name="Colaborador" data={nineBoxData} fill="var(--color-colab)">
+                          <Scatter
+                            name="Colaborador"
+                            data={nineBoxData}
+                            fill="var(--color-colab)"
+                            shape={<CustomScatterShape />}
+                          >
                             {nineBoxData.map((_, i) => (
                               <Cell key={`cell-${i}`} fill="var(--color-colab)" />
                             ))}
