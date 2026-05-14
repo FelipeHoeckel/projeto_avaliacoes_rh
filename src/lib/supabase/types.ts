@@ -224,6 +224,30 @@ export type Database = {
         }
         Relationships: []
       }
+      configuracoes: {
+        Row: {
+          chave: string
+          created_at: string
+          id: string
+          updated_at: string
+          valor: Json
+        }
+        Insert: {
+          chave: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          valor: Json
+        }
+        Update: {
+          chave?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          valor?: Json
+        }
+        Relationships: []
+      }
       criterios_avaliacao: {
         Row: {
           created_at: string
@@ -1021,6 +1045,12 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
+// Table: configuracoes
+//   id: uuid (not null, default: gen_random_uuid())
+//   chave: character varying (not null)
+//   valor: jsonb (not null)
+//   created_at: timestamp with time zone (not null, default: now())
+//   updated_at: timestamp with time zone (not null, default: now())
 // Table: criterios_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   titulo: character varying (not null)
@@ -1159,6 +1189,9 @@ export const Constants = {
 // Table: colaboradores
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
+// Table: configuracoes
+//   UNIQUE configuracoes_chave_key: UNIQUE (chave)
+//   PRIMARY KEY configuracoes_pkey: PRIMARY KEY (id)
 // Table: criterios_avaliacao
 //   FOREIGN KEY criterios_avaliacao_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE CASCADE
 //   FOREIGN KEY criterios_avaliacao_dimensao_id_fkey: FOREIGN KEY (dimensao_id) REFERENCES dimensoes_avaliacao(id) ON DELETE CASCADE
@@ -1249,6 +1282,15 @@ export const Constants = {
 //   Policy "authenticated_update_colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: configuracoes
+//   Policy "Admins delete configuracoes" (DELETE, PERMISSIVE) roles={authenticated}
+//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//   Policy "Admins insert configuracoes" (INSERT, PERMISSIVE) roles={authenticated}
+//     WITH CHECK: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//   Policy "Admins select configuracoes" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//   Policy "Admins update configuracoes" (UPDATE, PERMISSIVE) roles={authenticated}
+//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
 // Table: criterios_avaliacao
 //   Policy "rls_criterios_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
@@ -2101,6 +2143,8 @@ export const Constants = {
 //   CREATE INDEX idx_avaliacoes_status ON public.avaliacoes USING btree (status)
 // Table: colaboradores
 //   CREATE UNIQUE INDEX colaboradores_cpf_key ON public.colaboradores USING btree (cpf)
+// Table: configuracoes
+//   CREATE UNIQUE INDEX configuracoes_chave_key ON public.configuracoes USING btree (chave)
 // Table: criterios_avaliacao
 //   CREATE INDEX idx_criterios_avaliacao_descritivo ON public.criterios_avaliacao USING btree (descritivo_funcao_id)
 // Table: descritivos_funcao

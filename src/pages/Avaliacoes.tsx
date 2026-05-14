@@ -171,7 +171,7 @@ export default function Avaliacoes() {
         setColaboradores(cols)
       }
 
-      let avQuery = supabase
+      const { data: avs, error: avError } = await supabase
         .from('avaliacoes')
         .select(`
           *,
@@ -179,16 +179,6 @@ export default function Avaliacoes() {
           gestor:gestor_id(id, nome)
         `)
         .order('created_at', { ascending: false })
-
-      if (profile.role !== 'Admin' && profile.role !== 'RH') {
-        if (currentColabId) {
-          avQuery = avQuery.eq('colaborador_id', currentColabId)
-        } else {
-          avQuery = avQuery.eq('id', '00000000-0000-0000-0000-000000000000')
-        }
-      }
-
-      const { data: avs, error: avError } = await avQuery
       if (avError) console.error('Error fetching avaliacoes:', avError)
       if (avs) setAvaliacoes(avs)
 
