@@ -686,6 +686,10 @@ export default function PDC() {
   }, [user])
 
   useEffect(() => {
+    setSelectedColaboradores([])
+  }, [filterGestor])
+
+  useEffect(() => {
     if (!selectedAvaliador) {
       setRawAvaliacoes([])
       return
@@ -746,6 +750,9 @@ export default function PDC() {
     rawAvaliacoes.forEach((av) => {
       const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
       if (colab && colab.status === 'Ativo') {
+        if (filterGestor === 'yes' && !colab.eh_gestor) return
+        if (filterGestor === 'no' && colab.eh_gestor) return
+
         map.set(colab.id, colab)
       }
     })
@@ -755,7 +762,7 @@ export default function PDC() {
         ...c,
         color: RADAR_COLORS[i % RADAR_COLORS.length],
       }))
-  }, [rawAvaliacoes])
+  }, [rawAvaliacoes, filterGestor])
 
   const filteredAvaliacoes = useMemo(() => {
     return rawAvaliacoes.filter((av) => {
