@@ -321,7 +321,7 @@ export default function PDC() {
             respostas:respostas_avaliacao(
               nota,
               criterio:criterios_avaliacao(
-                dimensao:dimensoes_avaliacao(nome, tipo_dimensao, peso)
+                dimensao:dimensoes_avaliacao(id, nome, tipo_dimensao, peso)
               )
             )
           `)
@@ -404,12 +404,12 @@ export default function PDC() {
           const crit = Array.isArray(r.criterio) ? r.criterio[0] : r.criterio
           if (!crit) return
           const dim = Array.isArray(crit.dimensao) ? crit.dimensao[0] : crit.dimensao
-          if (!dim) return
+          if (!dim || !dim.id) return
 
           if (!dimMap.has(dim.id)) {
             dimMap.set(dim.id, {
               nome: dim.nome,
-              tipo: dim.tipo_dimensao,
+              tipo: dim.tipo_dimensao || '',
               peso: dim.peso || 1,
               sum: 0,
               count: 0,
@@ -425,19 +425,21 @@ export default function PDC() {
       let perfSum = 0,
         perfWeight = 0,
         potSum = 0,
-        potWeight = 0
+        potWeight = 0,
+        totalWeightedSum = 0,
+        totalWeight = 0
+
       const dimMedias: Record<string, number> = {}
-      let totalSum = 0,
-        totalCount = 0
 
       dimMap.forEach((d) => {
+        if (d.count === 0) return
         const avg = d.sum / d.count
         dimMedias[d.nome] = avg
 
-        totalSum += d.sum
-        totalCount += d.count
+        totalWeightedSum += avg * d.peso
+        totalWeight += d.peso
 
-        if (d.tipo && d.tipo.toLowerCase().includes('potencial')) {
+        if (d.tipo.toLowerCase().includes('potencial')) {
           potSum += avg * d.peso
           potWeight += d.peso
         } else {
@@ -447,10 +449,8 @@ export default function PDC() {
       })
 
       const performance = perfWeight > 0 ? perfSum / perfWeight : 0
-      const mockPot = Math.min(10, Math.max(0, performance + (Math.random() * 4 - 2)))
-      const potencial = potWeight > 0 ? potSum / potWeight : perfWeight > 0 ? mockPot : 0
-
-      const mediaGeral = totalCount > 0 ? totalSum / totalCount : 0
+      const potencial = potWeight > 0 ? potSum / potWeight : 0
+      const mediaGeral = totalWeight > 0 ? totalWeightedSum / totalWeight : 0
 
       return {
         id: member.id,
