@@ -513,6 +513,8 @@ export default function PDC() {
             respostas:respostas_avaliacao(
               nota,
               criterio:criterios_avaliacao(
+                id,
+                titulo,
                 dimensao:dimensoes_avaliacao(id, nome, tipo_dimensao, peso)
               )
             )
@@ -708,6 +710,47 @@ export default function PDC() {
       color: m.color,
     }))
   }, [teamData.members])
+
+  const teamAggregates = useMemo(() => {
+    const dimStats = new Map<string, { nome: string; sum: number; count: number }>()
+    const critStats = new Map<string, { titulo: string; sum: number; count: number }>()
+
+    filteredAvaliacoes.forEach((av: any) => {
+      if (av.status !== 'Concluído') return
+      av.respostas?.forEach((r: any) => {
+        if (r.nota == null) return
+        const crit = Array.isArray(r.criterio) ? r.criterio[0] : r.criterio
+        if (!crit) return
+
+        if (!critStats.has(crit.id)) {
+          critStats.set(crit.id, { titulo: crit.titulo || 'Sem título', sum: 0, count: 0 })
+        }
+        const cStat = critStats.get(crit.id)!
+        cStat.sum += r.nota
+        cStat.count += 1
+
+        const dim = Array.isArray(crit.dimensao) ? crit.dimensao[0] : crit.dimensao
+        if (!dim || !dim.id) return
+
+        if (!dimStats.has(dim.id)) {
+          dimStats.set(dim.id, { nome: dim.nome || 'Sem nome', sum: 0, count: 0 })
+        }
+        const dStat = dimStats.get(dim.id)!
+        dStat.sum += r.nota
+        dStat.count += 1
+      })
+    })
+
+    const dimMedias = Array.from(dimStats.values())
+      .map((d) => ({ nome: d.nome, media: d.sum / d.count }))
+      .sort((a, b) => b.media - a.media)
+
+    const critMedias = Array.from(critStats.values())
+      .map((c) => ({ titulo: c.titulo, media: c.sum / c.count }))
+      .sort((a, b) => a.media - b.media)
+
+    return { dimMedias, critMedias }
+  }, [filteredAvaliacoes])
 
   const isEmpty = filteredAvaliacoes.length === 0
   const hasCompletedEvals = teamData.members.length > 0
@@ -1139,8 +1182,8 @@ export default function PDC() {
                 />
               </section>
 
-              {/* Matrix and Radar Section */}
-              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              {/* Matrix Section */}
+              <section className="w-full">
                 {/* Nine Box Chart */}
                 <Card className="shadow-sm">
                   <CardHeader>
@@ -1230,16 +1273,19 @@ export default function PDC() {
                     </ChartContainer>
                   </CardContent>
                 </Card>
+              </section>
 
+              {/* Radar and New Aggregates Section */}
+              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 {/* Radar Chart */}
-                <Card className="shadow-sm">
+                <Card className="shadow-sm h-full flex flex-col">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Activity className="h-5 w-5 text-primary" /> Gráfico de Teia (Camadas)
                     </CardTitle>
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="flex-1 flex flex-col justify-center">
                     <ChartContainer config={radarConfig} className="h-[400px] w-full aspect-auto">
                       <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
                         <PolarGrid />
@@ -1288,6 +1334,80 @@ export default function PDC() {
                     />
                   </CardContent>
                 </Card>
+
+                {/* New Aggregates */}
+                <div className="flex flex-col gap-6 h-full">
+                  {/* Média por Dimensões */}
+                  <Card className="shadow-sm flex-1 flex flex-col">
+                    <CardHeader className="pb-3 shrink-0">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-blue-500" />
+                        Média Geral por Dimensões
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2 space-y-3">
+                      {teamAggregates.dimMedias.map((d, i) => (
+                        <div key={i} className="flex flex-col gap-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-medium truncate mr-2" title={d.nome}>
+                              {d.nome}
+                            </span>
+                            <span className="font-bold tabular-nums">{d.media.toFixed(1)}</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-blue-500 transition-all duration-500"
+                              style={{ width: `${(d.media / 10) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      {teamAggregates.dimMedias.length === 0 && (
+                        <div className="text-sm text-muted-foreground text-center py-4">
+                          Nenhum dado disponível
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Menores Notas por Critério */}
+                  <Card className="shadow-sm flex-1 flex flex-col">
+                    <CardHeader className="pb-3 shrink-0">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4 text-red-500" />
+                        Ranking de Oportunidades (Menores Notas)
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Critérios com as menores médias
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2 space-y-3">
+                      {teamAggregates.critMedias.slice(0, 10).map((c, i) => (
+                        <div key={i} className="flex flex-col gap-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-medium truncate mr-2" title={c.titulo}>
+                              {i + 1}º {c.titulo}
+                            </span>
+                            <span className="font-bold tabular-nums text-red-600 dark:text-red-400">
+                              {c.media.toFixed(1)}
+                            </span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-red-500 transition-all duration-500"
+                              style={{ width: `${(c.media / 10) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      {teamAggregates.critMedias.length === 0 && (
+                        <div className="text-sm text-muted-foreground text-center py-4">
+                          Nenhum dado disponível
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </section>
             </>
           ) : (
