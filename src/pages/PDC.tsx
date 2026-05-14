@@ -1472,9 +1472,9 @@ export default function PDC() {
             <Skeleton className="h-[450px] w-full" />
             <Skeleton className="h-[450px] w-full" />
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Skeleton className="h-[500px] w-full" />
-            <Skeleton className="h-[500px] w-full" />
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <Skeleton className="h-[400px] w-full xl:col-span-2" />
+            <Skeleton className="h-[400px] w-full xl:col-span-1" />
           </div>
         </div>
       ) : isEmpty ? (
@@ -1823,9 +1823,9 @@ export default function PDC() {
               </section>
 
               {/* Dimensões Section */}
-              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 {/* Médias de Dimensões por Colaborador */}
-                <Card className="shadow-sm flex flex-col h-[400px]">
+                <Card className="shadow-sm flex flex-col h-[400px] xl:col-span-2">
                   <CardHeader className="pb-3 shrink-0">
                     <CardTitle className="flex items-center gap-2 text-base">
                       <Activity className="h-4 w-4 text-blue-500" />
@@ -1905,7 +1905,7 @@ export default function PDC() {
                 </Card>
 
                 {/* Média Geral por Dimensões */}
-                <Card className="shadow-sm flex flex-col h-[400px]">
+                <Card className="shadow-sm flex flex-col h-[400px] xl:col-span-1">
                   <CardHeader className="pb-3 shrink-0">
                     <CardTitle className="text-base flex items-center gap-2">
                       <Activity className="h-4 w-4 text-blue-500" />
@@ -1973,9 +1973,9 @@ export default function PDC() {
               </section>
 
               {/* Critérios Section */}
-              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 {/* Médias de Critérios por Colaborador */}
-                <Card className="shadow-sm flex flex-col h-[400px]">
+                <Card className="shadow-sm flex flex-col h-[400px] xl:col-span-2">
                   <CardHeader className="pb-3 shrink-0">
                     <CardTitle className="flex items-center gap-2 text-base">
                       <BookOpen className="h-4 w-4 text-purple-500" />
@@ -2055,7 +2055,7 @@ export default function PDC() {
                 </Card>
 
                 {/* Média Geral por Critérios */}
-                <Card className="shadow-sm flex flex-col h-[400px]">
+                <Card className="shadow-sm flex flex-col h-[400px] xl:col-span-1">
                   <CardHeader className="pb-3 shrink-0">
                     <CardTitle className="text-base flex items-center gap-2">
                       <BookOpen className="h-4 w-4 text-purple-500" />
