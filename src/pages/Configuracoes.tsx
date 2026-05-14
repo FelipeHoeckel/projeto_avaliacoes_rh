@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Bell, Shield, Layers, CalendarRange, Send, History, Users, Lock } from 'lucide-react'
+import { Bell, Shield, Layers, CalendarRange, Send, History, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DimensoesTab from '@/pages/configuracoes/DimensoesTab'
 import CiclosTab from '@/pages/configuracoes/CiclosTab'
 import ComunicacaoTab from '@/pages/configuracoes/ComunicacaoTab'
 import AuditoriaTab from '@/pages/configuracoes/AuditoriaTab'
 import UsuariosTab from '@/pages/configuracoes/UsuariosTab'
-import PermissoesTab from '@/pages/configuracoes/PermissoesTab'
 import { useAuth } from '@/hooks/use-auth'
 
 export default function Configuracoes() {
@@ -35,17 +34,6 @@ export default function Configuracoes() {
                 onClick={() => setActiveTab('usuarios')}
               >
                 <Users className="mr-2 h-4 w-4" /> Usuários e Acessos
-              </Button>
-              <Button
-                variant="ghost"
-                className={`w-full justify-start transition-colors ${
-                  activeTab === 'permissoes'
-                    ? 'bg-muted font-medium text-[#ea5543]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-                onClick={() => setActiveTab('permissoes')}
-              >
-                <Lock className="mr-2 h-4 w-4" /> Matriz de Permissões
               </Button>
             </>
           )}
@@ -108,7 +96,6 @@ export default function Configuracoes() {
 
         <div className="md:col-span-3">
           {activeTab === 'usuarios' && <UsuariosTab />}
-          {activeTab === 'permissoes' && <PermissoesTab />}
           {activeTab === 'dimensoes' && <DimensoesTab />}
           {activeTab === 'ciclos' && <CiclosTab />}
           {activeTab === 'email' && <ComunicacaoTab />}
