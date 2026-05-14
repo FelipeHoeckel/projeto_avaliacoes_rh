@@ -41,6 +41,8 @@ import {
   Cell,
   BarChart,
   Bar,
+  PieChart,
+  Pie,
 } from 'recharts'
 import {
   ChartContainer,
@@ -101,6 +103,74 @@ const NINE_BOXES = [
   },
   { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
 ]
+
+const DonutKPI = ({
+  title,
+  value,
+  data,
+  dataKey,
+}: {
+  title: string
+  value: number
+  data: any[]
+  dataKey: string
+}) => {
+  const chartData =
+    data && data.length > 0
+      ? data.map((d, i) => ({
+          name: d.labelX,
+          value: d[dataKey],
+          fill: `hsl(var(--chart-${(i % 5) + 1}))`,
+        }))
+      : [{ name: 'Sem dados', value: 1, fill: 'hsl(var(--muted))' }]
+
+  const config =
+    data && data.length > 0
+      ? data.reduce((acc, d, i) => {
+          acc[d.labelX] = { label: d.labelX, color: `hsl(var(--chart-${(i % 5) + 1}))` }
+          return acc
+        }, {} as any)
+      : {}
+
+  return (
+    <Card className="flex flex-col">
+      <CardContent className="p-4 flex-1 flex flex-col items-center justify-center relative">
+        <p className="text-sm font-medium text-muted-foreground mb-1 text-center">{title}</p>
+        <div className="h-[120px] w-full relative flex items-center justify-center">
+          <ChartContainer config={config} className="h-[120px] w-full aspect-auto">
+            <PieChart>
+              <Pie
+                data={chartData}
+                cx="50%"
+                cy="50%"
+                innerRadius={35}
+                outerRadius={50}
+                stroke="none"
+                dataKey="value"
+                isAnimationActive={false}
+              >
+                {chartData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.fill} />
+                ))}
+              </Pie>
+              {data && data.length > 0 && (
+                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+              )}
+            </PieChart>
+          </ChartContainer>
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span className="text-xl font-bold text-foreground">
+              {value.toLocaleString('pt-BR', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              })}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '-'
@@ -355,10 +425,10 @@ export default function PDI() {
 
       const totalSum = Array.from(dimMap.values()).reduce((acc, d) => acc + d.sum, 0)
       const totalCount = Array.from(dimMap.values()).reduce((acc, d) => acc + d.count, 0)
-      const totalMedia = totalCount > 0 ? Number((totalSum / totalCount).toFixed(1)) : 0
+      const totalMedia = totalCount > 0 ? totalSum / totalCount : 0
 
       const mediasDimensoes = [
-        { dimensao: 'Total Geral', nota: totalMedia },
+        { dimensao: 'Total Geral', nota: Number(totalMedia.toFixed(2)) },
         ...mediasDimensoesArr.sort((a, b) => a.nota - b.nota),
       ]
 
@@ -369,8 +439,9 @@ export default function PDI() {
         dataMs: dataObj.getTime(),
         dataFormatada: dataObj.toLocaleDateString('pt-BR'),
         labelX: `${av.ciclo} - ${dataObj.toLocaleDateString('pt-BR')}`,
-        performance: Number(performance.toFixed(1)),
-        potencial: Number(potencial.toFixed(1)),
+        notaGeral: Number(totalMedia.toFixed(2)),
+        performance: Number(performance.toFixed(2)),
+        potencial: Number(potencial.toFixed(2)),
         radarData,
         respostasDetalhadas,
         mediasDimensoes,
@@ -388,20 +459,28 @@ export default function PDI() {
       (av) => av.status === 'Pendente' && av.data_limite && av.data_limite < today,
     ).length
 
-    let sumPerf = 0
-    if (processedData && processedData.length > 0) {
-      processedData.forEach((d) => {
-        sumPerf += d.performance
-      })
-      const media = sumPerf / processedData.length
-      const mediaGeral = media.toLocaleString('pt-BR', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2,
-      })
-      return { concluidas, pendentes, atrasadas, mediaGeral }
+    if (!processedData || processedData.length === 0) {
+      return { concluidas, pendentes, atrasadas, mediaGeral: 0, mediaPerf: 0, mediaPot: 0 }
     }
 
-    return { concluidas, pendentes, atrasadas, mediaGeral: '0,0' }
+    let sumGeral = 0,
+      sumPerf = 0,
+      sumPot = 0
+    processedData.forEach((d) => {
+      sumGeral += d.notaGeral || 0
+      sumPerf += d.performance || 0
+      sumPot += d.potencial || 0
+    })
+    const len = processedData.length
+
+    return {
+      concluidas,
+      pendentes,
+      atrasadas,
+      mediaGeral: sumGeral / len,
+      mediaPerf: sumPerf / len,
+      mediaPot: sumPot / len,
+    }
   }, [filteredAvaliacoes, processedData])
 
   const currentEvalData =
@@ -623,35 +702,46 @@ export default function PDI() {
             </Card>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card>
-              <CardContent className="p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
                 <p className="text-sm font-medium text-muted-foreground mb-1">
                   PDIs Ativos (Concluídas)
                 </p>
                 <p className="text-3xl font-bold text-foreground">{stats.concluidas}</p>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-6">
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
                 <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Pendentes</p>
                 <p className="text-3xl font-bold text-foreground">{stats.pendentes}</p>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-6">
+            <Card className="flex flex-col">
+              <CardContent className="p-6 flex-1 flex flex-col justify-center">
                 <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Atrasados</p>
                 <p className="text-3xl font-bold text-[#ea5543]">{stats.atrasadas}</p>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-6">
-                <p className="text-sm font-medium text-muted-foreground mb-1">
-                  Média Geral (Concluídas)
-                </p>
-                <p className="text-3xl font-bold text-primary">{stats.mediaGeral}</p>
-              </CardContent>
-            </Card>
+
+            <DonutKPI
+              title="Média Geral"
+              value={stats.mediaGeral}
+              data={processedData || []}
+              dataKey="notaGeral"
+            />
+            <DonutKPI
+              title="Média Performance"
+              value={stats.mediaPerf}
+              data={processedData || []}
+              dataKey="performance"
+            />
+            <DonutKPI
+              title="Média Potencial"
+              value={stats.mediaPot}
+              data={processedData || []}
+              dataKey="potencial"
+            />
           </div>
 
           {processedData && processedData.length > 0 ? (
