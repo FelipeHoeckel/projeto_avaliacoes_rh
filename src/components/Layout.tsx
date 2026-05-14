@@ -99,7 +99,11 @@ export default function Layout() {
 
   const currentRouteName =
     navigation.find((item) => location.pathname.startsWith(item.href))?.name ||
-    (location.pathname === '/notificacoes' ? 'Notificações' : 'Dashboard')
+    (location.pathname === '/notificacoes'
+      ? 'Notificações'
+      : location.pathname.startsWith('/configuracoes')
+        ? 'Configurações'
+        : 'Dashboard')
 
   return (
     <SidebarProvider>
@@ -191,7 +195,7 @@ export default function Layout() {
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="cursor-pointer focus:bg-accent">
-                    <Link to="/configuracoes">
+                    <Link to="/configuracoes?tab=perfil">
                       <User className="mr-2 h-4 w-4 text-muted-foreground" />
                       <span>Meu Perfil</span>
                     </Link>
