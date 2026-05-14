@@ -861,86 +861,22 @@ export default function PDI() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Plano de Desenvolvimento Individual
-          </h2>
-          <p className="text-muted-foreground">
-            Acompanhe as metas e evolução de carreira dos colaboradores.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto print:hidden">
-          {selectedColab && (
-            <>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      'w-full sm:w-[260px] justify-start text-left font-normal bg-background',
-                      !dateRange && 'text-muted-foreground',
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateRange?.from ? (
-                      dateRange.to ? (
-                        <>
-                          {format(dateRange.from, 'dd/MM/yyyy')} -{' '}
-                          {format(dateRange.to, 'dd/MM/yyyy')}
-                        </>
-                      ) : (
-                        format(dateRange.from, 'dd/MM/yyyy')
-                      )
-                    ) : (
-                      <span>Filtrar por período</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
-                  <Calendar
-                    initialFocus
-                    mode="range"
-                    defaultMonth={dateRange?.from}
-                    selected={dateRange}
-                    onSelect={setDateRange}
-                    numberOfMonths={2}
-                  />
-                </PopoverContent>
-              </Popover>
-              <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
-                <SelectTrigger className="w-full sm:w-48">
-                  <SelectValue placeholder="Todos Avaliadores" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos Avaliadores</SelectItem>
-                  {evaluators.map((ev) => (
-                    <SelectItem key={ev.id} value={ev.id}>
-                      {ev.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          )}
-          <Select value={selectedColab} onValueChange={setSelectedColab}>
-            <SelectTrigger className="w-full sm:w-64">
-              <SelectValue placeholder="Selecione um colaborador..." />
-            </SelectTrigger>
-            <SelectContent>
-              {colaboradores.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.nome}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex flex-col gap-6 mb-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
+              Plano de Desenvolvimento Individual
+            </h2>
+            <p className="text-muted-foreground">
+              Acompanhe as metas e evolução de carreira dos colaboradores.
+            </p>
+          </div>
           {selectedColab && processedData && processedData.length > 0 && (
             <Button
               onClick={handleExportPDF}
-              variant="outline"
+              variant="default"
               disabled={isExporting}
-              className="w-full sm:w-auto shrink-0"
+              className="w-full sm:w-auto shrink-0 print:hidden"
             >
               {isExporting ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -949,6 +885,90 @@ export default function PDI() {
               )}
               {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
             </Button>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-end gap-4 w-full print:hidden bg-card p-4 border rounded-xl shadow-sm">
+          <div className="space-y-1.5 w-full sm:w-1/3">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Colaborador
+            </label>
+            <Select value={selectedColab} onValueChange={setSelectedColab}>
+              <SelectTrigger className="w-full bg-background">
+                <SelectValue placeholder="Selecione um colaborador..." />
+              </SelectTrigger>
+              <SelectContent>
+                {colaboradores.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedColab && (
+            <>
+              <div className="space-y-1.5 w-full sm:w-1/3">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Avaliador
+                </label>
+                <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
+                  <SelectTrigger className="w-full bg-background">
+                    <SelectValue placeholder="Todos Avaliadores" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos Avaliadores</SelectItem>
+                    {evaluators.map((ev) => (
+                      <SelectItem key={ev.id} value={ev.id}>
+                        {ev.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5 w-full sm:w-1/3">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Período
+                </label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        'w-full justify-start text-left font-normal bg-background',
+                        !dateRange && 'text-muted-foreground',
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateRange?.from ? (
+                        dateRange.to ? (
+                          <>
+                            {format(dateRange.from, 'dd/MM/yyyy')} -{' '}
+                            {format(dateRange.to, 'dd/MM/yyyy')}
+                          </>
+                        ) : (
+                          format(dateRange.from, 'dd/MM/yyyy')
+                        )
+                      ) : (
+                        <span>Filtrar por período</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="end">
+                    <Calendar
+                      initialFocus
+                      mode="range"
+                      defaultMonth={dateRange?.from}
+                      selected={dateRange}
+                      onSelect={setDateRange}
+                      numberOfMonths={2}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -1040,32 +1060,31 @@ export default function PDI() {
                           )}
                         </div>
                       </div>
-
-                      {selectedAvaliador !== 'all' && (
-                        <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
-                          <User className="w-5 h-5 text-primary shrink-0" />
-                          <div className="flex flex-col overflow-hidden text-left">
-                            <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
-                              Avaliador Filtrado
-                            </span>
-                            <span
-                              className="text-sm font-bold text-foreground truncate"
-                              title={evaluators.find((e) => e.id === selectedAvaliador)?.nome || ''}
-                            >
-                              {evaluators.find((e) => e.id === selectedAvaliador)?.nome || '-'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </CardContent>
                 </Card>
-                {dateRange?.from && (
-                  <div className="text-sm text-muted-foreground px-2 pb-2">
-                    Filtros:{' '}
-                    {dateRange.to
-                      ? `${format(dateRange.from, 'dd/MM/yyyy')} a ${format(dateRange.to, 'dd/MM/yyyy')}`
-                      : format(dateRange.from, 'dd/MM/yyyy')}
+                {(dateRange?.from || selectedAvaliador !== 'all') && (
+                  <div className="text-sm text-muted-foreground px-2 pb-2 flex flex-col gap-1">
+                    <span className="font-semibold text-foreground/80">
+                      Filtros Ativos no Relatório:
+                    </span>
+                    {dateRange?.from && (
+                      <span className="flex items-center gap-1.5">
+                        <CalendarIcon className="w-3.5 h-3.5" />
+                        Período:{' '}
+                        {dateRange.to
+                          ? `${format(dateRange.from, 'dd/MM/yyyy')} a ${format(dateRange.to, 'dd/MM/yyyy')}`
+                          : format(dateRange.from, 'dd/MM/yyyy')}
+                      </span>
+                    )}
+                    {selectedAvaliador !== 'all' && (
+                      <span className="flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5" />
+                        Avaliador:{' '}
+                        {evaluators.find((e) => e.id === selectedAvaliador)?.nome ||
+                          selectedAvaliador}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
