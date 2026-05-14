@@ -40,6 +40,8 @@ import {
   Download,
   Loader2,
   Calendar as CalendarIcon,
+  Briefcase,
+  Building,
 } from 'lucide-react'
 import { type DateRange } from 'react-day-picker'
 import { ptBR } from 'date-fns/locale'
@@ -63,6 +65,15 @@ import {
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
+
+const formatDate = (dateStr?: string | null) => {
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  if (!dateStr.includes('T')) {
+    d.setMinutes(d.getMinutes() + d.getTimezoneOffset())
+  }
+  return d.toLocaleDateString('pt-BR')
+}
 
 const RADAR_COLORS = [
   '#3b82f6',
@@ -581,15 +592,32 @@ export default function PDC() {
         ]),
       })
 
-      const avaliadorNome = gestores.find((g) => g.id === selectedAvaliador)?.nome || 'Avaliador'
+      const avaliadorNome = avaliadorDetails?.colab?.nome || 'Avaliador'
       const initials = avaliadorNome.substring(0, 2).toUpperCase()
       const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="#fde8e8"/><text x="30" y="38" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#ea5543">${initials}</text></svg>`
+
+      const setorObj = Array.isArray(avaliadorDetails?.setor?.setores)
+        ? avaliadorDetails?.setor?.setores[0]
+        : avaliadorDetails?.setor?.setores
+      const cargoObj = Array.isArray(avaliadorDetails?.cargo?.descritivos_funcao)
+        ? avaliadorDetails?.cargo?.descritivos_funcao[0]
+        : avaliadorDetails?.cargo?.descritivos_funcao
 
       const infoArr: any[] = [
         {
           label: 'Avaliador Responsável',
           value: avaliadorNome,
           svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        },
+        {
+          label: 'Setor do Avaliador',
+          value: setorObj?.nome || '-',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>',
+        },
+        {
+          label: 'Cargo do Avaliador',
+          value: cargoObj?.nome || '-',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
         },
       ]
 
@@ -636,7 +664,7 @@ export default function PDC() {
       }
 
       const payload = {
-        title: 'Relatório do Plano de Desenvolvimento Coletivo (Equipe)',
+        title: 'Relatório do Plano de Desenvolvimento Coletivo',
         avatar: { svg: avatarSvg, width: 60 },
         info: infoArr,
         tables,
@@ -701,6 +729,7 @@ export default function PDC() {
   const [highlightedColab, setHighlightedColab] = useState<string | null>(null)
   const [radarHoveredColab, setRadarHoveredColab] = useState<string | null>(null)
   const [date, setDate] = useState<DateRange | undefined>()
+  const [avaliadorDetails, setAvaliadorDetails] = useState<any>(null)
 
   useEffect(() => {
     async function loadInitialData() {
@@ -740,6 +769,7 @@ export default function PDC() {
   useEffect(() => {
     if (!selectedAvaliador) {
       setRawAvaliacoes([])
+      setAvaliadorDetails(null)
       return
     }
 
@@ -766,6 +796,39 @@ export default function PDC() {
           `,
           )
           .eq('gestor_id', selectedAvaliador)
+
+        const [{ data: colab }, { data: setor }, { data: cargo }, { data: contrato }] =
+          await Promise.all([
+            supabase.from('colaboradores').select('*').eq('id', selectedAvaliador).single(),
+            supabase
+              .from('historico_setores')
+              .select(
+                'data_ingresso, setores(nome, gestor_id, gestor:colaboradores!setores_gestor_id_fkey(nome))',
+              )
+              .eq('colaborador_id', selectedAvaliador)
+              .eq('status', 'Ativo')
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+            supabase
+              .from('historico_cargos')
+              .select('data_ingresso, descritivos_funcao(nome, cbo)')
+              .eq('colaborador_id', selectedAvaliador)
+              .eq('status', 'Ativo')
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+            supabase
+              .from('historico_contratos')
+              .select('data_contratacao')
+              .eq('colaborador_id', selectedAvaliador)
+              .eq('status', 'Ativo')
+              .order('data_contratacao', { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+          ])
+
+        setAvaliadorDetails({ colab, setor, cargo, contrato })
 
         const { data: avData } = await query
         setRawAvaliacoes(avData || [])
@@ -1024,341 +1087,427 @@ export default function PDC() {
   }
 
   return (
-    <div className="space-y-10 animate-fade-in pb-10">
+    <div className="space-y-6 animate-fade-in pb-10">
       <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
-        <div className="flex-1">
-          <h2 className="text-3xl font-bold tracking-tight text-foreground text-left">
-            Plano de Desenvolvimento Coletivo
-          </h2>
-          <p className="text-muted-foreground text-left mt-1">
-            Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
-          </p>
+
+      <div className="flex flex-col gap-6 mb-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground text-left">
+              Relatório do Plano de Desenvolvimento Coletivo
+            </h2>
+            <p className="text-muted-foreground text-left mt-1">
+              Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
+            </p>
+          </div>
+          {isFilterValid && hasCompletedEvals && (
+            <Button
+              onClick={handleExportPDF}
+              variant="default"
+              disabled={isExporting}
+              className="w-full sm:w-auto shrink-0 print:hidden"
+            >
+              {isExporting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 mr-2" />
+              )}
+              {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
+            </Button>
+          )}
         </div>
-        {isFilterValid && hasCompletedEvals && (
-          <Button
-            onClick={handleExportPDF}
-            variant="default"
-            disabled={isExporting}
-            className="w-full sm:w-auto shrink-0 print:hidden"
-          >
-            {isExporting ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4 mr-2" />
-            )}
-            {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
-          </Button>
-        )}
-      </div>
 
-      <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {/* Avaliador */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Avaliador <span className="text-red-500">*</span>
-            </Label>
-            <Popover open={openAvaliador} onOpenChange={setOpenAvaliador}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  className={cn(
-                    'w-full justify-between bg-background px-3 font-normal',
-                    !selectedAvaliador && 'text-muted-foreground',
-                  )}
-                  disabled={gestores.length === 0}
-                >
-                  <span className="truncate">
-                    {selectedAvaliador
-                      ? gestores.find((g) => g.id === selectedAvaliador)?.nome ||
-                        'Avaliador Selecionado'
-                      : 'Selecione Avaliador'}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[280px] p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Buscar avaliador..." />
-                  <CommandList>
-                    <CommandEmpty>Nenhum avaliador encontrado.</CommandEmpty>
-                    <CommandGroup>
-                      {gestores.map((g) => (
-                        <CommandItem
-                          key={g.id}
-                          value={`${g.nome} ${g.id}`}
-                          onSelect={() => {
-                            setSelectedAvaliador(g.id)
-                            setOpenAvaliador(false)
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              'mr-2 h-4 w-4',
-                              selectedAvaliador === g.id ? 'opacity-100' : 'opacity-0',
-                            )}
-                          />
-                          {g.nome}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          {/* Perfil */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Perfil <span className="text-red-500">*</span>
-            </Label>
-            <Select value={filterGestor} onValueChange={setFilterGestor}>
-              <SelectTrigger className="bg-background">
-                <SelectValue placeholder="Selecione o Perfil" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Apenas Gestores</SelectItem>
-                <SelectItem value="no">Apenas Não Gestores</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Colaborador */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Colaborador
-            </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  className={cn(
-                    'w-full justify-between bg-background px-3 font-normal',
-                    selectedColaboradores.length === 0 && 'text-muted-foreground',
-                  )}
-                  disabled={!isFilterValid || availableColaboradores.length === 0}
-                >
-                  <span className="truncate">
-                    {selectedColaboradores.length > 0
-                      ? `${selectedColaboradores.length} selecionado(s)`
-                      : 'Filtrar...'}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[280px] p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Buscar colaborador..." />
-                  <CommandList>
-                    <CommandEmpty>Nenhum colaborador encontrado.</CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value="all_colaboradores_reset"
-                        onSelect={() => {
-                          setSelectedColaboradores([])
-                        }}
-                      >
-                        <Check
-                          className={cn(
-                            'mr-2 h-4 w-4',
-                            selectedColaboradores.length === 0 ? 'opacity-100' : 'opacity-0',
-                          )}
-                        />
-                        Limpar Filtro
-                      </CommandItem>
-                      {availableColaboradores.map((colab) => (
-                        <CommandItem
-                          key={colab.id}
-                          value={`${colab.nome} ${colab.id}`}
-                          onSelect={() => {
-                            setSelectedColaboradores((prev) =>
-                              prev.includes(colab.id)
-                                ? prev.filter((id) => id !== colab.id)
-                                : [...prev, colab.id],
-                            )
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              'mr-2 h-4 w-4',
-                              selectedColaboradores.includes(colab.id)
-                                ? 'opacity-100'
-                                : 'opacity-0',
-                            )}
-                          />
-                          {colab.nome}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          {/* Setor */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Setor
-            </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  className={cn(
-                    'w-full justify-between bg-background px-3 font-normal',
-                    selectedSetores.length === 0 && 'text-muted-foreground',
-                  )}
-                  disabled={!isFilterValid || setores.length === 0}
-                >
-                  <span className="truncate">
-                    {selectedSetores.length > 0
-                      ? `${selectedSetores.length} selecionado(s)`
-                      : 'Filtrar...'}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[280px] p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Buscar setor..." />
-                  <CommandList>
-                    <CommandEmpty>Nenhum setor encontrado.</CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value="all_setores_reset"
-                        onSelect={() => {
-                          setSelectedSetores([])
-                        }}
-                      >
-                        <Check
-                          className={cn(
-                            'mr-2 h-4 w-4',
-                            selectedSetores.length === 0 ? 'opacity-100' : 'opacity-0',
-                          )}
-                        />
-                        Limpar Filtro
-                      </CommandItem>
-                      {setores.map((s) => (
-                        <CommandItem
-                          key={s.id}
-                          value={`${s.nome} ${s.id}`}
-                          onSelect={() => {
-                            setSelectedSetores((prev) =>
-                              prev.includes(s.id)
-                                ? prev.filter((id) => id !== s.id)
-                                : [...prev, s.id],
-                            )
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              'mr-2 h-4 w-4',
-                              selectedSetores.includes(s.id) ? 'opacity-100' : 'opacity-0',
-                            )}
-                          />
-                          {s.nome}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          {/* Período */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Período
-            </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    'w-full justify-start text-left font-normal bg-background px-3 h-10',
-                    !date && 'text-muted-foreground',
-                  )}
-                  disabled={!isFilterValid}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="truncate">
-                    {date?.from ? (
-                      date.to ? (
-                        <>
-                          {format(date.from, 'dd/MM/yyyy')} - {format(date.to, 'dd/MM/yyyy')}
-                        </>
-                      ) : (
-                        format(date.from, 'dd/MM/yyyy')
-                      )
-                    ) : (
-                      <span>Filtrar por período</span>
+        <div className="flex flex-col gap-4 w-full print:hidden bg-card p-4 border rounded-xl shadow-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* Avaliador */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Avaliador <span className="text-red-500">*</span>
+              </Label>
+              <Popover open={openAvaliador} onOpenChange={setOpenAvaliador}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className={cn(
+                      'w-full justify-between bg-background px-3 font-normal',
+                      !selectedAvaliador && 'text-muted-foreground',
                     )}
-                  </span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end">
-                <Calendar
-                  initialFocus
-                  mode="range"
-                  defaultMonth={date?.from}
-                  selected={date}
-                  onSelect={setDate as any}
-                  numberOfMonths={2}
-                  locale={ptBR}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        </div>
+                    disabled={gestores.length === 0}
+                  >
+                    <span className="truncate">
+                      {selectedAvaliador
+                        ? gestores.find((g) => g.id === selectedAvaliador)?.nome ||
+                          'Avaliador Selecionado'
+                        : 'Selecione Avaliador'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[280px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Buscar avaliador..." />
+                    <CommandList>
+                      <CommandEmpty>Nenhum avaliador encontrado.</CommandEmpty>
+                      <CommandGroup>
+                        {gestores.map((g) => (
+                          <CommandItem
+                            key={g.id}
+                            value={`${g.nome} ${g.id}`}
+                            onSelect={() => {
+                              setSelectedAvaliador(g.id)
+                              setOpenAvaliador(false)
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                selectedAvaliador === g.id ? 'opacity-100' : 'opacity-0',
+                              )}
+                            />
+                            {g.nome}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
 
-        {(selectedColaboradores.length > 0 || selectedSetores.length > 0) && (
-          <div className="flex flex-wrap gap-2 pt-2">
-            {selectedColaboradores.map((id) => {
-              const c = availableColaboradores.find((x) => x.id === id)
-              return c ? (
-                <Badge
-                  key={id}
-                  variant="secondary"
-                  className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
-                >
-                  {c.nome}
-                  <button
-                    onClick={() => setSelectedColaboradores((prev) => prev.filter((x) => x !== id))}
-                    className="ml-1 rounded-full hover:bg-muted p-0.5"
+            {/* Perfil */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Perfil <span className="text-red-500">*</span>
+              </Label>
+              <Select value={filterGestor} onValueChange={setFilterGestor}>
+                <SelectTrigger className="bg-background">
+                  <SelectValue placeholder="Selecione o Perfil" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Apenas Gestores</SelectItem>
+                  <SelectItem value="no">Apenas Não Gestores</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Colaborador */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Colaborador
+              </Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className={cn(
+                      'w-full justify-between bg-background px-3 font-normal',
+                      selectedColaboradores.length === 0 && 'text-muted-foreground',
+                    )}
+                    disabled={!isFilterValid || availableColaboradores.length === 0}
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ) : null
-            })}
-            {selectedSetores.map((id) => {
-              const s = setores.find((x) => x.id === id)
-              return s ? (
-                <Badge
-                  key={`setor-${id}`}
-                  variant="secondary"
-                  className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
-                >
-                  Setor: {s.nome}
-                  <button
-                    onClick={() => setSelectedSetores((prev) => prev.filter((x) => x !== id))}
-                    className="ml-1 rounded-full hover:bg-muted p-0.5"
+                    <span className="truncate">
+                      {selectedColaboradores.length > 0
+                        ? `${selectedColaboradores.length} selecionado(s)`
+                        : 'Filtrar...'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[280px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Buscar colaborador..." />
+                    <CommandList>
+                      <CommandEmpty>Nenhum colaborador encontrado.</CommandEmpty>
+                      <CommandGroup>
+                        <CommandItem
+                          value="all_colaboradores_reset"
+                          onSelect={() => {
+                            setSelectedColaboradores([])
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              'mr-2 h-4 w-4',
+                              selectedColaboradores.length === 0 ? 'opacity-100' : 'opacity-0',
+                            )}
+                          />
+                          Limpar Filtro
+                        </CommandItem>
+                        {availableColaboradores.map((colab) => (
+                          <CommandItem
+                            key={colab.id}
+                            value={`${colab.nome} ${colab.id}`}
+                            onSelect={() => {
+                              setSelectedColaboradores((prev) =>
+                                prev.includes(colab.id)
+                                  ? prev.filter((id) => id !== colab.id)
+                                  : [...prev, colab.id],
+                              )
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                selectedColaboradores.includes(colab.id)
+                                  ? 'opacity-100'
+                                  : 'opacity-0',
+                              )}
+                            />
+                            {colab.nome}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* Setor */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Setor
+              </Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className={cn(
+                      'w-full justify-between bg-background px-3 font-normal',
+                      selectedSetores.length === 0 && 'text-muted-foreground',
+                    )}
+                    disabled={!isFilterValid || setores.length === 0}
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ) : null
-            })}
+                    <span className="truncate">
+                      {selectedSetores.length > 0
+                        ? `${selectedSetores.length} selecionado(s)`
+                        : 'Filtrar...'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[280px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Buscar setor..." />
+                    <CommandList>
+                      <CommandEmpty>Nenhum setor encontrado.</CommandEmpty>
+                      <CommandGroup>
+                        <CommandItem
+                          value="all_setores_reset"
+                          onSelect={() => {
+                            setSelectedSetores([])
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              'mr-2 h-4 w-4',
+                              selectedSetores.length === 0 ? 'opacity-100' : 'opacity-0',
+                            )}
+                          />
+                          Limpar Filtro
+                        </CommandItem>
+                        {setores.map((s) => (
+                          <CommandItem
+                            key={s.id}
+                            value={`${s.nome} ${s.id}`}
+                            onSelect={() => {
+                              setSelectedSetores((prev) =>
+                                prev.includes(s.id)
+                                  ? prev.filter((id) => id !== s.id)
+                                  : [...prev, s.id],
+                              )
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                selectedSetores.includes(s.id) ? 'opacity-100' : 'opacity-0',
+                              )}
+                            />
+                            {s.nome}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* Período */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Período
+              </Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      'w-full justify-start text-left font-normal bg-background',
+                      !date && 'text-muted-foreground',
+                    )}
+                    disabled={!isFilterValid}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    <span className="truncate">
+                      {date?.from ? (
+                        date.to ? (
+                          <>
+                            {format(date.from, 'dd/MM/yyyy')} - {format(date.to, 'dd/MM/yyyy')}
+                          </>
+                        ) : (
+                          format(date.from, 'dd/MM/yyyy')
+                        )
+                      ) : (
+                        <span>Filtrar por período</span>
+                      )}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={date?.from}
+                    selected={date}
+                    onSelect={setDate as any}
+                    numberOfMonths={2}
+                    locale={ptBR}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
-        )}
+
+          {(selectedColaboradores.length > 0 || selectedSetores.length > 0) && (
+            <div className="flex flex-wrap gap-2 pt-2">
+              {selectedColaboradores.map((id) => {
+                const c = availableColaboradores.find((x) => x.id === id)
+                return c ? (
+                  <Badge
+                    key={id}
+                    variant="secondary"
+                    className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
+                  >
+                    {c.nome}
+                    <button
+                      onClick={() =>
+                        setSelectedColaboradores((prev) => prev.filter((x) => x !== id))
+                      }
+                      className="ml-1 rounded-full hover:bg-muted p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ) : null
+              })}
+              {selectedSetores.map((id) => {
+                const s = setores.find((x) => x.id === id)
+                return s ? (
+                  <Badge
+                    key={`setor-${id}`}
+                    variant="secondary"
+                    className="flex items-center gap-1 px-3 py-1 font-normal text-sm"
+                  >
+                    Setor: {s.nome}
+                    <button
+                      onClick={() => setSelectedSetores((prev) => prev.filter((x) => x !== id))}
+                      className="ml-1 rounded-full hover:bg-muted p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ) : null
+              })}
+            </div>
+          )}
+        </div>
       </div>
+
+      {isFilterValid && avaliadorDetails && (
+        <Card className="overflow-hidden flex-1 flex flex-col shadow-sm mb-6 print:hidden">
+          <CardContent className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
+                <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
+                  {avaliadorDetails.colab?.nome.substring(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex flex-col items-start text-left">
+                <h3 className="text-lg font-bold text-foreground mb-1 leading-tight line-clamp-2">
+                  {avaliadorDetails.colab?.nome}
+                </h3>
+                <Badge
+                  variant={avaliadorDetails.colab?.eh_gestor ? 'default' : 'secondary'}
+                  className="text-[10px] px-1.5 py-0"
+                >
+                  {avaliadorDetails.colab?.eh_gestor ? 'Gestor' : 'Colaborador'}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6 w-full lg:w-auto">
+              <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                <CalendarIcon className="w-5 h-5 text-primary/60 shrink-0" />
+                <div className="flex flex-col text-left">
+                  <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                    Data de Contrato
+                  </span>
+                  <span className="text-sm font-medium text-foreground">
+                    {formatDate(avaliadorDetails.contrato?.data_contratacao)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                <Building className="w-5 h-5 text-primary/60 shrink-0" />
+                <div className="flex flex-col overflow-hidden text-left">
+                  <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                    Setor
+                  </span>
+                  <span
+                    className="text-sm font-medium text-foreground truncate"
+                    title={
+                      Array.isArray(avaliadorDetails.setor?.setores)
+                        ? avaliadorDetails.setor?.setores[0]?.nome
+                        : avaliadorDetails.setor?.setores?.nome
+                    }
+                  >
+                    {Array.isArray(avaliadorDetails.setor?.setores)
+                      ? avaliadorDetails.setor?.setores[0]?.nome
+                      : avaliadorDetails.setor?.setores?.nome || '-'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                <Briefcase className="w-5 h-5 text-primary/60 shrink-0" />
+                <div className="flex flex-col overflow-hidden text-left">
+                  <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                    Cargo
+                  </span>
+                  <span
+                    className="text-sm font-medium text-foreground truncate"
+                    title={
+                      Array.isArray(avaliadorDetails.cargo?.descritivos_funcao)
+                        ? avaliadorDetails.cargo?.descritivos_funcao[0]?.nome
+                        : avaliadorDetails.cargo?.descritivos_funcao?.nome
+                    }
+                  >
+                    {Array.isArray(avaliadorDetails.cargo?.descritivos_funcao)
+                      ? avaliadorDetails.cargo?.descritivos_funcao[0]?.nome
+                      : avaliadorDetails.cargo?.descritivos_funcao?.nome || '-'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {!isFilterValid ? (
         <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed print:hidden">
