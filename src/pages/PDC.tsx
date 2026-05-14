@@ -2065,32 +2065,59 @@ export default function PDC() {
                       Visão geral de todos os critérios avaliados
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="flex-1 overflow-hidden p-0">
-                    <ScrollArea className="h-full w-full px-4 pb-4">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Critério</TableHead>
-                            <TableHead className="text-right">Média</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {teamAggregates.critMedias.map((c: any, i: number) => (
-                            <TableRow key={i}>
-                              <TableCell className="font-medium text-sm">{c.titulo}</TableCell>
-                              <TableCell className="text-right">
-                                <span
-                                  className="font-bold"
-                                  style={{ color: getPrintColor(c.media) }}
-                                >
-                                  {c.media.toFixed(1)}
-                                </span>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </ScrollArea>
+                  <CardContent className="flex-1 overflow-hidden p-4 pt-0">
+                    {teamAggregates.critMedias.length > 0 ? (
+                      <ChartContainer config={{}} className="w-full h-full aspect-auto">
+                        <BarChart
+                          data={teamAggregates.critMedias}
+                          layout="vertical"
+                          margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                          <XAxis type="number" domain={[0, 10]} hide />
+                          <YAxis
+                            dataKey="titulo"
+                            type="category"
+                            width={120}
+                            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                            tickFormatter={(value) =>
+                              value.length > 18 ? `${value.substring(0, 18)}...` : value
+                            }
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <ChartTooltip
+                            cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
+                            content={<CustomBarTooltip dataKeyName="titulo" />}
+                          />
+                          <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
+                            {teamAggregates.critMedias.map((entry: any, index: number) => {
+                              const color =
+                                entry.media >= 6
+                                  ? '#22c55e'
+                                  : entry.media >= 4
+                                    ? '#eab308'
+                                    : '#ef4444'
+                              return <Cell key={`cell-${index}`} fill={color} />
+                            })}
+                            <LabelList
+                              dataKey="media"
+                              position="right"
+                              formatter={(val: number) => val.toFixed(1)}
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 'bold',
+                                fill: 'hsl(var(--foreground))',
+                              }}
+                            />
+                          </Bar>
+                        </BarChart>
+                      </ChartContainer>
+                    ) : (
+                      <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
+                        Nenhum dado disponível
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </section>
