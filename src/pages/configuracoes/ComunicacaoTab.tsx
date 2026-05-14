@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Server, Shield, Save, MailCheck, Loader2, Mail } from 'lucide-react'
+import { Server, Shield, Save, MailCheck, Loader2 } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 
@@ -29,8 +28,6 @@ export default function ComunicacaoTab() {
     port: '587',
     tls: true,
   })
-
-  const [hrEmails, setHrEmails] = useState('')
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -50,7 +47,6 @@ export default function ComunicacaoTab() {
           port: v.port || '587',
           tls: v.tls ?? true,
         })
-        setHrEmails(v.hrEmails || '')
       }
       setIsLoading(false)
     }
@@ -87,7 +83,7 @@ export default function ComunicacaoTab() {
     const { error } = await supabase.from('configuracoes').upsert(
       {
         chave: 'smtp_config',
-        valor: { ...smtp, hrEmails },
+        valor: { ...smtp },
       },
       { onConflict: 'chave' },
     )
@@ -213,37 +209,6 @@ export default function ComunicacaoTab() {
             Testar Conexão
           </Button>
         </CardFooter>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#f9c3ad]/30 rounded-md">
-              <Mail className="h-5 w-5 text-[#ea5543]" />
-            </div>
-            <div>
-              <CardTitle>Contatos do RH</CardTitle>
-              <CardDescription>
-                Endereços que receberão cópias ou responderão aos colaboradores.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <Label htmlFor="hr-emails">E-mails do RH</Label>
-            <Textarea
-              id="hr-emails"
-              value={hrEmails}
-              onChange={(e) => setHrEmails(e.target.value)}
-              placeholder="rh@empresa.com.br, recrutamento@empresa.com.br"
-              className="focus-visible:ring-[#ea5543] min-h-[100px]"
-            />
-            <p className="text-sm text-muted-foreground">
-              Separe múltiplos e-mails por vírgula ou quebra de linha.
-            </p>
-          </div>
-        </CardContent>
       </Card>
 
       <div className="flex justify-end pb-10">
