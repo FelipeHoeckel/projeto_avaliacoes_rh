@@ -1001,7 +1001,7 @@ export default function PDI() {
                   </div>
 
                   <div className="flex flex-col gap-4">
-                    <div className="flex gap-3 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                    <div className="flex flex-wrap justify-center gap-3 pb-1">
                       {currentEvalData?.mediasDimensoes
                         ?.filter((d: any) => d.dimensao !== 'Total Geral')
                         .map((d: any, idx: number) => (
