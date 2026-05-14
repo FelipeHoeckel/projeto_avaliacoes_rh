@@ -41,11 +41,11 @@ import {
   Loader2,
   Calendar as CalendarIcon,
 } from 'lucide-react'
-import { DayPicker, type DateRange } from 'react-day-picker'
-import 'react-day-picker/style.css'
+import { type DateRange } from 'react-day-picker'
 import { ptBR } from 'date-fns/locale'
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
+import { Calendar } from '@/components/ui/calendar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { Label } from '@/components/ui/label'
@@ -581,44 +581,64 @@ export default function PDC() {
         ]),
       })
 
+      const avaliadorNome = gestores.find((g) => g.id === selectedAvaliador)?.nome || 'Avaliador'
+      const initials = avaliadorNome.substring(0, 2).toUpperCase()
+      const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="#fde8e8"/><text x="30" y="38" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#ea5543">${initials}</text></svg>`
+
+      const infoArr: any[] = [
+        {
+          label: 'Avaliador Responsável',
+          value: avaliadorNome,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        },
+      ]
+
+      if (selectedColaboradores.length > 0) {
+        infoArr.push({
+          label: 'Colaboradores Filtrados',
+          value: selectedColaboradores
+            .map((id) => availableColaboradores.find((c) => c.id === id)?.nome)
+            .filter(Boolean)
+            .join(', '),
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        })
+      }
+
+      if (date?.from) {
+        const periodoStr = date.to
+          ? `${format(date.from, 'dd/MM/yyyy')} a ${format(date.to, 'dd/MM/yyyy')}`
+          : format(date.from, 'dd/MM/yyyy')
+
+        infoArr.push({
+          label: 'Período',
+          value: periodoStr,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
+        })
+      }
+
+      if (filterGestor) {
+        infoArr.push({
+          label: 'Perfil Filtrado',
+          value: filterGestor === 'yes' ? 'Apenas Gestores' : 'Apenas Não Gestores',
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+        })
+      }
+
+      if (selectedSetores.length > 0) {
+        infoArr.push({
+          label: 'Setores Filtrados',
+          value: selectedSetores
+            .map((id) => setores.find((s) => s.id === id)?.nome)
+            .filter(Boolean)
+            .join(', '),
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>',
+        })
+      }
+
       const payload = {
         title: 'Relatório do Plano de Desenvolvimento Coletivo (Equipe)',
-        info: [
-          ['Avaliador Responsável:', gestores.find((g) => g.id === selectedAvaliador)?.nome || '-'],
-          [
-            'Colaboradores Avaliados:',
-            selectedColaboradores.length > 0
-              ? selectedColaboradores
-                  .map((id) => availableColaboradores.find((c) => c.id === id)?.nome)
-                  .filter(Boolean)
-                  .join(', ')
-              : 'Todos da equipe',
-          ],
-          [
-            'Período Avaliado:',
-            date?.from
-              ? `${format(date.from, 'dd/MM/yyyy', { locale: ptBR })} a ${date.to ? format(date.to, 'dd/MM/yyyy', { locale: ptBR }) : format(date.from, 'dd/MM/yyyy', { locale: ptBR })}`
-              : 'Todo o período',
-          ],
-          [
-            'Perfil Filtrado:',
-            filterGestor === 'yes'
-              ? 'Apenas Gestores'
-              : filterGestor === 'no'
-                ? 'Apenas Não Gestores'
-                : 'Todos',
-          ],
-          [
-            'Setor(es) Filtrado(s):',
-            selectedSetores.length > 0
-              ? selectedSetores
-                  .map((id) => setores.find((s) => s.id === id)?.nome)
-                  .filter(Boolean)
-                  .join(', ')
-              : 'Todos',
-          ],
-          ['Data de Emissão:', new Date().toLocaleDateString('pt-BR')],
-        ],
+        avatar: { svg: avatarSvg, width: 60 },
+        info: infoArr,
         tables,
       }
 
@@ -1018,15 +1038,16 @@ export default function PDC() {
         {isFilterValid && hasCompletedEvals && (
           <Button
             onClick={handleExportPDF}
-            className="shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-5 rounded-md shadow-sm transition-all text-base"
+            variant="default"
             disabled={isExporting}
+            className="w-full sm:w-auto shrink-0 print:hidden"
           >
             {isExporting ? (
-              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
-              <Download className="w-5 h-5 mr-2" />
+              <Download className="w-4 h-4 mr-2" />
             )}
-            {isExporting ? 'Gerando...' : 'Gerar Relatório'}
+            {isExporting ? 'Gerando Relatório...' : 'Gerar Relatório'}
           </Button>
         )}
       </div>
@@ -1124,7 +1145,7 @@ export default function PDC() {
                   <span className="truncate">
                     {selectedColaboradores.length > 0
                       ? `${selectedColaboradores.length} selecionado(s)`
-                      : 'Todos os Colaboradores'}
+                      : 'Filtrar...'}
                   </span>
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -1147,7 +1168,7 @@ export default function PDC() {
                             selectedColaboradores.length === 0 ? 'opacity-100' : 'opacity-0',
                           )}
                         />
-                        Todos
+                        Limpar Filtro
                       </CommandItem>
                       {availableColaboradores.map((colab) => (
                         <CommandItem
@@ -1198,7 +1219,7 @@ export default function PDC() {
                   <span className="truncate">
                     {selectedSetores.length > 0
                       ? `${selectedSetores.length} selecionado(s)`
-                      : 'Todos os Setores'}
+                      : 'Filtrar...'}
                   </span>
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -1221,7 +1242,7 @@ export default function PDC() {
                             selectedSetores.length === 0 ? 'opacity-100' : 'opacity-0',
                           )}
                         />
-                        Todos
+                        Limpar Filtro
                       </CommandItem>
                       {setores.map((s) => (
                         <CommandItem
@@ -1266,30 +1287,31 @@ export default function PDC() {
                   )}
                   disabled={!isFilterValid}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4 opacity-50 shrink-0" />
+                  <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
                   <span className="truncate">
                     {date?.from ? (
                       date.to ? (
                         <>
-                          {format(date.from, 'dd/MM/yy', { locale: ptBR })} a{' '}
-                          {format(date.to, 'dd/MM/yy', { locale: ptBR })}
+                          {format(date.from, 'dd/MM/yyyy')} - {format(date.to, 'dd/MM/yyyy')}
                         </>
                       ) : (
-                        format(date.from, 'dd/MM/yy', { locale: ptBR })
+                        format(date.from, 'dd/MM/yyyy')
                       )
                     ) : (
-                      'Filtrar período'
+                      <span>Filtrar por período</span>
                     )}
                   </span>
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <DayPicker
+              <PopoverContent className="w-auto p-0" align="end">
+                <Calendar
+                  initialFocus
                   mode="range"
+                  defaultMonth={date?.from}
                   selected={date}
                   onSelect={setDate as any}
+                  numberOfMonths={2}
                   locale={ptBR}
-                  className="p-3"
                 />
               </PopoverContent>
             </Popover>
