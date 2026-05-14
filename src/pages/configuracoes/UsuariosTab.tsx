@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Pencil, Trash2, ShieldAlert, KeyRound, Search, Loader2 } from 'lucide-react'
+import { Pencil, Trash2, KeyRound, Search, Loader2, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,13 +12,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -37,7 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
@@ -46,7 +38,6 @@ interface Usuario {
   id: string
   nome: string
   email: string
-  role: 'Admin' | 'Gestor' | 'RH' | 'Colaborador'
   status: boolean
   created_at?: string
 }
@@ -66,8 +57,6 @@ export default function UsuariosTab() {
   const [formData, setFormData] = useState({
     nome: '',
     email: '',
-    password: '',
-    role: 'Colaborador',
     status: true,
   })
 
@@ -101,26 +90,16 @@ export default function UsuariosTab() {
   }, [usuarios, search])
 
   const handleEdit = (u: Usuario) => {
-    setFormData({ nome: u.nome, email: u.email, password: '', role: u.role, status: u.status })
+    setFormData({ nome: u.nome, email: u.email, status: u.status })
     setEditingId(u.id)
     setDialogOpen(true)
   }
 
-  const handleNew = () => {
-    setFormData({ nome: '', email: '', password: '', role: 'Colaborador', status: true })
-    setEditingId(null)
-    setDialogOpen(true)
-  }
-
   const handleSave = async () => {
-    if (
-      !formData.nome.trim() ||
-      !formData.email.trim() ||
-      (!editingId && (!formData.password || formData.password.length < 6))
-    ) {
+    if (!formData.nome.trim()) {
       return toast({
-        title: 'Campos Inválidos',
-        description: 'Preencha nome, email e uma senha com mínimo 6 caracteres.',
+        title: 'Campo Inválido',
+        description: 'O nome não pode estar vazio.',
         variant: 'destructive',
       })
     }
@@ -130,16 +109,10 @@ export default function UsuariosTab() {
       if (editingId) {
         const { error } = await supabase
           .from('usuarios' as any)
-          .update({ nome: formData.nome, role: formData.role, status: formData.status })
+          .update({ nome: formData.nome, status: formData.status })
           .eq('id', editingId)
         if (error) throw error
         toast({ title: 'Sucesso', description: 'Usuário atualizado com sucesso.' })
-      } else {
-        const { data, error } = await supabase.functions.invoke('manage-users', {
-          body: { action: 'createUser', ...formData },
-        })
-        if (error || data?.error) throw new Error(error?.message || data?.error)
-        toast({ title: 'Sucesso', description: 'Novo usuário adicionado.' })
       }
       setDialogOpen(false)
       fetchUsuarios()
@@ -168,6 +141,35 @@ export default function UsuariosTab() {
     }
   }
 
+  const handleResetPassword = async (email: string) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-users', {
+        body: { action: 'resetPassword', email },
+      })
+      if (error || data?.error) throw new Error(error?.message || data?.error)
+      toast({
+        title: 'E-mail Enviado',
+        description: 'O e-mail de redefinição de senha foi enviado.',
+      })
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' })
+    }
+  }
+
+  const handleToggleStatus = async (id: string, currentStatus: boolean) => {
+    try {
+      const { error } = await supabase
+        .from('usuarios' as any)
+        .update({ status: !currentStatus })
+        .eq('id', id)
+      if (error) throw error
+      toast({ title: 'Status Atualizado', description: 'O status do usuário foi alterado.' })
+      fetchUsuarios()
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' })
+    }
+  }
+
   return (
     <Card className="animate-fade-in border-none shadow-none md:border md:shadow-sm">
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
@@ -178,7 +180,7 @@ export default function UsuariosTab() {
           <div>
             <CardTitle className="text-xl">Usuários e Acessos</CardTitle>
             <CardDescription>
-              Gerencie quem tem acesso ao sistema e suas permissões.
+              Gerencie quem tem acesso ao sistema (os convites são feitos na aba de Colaboradores).
             </CardDescription>
           </div>
         </div>
@@ -192,12 +194,6 @@ export default function UsuariosTab() {
               className="pl-8 focus-visible:ring-[#ea5543]"
             />
           </div>
-          <Button
-            onClick={handleNew}
-            className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
-          >
-            <Plus className="h-4 w-4 mr-2" /> Novo Usuário
-          </Button>
         </div>
       </CardHeader>
       <CardContent className="px-0 md:px-6">
@@ -207,21 +203,20 @@ export default function UsuariosTab() {
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Status de Acesso</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
+                  <TableCell colSpan={4} className="text-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
               ) : filteredUsuarios.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                     Nenhum usuário encontrado.
                   </TableCell>
                 </TableRow>
@@ -231,37 +226,31 @@ export default function UsuariosTab() {
                     <TableCell className="font-medium">{u.nome}</TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          u.role === 'Admin'
-                            ? 'bg-[#ea5543]/10 text-[#ea5543] border-[#ea5543]/20'
-                            : u.role === 'RH'
-                              ? 'bg-[#ee725f]/10 text-[#ee725f] border-[#ee725f]/20'
-                              : u.role === 'Gestor'
-                                ? 'bg-blue-100 text-blue-700 border-blue-200'
-                                : 'bg-secondary text-secondary-foreground border-transparent'
-                        }
-                      >
-                        {u.role === 'Admin' && <ShieldAlert className="w-3 h-3 mr-1" />} {u.role}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          u.status
-                            ? 'text-emerald-600 border-emerald-200 bg-emerald-50'
-                            : 'text-muted-foreground'
-                        }
-                      >
-                        {u.status ? 'Ativo' : 'Inativo'}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={u.status}
+                          onCheckedChange={() => handleToggleStatus(u.id, u.status)}
+                          className="data-[state=checked]:bg-[#ea5543]"
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          {u.status ? 'Ativo' : 'Inativo'}
+                        </span>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
                         size="icon"
+                        title="Enviar E-mail de Redefinição de Senha"
+                        onClick={() => handleResetPassword(u.email)}
+                        className="text-muted-foreground hover:text-blue-600"
+                      >
+                        <Mail className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Editar"
                         onClick={() => handleEdit(u)}
                         className="text-muted-foreground hover:text-[#ea5543]"
                       >
@@ -270,6 +259,7 @@ export default function UsuariosTab() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        title="Remover"
                         onClick={() => {
                           setDeletingId(u.id)
                           setDeleteDialogOpen(true)
@@ -290,8 +280,8 @@ export default function UsuariosTab() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Editar Usuário' : 'Novo Usuário'}</DialogTitle>
-            <DialogDescription>Configure as informações e nível de acesso.</DialogDescription>
+            <DialogTitle>Editar Usuário</DialogTitle>
+            <DialogDescription>Configure as informações de acesso do usuário.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
@@ -308,40 +298,9 @@ export default function UsuariosTab() {
               <Input
                 type="email"
                 value={formData.email}
-                disabled={!!editingId}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="joao@empresa.com"
-                className="focus-visible:ring-[#ea5543]"
+                disabled={true}
+                className="focus-visible:ring-[#ea5543] bg-muted/50"
               />
-            </div>
-            {!editingId && (
-              <div className="space-y-2">
-                <Label>Senha</Label>
-                <Input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="********"
-                  className="focus-visible:ring-[#ea5543]"
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label>Função (Role)</Label>
-              <Select
-                value={formData.role}
-                onValueChange={(v: any) => setFormData({ ...formData, role: v })}
-              >
-                <SelectTrigger className="focus-visible:ring-[#ea5543]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Admin">Admin</SelectItem>
-                  <SelectItem value="Gestor">Gestor</SelectItem>
-                  <SelectItem value="RH">RH</SelectItem>
-                  <SelectItem value="Colaborador">Colaborador</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
             <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
               <div className="space-y-0.5">
@@ -366,8 +325,7 @@ export default function UsuariosTab() {
               disabled={saving}
               className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
             >
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{' '}
-              {editingId ? 'Salvar' : 'Adicionar'}
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -156,6 +156,10 @@ export default function PermissoesTab() {
     )
   }
 
+  const handleRoleChange = (userId: string, newRole: string) => {
+    setUsers((prev) => prev.map((user) => (user.id === userId ? { ...user, role: newRole } : user)))
+  }
+
   const handleToggleSector = (sectorId: string, checked: boolean) => {
     if (!selectedUserForSectors) return
     setUsers((prev) =>
@@ -180,6 +184,15 @@ export default function PermissoesTab() {
       for (const user of users) {
         const original = originalUsers.find((ou) => ou.id === user.id)
         if (!original) continue
+
+        // Role changes
+        if (user.role !== original.role) {
+          hasChanges = true
+          await supabase
+            .from('usuarios' as any)
+            .update({ role: user.role })
+            .eq('id', user.id)
+        }
 
         // Global permissions changes
         const globalChanges = FEATURES.filter(
@@ -323,6 +336,7 @@ export default function PermissoesTab() {
                   <TableHead className="w-[200px] sticky left-0 bg-muted/30 z-10">
                     Usuário
                   </TableHead>
+                  <TableHead className="text-center w-[140px]">Perfil</TableHead>
                   <TableHead className="text-center w-[150px]">Acesso Específico</TableHead>
                   {FEATURES.map((feat) => (
                     <TableHead key={feat} className="text-center capitalize">
@@ -334,7 +348,7 @@ export default function PermissoesTab() {
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={FEATURES.length + 2} className="text-center py-12">
+                    <TableCell colSpan={FEATURES.length + 3} className="text-center py-12">
                       <Loader2 className="h-8 w-8 animate-spin text-[#ea5543] mx-auto mb-2" />
                       <p className="text-muted-foreground">Carregando permissões...</p>
                     </TableCell>
@@ -342,7 +356,7 @@ export default function PermissoesTab() {
                 ) : filteredUsers.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={FEATURES.length + 2}
+                      colSpan={FEATURES.length + 3}
                       className="text-center py-8 text-muted-foreground"
                     >
                       Nenhum usuário encontrado com os filtros selecionados.
@@ -355,12 +369,6 @@ export default function PermissoesTab() {
                         <div className="flex flex-col">
                           <span className="font-medium text-foreground">{user.name}</span>
                           <div className="flex items-center gap-2 mt-1">
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] px-1 py-0 h-4 border-[#ea5543]/20 text-[#ea5543]"
-                            >
-                              {user.role}
-                            </Badge>
                             <span
                               className={`text-[10px] ${user.status === 'Ativo' ? 'text-emerald-500' : 'text-muted-foreground'}`}
                             >
@@ -368,6 +376,22 @@ export default function PermissoesTab() {
                             </span>
                           </div>
                         </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Select
+                          value={user.role}
+                          onValueChange={(v) => handleRoleChange(user.id, v)}
+                        >
+                          <SelectTrigger className="h-8 text-xs focus:ring-[#ea5543]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Admin">Admin</SelectItem>
+                            <SelectItem value="Gestor">Gestor</SelectItem>
+                            <SelectItem value="RH">RH</SelectItem>
+                            <SelectItem value="Colaborador">Colaborador</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell className="text-center">
                         <Button

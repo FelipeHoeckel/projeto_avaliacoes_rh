@@ -1249,7 +1249,7 @@ export const Constants = {
 //   Policy "Allow authenticated users to insert agendamentos_recorrentes" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read agendamentos_recorrentes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = agendamentos_recorrentes.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 //   Policy "Allow authenticated users to update agendamentos_recorrentes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1264,7 +1264,7 @@ export const Constants = {
 //   Policy "Allow authenticated users to insert avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = avaliacoes.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 //   Policy "Allow authenticated users to update avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1278,7 +1278,7 @@ export const Constants = {
 //   Policy "authenticated_insert_colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "authenticated_select_colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = hs.id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 //   Policy "authenticated_update_colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1370,7 +1370,7 @@ export const Constants = {
 //   Policy "rls_pdis_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "rls_pdis_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = pdis.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
 //   Policy "rls_pdis_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1605,14 +1605,13 @@ export const Constants = {
 //   DECLARE
 //       v_user_email VARCHAR;
 //       v_colab_id UUID;
-//       v_colab_setor UUID;
 //   BEGIN
 //       SELECT email INTO v_user_email FROM public.usuarios WHERE id = p_uid;
-//       SELECT id, setor_id INTO v_colab_id, v_colab_setor FROM public.colaboradores WHERE email = v_user_email;
+//       SELECT id INTO v_colab_id FROM public.colaboradores WHERE email = v_user_email LIMIT 1;
 //
 //       -- Sector the user belongs to
-//       IF v_colab_setor IS NOT NULL THEN
-//           RETURN NEXT v_colab_setor;
+//       IF v_colab_id IS NOT NULL THEN
+//           RETURN QUERY SELECT setor_id FROM public.historico_setores WHERE colaborador_id = v_colab_id AND status = 'Ativo';
 //       END IF;
 //
 //       -- Sectors the user manages

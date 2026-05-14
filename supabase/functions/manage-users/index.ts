@@ -225,6 +225,98 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    if (action === 'resetPassword') {
+      const { data: configData } = await supabaseAdmin
+        .from('configuracoes')
+        .select('valor')
+        .eq('chave', 'smtp_config')
+        .single()
+      const smtpConfig = configData?.valor
+
+      if (smtpConfig && smtpConfig.server && smtpConfig.email && smtpConfig.password) {
+        const transporter = nodemailer.createTransport({
+          host: smtpConfig.server,
+          port: parseInt(smtpConfig.port) || 587,
+          secure: smtpConfig.tls && parseInt(smtpConfig.port) === 465,
+          requireTLS: smtpConfig.tls,
+          auth: {
+            user: smtpConfig.email,
+            pass: smtpConfig.password,
+          },
+        })
+
+        const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+          type: 'recovery',
+          email,
+        })
+
+        if (linkError)
+          return new Response(JSON.stringify({ error: linkError.message }), {
+            headers: corsHeaders,
+            status: 400,
+          })
+
+        const actionLink = linkData.properties?.action_link
+
+        const html = `
+          <div style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+              <div style="background-color: #ea5543; padding: 20px; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+              </div>
+              <div style="padding: 30px; color: #333333;">
+                <h2 style="color: #ea5543; margin-top: 0;">Redefinição de Senha</h2>
+                <p style="font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
+                  Olá,<br><br>
+                  Recebemos uma solicitação para redefinir a senha da sua conta.<br>
+                  Clique no botão abaixo para criar uma nova senha.
+                </p>
+                <div style="text-align: center;">
+                  <a href="${actionLink}" style="background-color: #ea5543; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block;">Redefinir Senha</a>
+                </div>
+              </div>
+              <div style="background-color: #f9c3ad; padding: 15px; text-align: center; color: #ea5543; font-size: 12px;">
+                <p style="margin: 0;">Se você não solicitou esta alteração, pode desconsiderar este e-mail.</p>
+              </div>
+            </div>
+          </div>
+        `
+
+        try {
+          await transporter.sendMail({
+            from: `"RH - Avaliações" <${smtpConfig.email}>`,
+            to: email,
+            subject: 'Redefinição de Senha - RH Avaliações',
+            html,
+          })
+        } catch (mailError: any) {
+          console.error('Mail send error:', mailError)
+          return new Response(
+            JSON.stringify({
+              error: 'Falha ao enviar e-mail via SMTP configurado: ' + mailError.message,
+            }),
+            { headers: corsHeaders, status: 500 },
+          )
+        }
+
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      } else {
+        const { error: authError } = await supabaseAdmin.auth.resetPasswordForEmail(email)
+
+        if (authError)
+          return new Response(JSON.stringify({ error: authError.message }), {
+            headers: corsHeaders,
+            status: 400,
+          })
+
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+    }
+
     return new Response(JSON.stringify({ error: 'Invalid action' }), {
       headers: corsHeaders,
       status: 400,
