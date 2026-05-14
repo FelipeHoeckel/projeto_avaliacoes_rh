@@ -193,6 +193,7 @@ export type Database = {
       }
       colaboradores: {
         Row: {
+          avatar_url: string | null
           cpf: string | null
           created_at: string
           eh_gestor: boolean
@@ -203,6 +204,7 @@ export type Database = {
           telefone: string | null
         }
         Insert: {
+          avatar_url?: string | null
           cpf?: string | null
           created_at?: string
           eh_gestor?: boolean
@@ -213,6 +215,7 @@ export type Database = {
           telefone?: string | null
         }
         Update: {
+          avatar_url?: string | null
           cpf?: string | null
           created_at?: string
           eh_gestor?: boolean
@@ -801,6 +804,7 @@ export type Database = {
       }
       usuarios: {
         Row: {
+          avatar_url: string | null
           created_at: string
           email: string
           id: string
@@ -809,6 +813,7 @@ export type Database = {
           status: boolean
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           email: string
           id: string
@@ -817,6 +822,7 @@ export type Database = {
           status?: boolean
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           email?: string
           id?: string
@@ -1045,6 +1051,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
+//   avatar_url: text (nullable)
 // Table: configuracoes
 //   id: uuid (not null, default: gen_random_uuid())
 //   chave: character varying (not null)
@@ -1170,6 +1177,7 @@ export const Constants = {
 //   role: character varying (not null, default: 'Colaborador'::character varying)
 //   status: boolean (not null, default: true)
 //   created_at: timestamp with time zone (not null, default: now())
+//   avatar_url: text (nullable)
 
 // --- CONSTRAINTS ---
 // Table: agendamentos_recorrentes

@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { User, Mail, Phone, Lock, Camera, Loader2 } from 'lucide-react'
+import { User, Mail, Phone, Lock, Camera, Loader2, Trash2 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 export default function PerfilTab() {
@@ -127,6 +127,38 @@ export default function PerfilTab() {
     }
   }
 
+  const handleRemoveAvatar = async () => {
+    if (!profile) return
+    setUploadingAvatar(true)
+
+    try {
+      const { error: errUsuario } = await supabase
+        .from('usuarios')
+        .update({ avatar_url: null })
+        .eq('id', profile.id)
+
+      if (errUsuario) throw errUsuario
+
+      if (profile.email) {
+        await supabase.from('colaboradores').update({ avatar_url: null }).eq('email', profile.email)
+      }
+
+      setAvatarUrl('')
+      toast({
+        title: 'Foto removida',
+        description: 'Sua foto de perfil foi removida com sucesso.',
+      })
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao remover foto',
+        description: error.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   const handleUpdatePassword = async () => {
     if (password !== confirmPassword) {
       toast({
@@ -180,33 +212,48 @@ export default function PerfilTab() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex flex-col items-center sm:flex-row sm:items-start gap-6">
-            <div className="relative group rounded-full">
-              <Avatar className="w-24 h-24 border-2 border-muted">
-                <AvatarImage src={avatarUrl} alt={nome} className="object-cover" />
-                <AvatarFallback className="text-2xl bg-primary/10 text-primary">
-                  {nome?.charAt(0)?.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative group rounded-full">
+                <Avatar className="w-24 h-24 border-2 border-muted">
+                  <AvatarImage src={avatarUrl} alt={nome} className="object-cover" />
+                  <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+                    {nome?.charAt(0)?.toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
 
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingAvatar}
-                className="absolute inset-0 flex items-center justify-center bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
-              >
-                {uploadingAvatar ? (
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                ) : (
-                  <Camera className="w-6 h-6" />
-                )}
-              </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="absolute inset-0 flex items-center justify-center bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  ) : (
+                    <Camera className="w-6 h-6" />
+                  )}
+                </button>
 
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleAvatarUpload}
-                accept="image/*"
-                className="hidden"
-              />
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleAvatarUpload}
+                  accept="image/*"
+                  className="hidden"
+                />
+              </div>
+
+              {avatarUrl && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleRemoveAvatar}
+                  disabled={uploadingAvatar}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Remover foto
+                </Button>
+              )}
             </div>
 
             <div className="space-y-4 flex-1 w-full">
