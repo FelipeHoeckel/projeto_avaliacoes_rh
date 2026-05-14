@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useToast } from '@/hooks/use-toast'
 import {
   Loader2,
   Target,
@@ -115,6 +116,198 @@ const formatDate = (dateStr?: string | null) => {
 
 export default function PDI() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
+  const [isExporting, setIsExporting] = useState(false)
+  const { toast } = useToast()
+
+  const handleExportPDF = async () => {
+    if (!selectedColab || !processedData || processedData.length === 0) return
+
+    try {
+      setIsExporting(true)
+
+      const tables: any[] = []
+
+      tables.push({
+        title: 'Resumo Geral',
+        headers: ['Média Performance', 'Média Potencial', 'Média Geral'],
+        widths: ['*', '*', '*'],
+        rows: [
+          [
+            {
+              text: stats.mediaPerf.toLocaleString('pt-BR', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              }),
+              color: getPrintColor(stats.mediaPerf),
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: stats.mediaPot.toLocaleString('pt-BR', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              }),
+              color: getPrintColor(stats.mediaPot),
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: stats.mediaGeral.toLocaleString('pt-BR', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              }),
+              color: getPrintColor(stats.mediaGeral),
+              bold: true,
+              alignment: 'center',
+            },
+          ],
+        ],
+      })
+
+      tables.push({
+        title: 'Evolução Histórica (Ciclos)',
+        headers: ['Ciclo', 'Data', 'Performance', 'Potencial', 'Média Geral'],
+        widths: ['auto', 'auto', '*', '*', '*'],
+        rows: processedData.map((d: any) => [
+          d.ciclo,
+          d.dataFormatada,
+          {
+            text: d.performance.toLocaleString('pt-BR', {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 2,
+            }),
+            color: getPrintColor(d.performance),
+            bold: true,
+            alignment: 'center',
+          },
+          {
+            text: d.potencial.toLocaleString('pt-BR', {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 2,
+            }),
+            color: getPrintColor(d.potencial),
+            bold: true,
+            alignment: 'center',
+          },
+          {
+            text: d.notaGeral.toLocaleString('pt-BR', {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 2,
+            }),
+            color: getPrintColor(d.notaGeral),
+            bold: true,
+            alignment: 'center',
+          },
+        ]),
+      })
+
+      if (currentEvalData) {
+        tables.push({
+          title: `Médias por Dimensão (Avaliação: ${currentEvalData.labelX})`,
+          headers: ['Dimensão', 'Nota Média'],
+          widths: ['*', 'auto'],
+          rows:
+            currentEvalData.mediasDimensoes
+              ?.filter((d: any) => d.dimensao !== 'Total Geral')
+              .map((d: any) => [
+                d.dimensao,
+                {
+                  text: d.nota.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 2,
+                  }),
+                  color: getPrintColor(d.nota),
+                  bold: true,
+                  alignment: 'center',
+                },
+              ]) || [],
+        })
+
+        tables.push({
+          title: 'Respostas Detalhadas',
+          headers: ['Dimensão', 'Critério', 'Nota', 'Justificativa'],
+          widths: ['auto', '*', 'auto', '*'],
+          rows:
+            currentEvalData.respostasDetalhadas?.map((resp: any) => [
+              resp.dimensao,
+              resp.criterio,
+              {
+                text: resp.nota.toString(),
+                color: getPrintColor(resp.nota),
+                bold: true,
+                alignment: 'center',
+              },
+              { text: resp.observacao, italics: true },
+            ]) || [],
+        })
+      }
+
+      const colabNome = colabDetails?.colab?.nome || 'Colaborador'
+      const setorObj = Array.isArray(colabDetails?.setor?.setores)
+        ? colabDetails?.setor?.setores[0]
+        : colabDetails?.setor?.setores
+      const cargoObj = Array.isArray(colabDetails?.cargo?.descritivos_funcao)
+        ? colabDetails?.cargo?.descritivos_funcao[0]
+        : colabDetails?.cargo?.descritivos_funcao
+
+      const payload = {
+        title: 'Relatório do Plano de Desenvolvimento Individual',
+        info: [
+          ['Colaborador:', colabNome],
+          ['Setor:', setorObj?.nome || '-'],
+          ['Cargo:', cargoObj?.nome || '-'],
+          ['Data de Contrato:', formatDate(colabDetails?.contrato?.data_contratacao)],
+        ],
+        tables,
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pdf`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+          body: JSON.stringify(payload),
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error('Falha ao gerar o PDF.')
+      }
+
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `PDI_${colabNome.replace(/\s+/g, '_')}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+
+      toast({
+        title: 'Sucesso',
+        description: 'PDF gerado e baixado com sucesso.',
+        className: 'bg-[#16a34a] text-white border-none',
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível gerar o PDF. Tente novamente mais tarde.',
+        className: 'bg-[#ea5543] text-white border-none',
+      })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   const [selectedColab, setSelectedColab] = useState<string>('')
 
   const [colabDetails, setColabDetails] = useState<any>(null)
@@ -532,17 +725,7 @@ export default function PDI() {
 
   return (
     <div className="space-y-6">
-      <style>{`
-        @media print {
-          @page { size: portrait; margin: 10mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
-          .print\\:hidden { display: none !important; }
-          .print\\:block { display: block !important; }
-          nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
-          main { padding: 0 !important; margin: 0 !important; }
-        }
-      `}</style>
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 print:hidden">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Plano de Desenvolvimento Individual
@@ -581,12 +764,17 @@ export default function PDI() {
           </Select>
           {selectedColab && processedData && processedData.length > 0 && (
             <Button
-              onClick={() => window.print()}
+              onClick={handleExportPDF}
               variant="outline"
+              disabled={isExporting}
               className="w-full sm:w-auto shrink-0"
             >
-              <Printer className="w-4 h-4 mr-2" />
-              Exportar PDF
+              {isExporting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Printer className="w-4 h-4 mr-2" />
+              )}
+              {isExporting ? 'Gerando PDF...' : 'Exportar PDF'}
             </Button>
           )}
         </div>
@@ -1490,199 +1678,6 @@ export default function PDI() {
             <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-card border rounded-xl">
               <BookOpen className="h-12 w-12 mb-4 opacity-50" />
               <p>O colaborador não possui avaliações concluídas para gerar o gráfico.</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* PRINT LAYOUT */}
-      {selectedColab && !loading && processedData && processedData.length > 0 && (
-        <div className="hidden print:block w-full text-black bg-white text-sm font-sans">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold border-b-2 border-gray-300 pb-2 mb-4 text-gray-800">
-              Relatório do Plano de Desenvolvimento Individual
-            </h1>
-            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
-              <div>
-                <span className="font-semibold text-gray-600">Colaborador:</span> {colabNome}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Setor:</span> {setorNome}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Cargo:</span> {cargoNome}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Data de Contrato:</span>{' '}
-                {formatDate(colabDetails?.contrato?.data_contratacao)}
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-8 break-inside-avoid">
-            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-              Resumo Geral
-            </h2>
-            <div className="flex justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
-              <div className="text-center">
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                  Média Performance
-                </div>
-                <div
-                  className="text-2xl font-bold"
-                  style={{ color: getPrintColor(stats.mediaPerf) }}
-                >
-                  {stats.mediaPerf.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-              </div>
-              <div className="text-center border-l border-r border-gray-300 px-12">
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                  Média Potencial
-                </div>
-                <div
-                  className="text-2xl font-bold"
-                  style={{ color: getPrintColor(stats.mediaPot) }}
-                >
-                  {stats.mediaPot.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-              </div>
-              <div className="text-center">
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                  Média Geral
-                </div>
-                <div
-                  className="text-2xl font-bold"
-                  style={{ color: getPrintColor(stats.mediaGeral) }}
-                >
-                  {stats.mediaGeral.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-8 break-inside-avoid">
-            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-              Evolução Histórica (Ciclos)
-            </h2>
-            <table className="w-full border-collapse border border-gray-300">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 p-2 text-left">Ciclo</th>
-                  <th className="border border-gray-300 p-2 text-left">Data</th>
-                  <th className="border border-gray-300 p-2 text-center">Performance</th>
-                  <th className="border border-gray-300 p-2 text-center">Potencial</th>
-                  <th className="border border-gray-300 p-2 text-center">Média Geral</th>
-                </tr>
-              </thead>
-              <tbody>
-                {processedData?.map((d: any) => (
-                  <tr key={d.id} className="border-b border-gray-200">
-                    <td className="border border-gray-300 p-2">{d.ciclo}</td>
-                    <td className="border border-gray-300 p-2">{d.dataFormatada}</td>
-                    <td
-                      className="border border-gray-300 p-2 text-center font-semibold"
-                      style={{ color: getPrintColor(d.performance) }}
-                    >
-                      {d.performance.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 1,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td
-                      className="border border-gray-300 p-2 text-center font-semibold"
-                      style={{ color: getPrintColor(d.potencial) }}
-                    >
-                      {d.potencial.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 1,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td
-                      className="border border-gray-300 p-2 text-center font-semibold"
-                      style={{ color: getPrintColor(d.notaGeral) }}
-                    >
-                      {d.notaGeral.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 1,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {currentEvalData && (
-            <div className="mb-8 break-inside-avoid">
-              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-                Detalhamento da Última Avaliação: {currentEvalData.labelX}
-              </h2>
-
-              <h3 className="font-semibold mb-2 mt-4 text-gray-600">Médias por Dimensão</h3>
-              <table className="w-full border-collapse border border-gray-300 mb-6">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
-                    <th className="border border-gray-300 p-2 text-center w-32">Nota Média</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentEvalData.mediasDimensoes
-                    ?.filter((d: any) => d.dimensao !== 'Total Geral')
-                    .map((d: any, idx: number) => (
-                      <tr key={idx} className="border-b border-gray-200">
-                        <td className="border border-gray-300 p-2">{d.dimensao}</td>
-                        <td
-                          className="border border-gray-300 p-2 text-center font-semibold"
-                          style={{ color: getPrintColor(d.nota) }}
-                        >
-                          {d.nota.toLocaleString('pt-BR', {
-                            minimumFractionDigits: 1,
-                            maximumFractionDigits: 2,
-                          })}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-
-              <h3 className="font-semibold mb-2 mt-4 text-gray-600">Respostas Detalhadas</h3>
-              <table className="w-full border-collapse border border-gray-300">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
-                    <th className="border border-gray-300 p-2 text-left">Critério</th>
-                    <th className="border border-gray-300 p-2 text-center w-16">Nota</th>
-                    <th className="border border-gray-300 p-2 text-left w-1/3">Justificativa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentEvalData.respostasDetalhadas?.map((resp: any, idx: number) => (
-                    <tr key={idx} className="border-b border-gray-200">
-                      <td className="border border-gray-300 p-2 text-gray-700">{resp.dimensao}</td>
-                      <td className="border border-gray-300 p-2 font-medium">{resp.criterio}</td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(resp.nota) }}
-                      >
-                        {resp.nota}
-                      </td>
-                      <td className="border border-gray-300 p-2 text-gray-600 italic text-xs leading-tight">
-                        {resp.observacao}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
         </div>

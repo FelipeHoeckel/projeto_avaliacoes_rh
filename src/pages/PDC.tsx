@@ -38,9 +38,11 @@ import {
   X,
   Grip,
   Printer,
+  Loader2,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/hooks/use-toast'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -504,6 +506,144 @@ const RadarTooltipPortal = ({
 export default function PDC() {
   const { user } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
+  const [isExporting, setIsExporting] = useState(false)
+  const { toast } = useToast()
+
+  const handleExportPDF = async () => {
+    if (!isFilterValid || !hasCompletedEvals) return
+
+    try {
+      setIsExporting(true)
+
+      const tables: any[] = []
+
+      tables.push({
+        title: 'Ranking Geral da Equipe',
+        headers: ['Colaborador', 'Performance', 'Potencial', 'Média Geral'],
+        widths: ['*', 'auto', 'auto', 'auto'],
+        rows: [...teamData.members]
+          .sort((a, b) => b.mediaGeral - a.mediaGeral)
+          .map((m: any, idx: number) => [
+            `${idx + 1}º ${m.nome}`,
+            {
+              text: m.performance.toFixed(1),
+              color: getPrintColor(m.performance),
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: m.potencial.toFixed(1),
+              color: getPrintColor(m.potencial),
+              bold: true,
+              alignment: 'center',
+            },
+            {
+              text: m.mediaGeral.toFixed(1),
+              color: getPrintColor(m.mediaGeral),
+              bold: true,
+              alignment: 'center',
+            },
+          ]),
+      })
+
+      tables.push({
+        title: 'Média Geral por Dimensões',
+        headers: ['Dimensão', 'Média Equipe'],
+        widths: ['*', 'auto'],
+        rows: teamAggregates.dimMedias.map((d: any) => [
+          d.nome,
+          {
+            text: d.media.toFixed(1),
+            color: getPrintColor(d.media),
+            bold: true,
+            alignment: 'center',
+          },
+        ]),
+      })
+
+      tables.push({
+        title: 'Ranking de Oportunidades (Menores Notas)',
+        headers: ['Critério', 'Média Equipe'],
+        widths: ['*', 'auto'],
+        rows: teamAggregates.critMedias
+          .slice(0, 15)
+          .map((c: any, idx: number) => [
+            `${idx + 1}º ${c.titulo}`,
+            {
+              text: c.media.toFixed(1),
+              color: getPrintColor(c.media),
+              bold: true,
+              alignment: 'center',
+            },
+          ]),
+      })
+
+      const payload = {
+        title: 'Relatório do Plano de Desenvolvimento Coletivo (Equipe)',
+        info: [
+          ['Avaliador Responsável:', gestores.find((g) => g.id === selectedAvaliador)?.nome || '-'],
+          [
+            'Filtros de Colaborador:',
+            selectedColaboradores.length > 0
+              ? `${selectedColaboradores.length} colaborador(es)`
+              : 'Todos',
+          ],
+          [
+            'Filtros de Setor:',
+            selectedSetores.length > 0 ? `${selectedSetores.length} setor(es)` : 'Todos',
+          ],
+          ['Data de Emissão:', new Date().toLocaleDateString('pt-BR')],
+        ],
+        tables,
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pdf`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+          body: JSON.stringify(payload),
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error('Falha ao gerar o PDF.')
+      }
+
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `PDC_Equipe_${new Date().toISOString().split('T')[0]}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+
+      toast({
+        title: 'Sucesso',
+        description: 'PDF gerado e baixado com sucesso.',
+        className: 'bg-[#16a34a] text-white border-none',
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível gerar o PDF. Tente novamente mais tarde.',
+        className: 'bg-[#ea5543] text-white border-none',
+      })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   const [setores, setSetores] = useState<any[]>([])
   const [selectedAvaliador, setSelectedAvaliador] = useState<string>('')
   const [selectedColaboradores, setSelectedColaboradores] = useState<string[]>([])
@@ -818,18 +958,8 @@ export default function PDC() {
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
-      <style>{`
-        @media print {
-          @page { size: portrait; margin: 10mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
-          .print\\:hidden { display: none !important; }
-          .print\\:block { display: block !important; }
-          nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
-          main { padding: 0 !important; margin: 0 !important; }
-        }
-      `}</style>
       <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 print:hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Plano de Desenvolvimento Coletivo
@@ -840,17 +970,22 @@ export default function PDC() {
         </div>
         {isFilterValid && hasCompletedEvals && (
           <Button
-            onClick={() => window.print()}
+            onClick={handleExportPDF}
             variant="outline"
-            className="print:hidden shrink-0"
+            disabled={isExporting}
+            className="shrink-0"
           >
-            <Printer className="w-4 h-4 mr-2" />
-            Exportar PDF
+            {isExporting ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Printer className="w-4 h-4 mr-2" />
+            )}
+            {isExporting ? 'Gerando PDF...' : 'Exportar PDF'}
           </Button>
         )}
       </div>
 
-      <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border print:hidden">
+      <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Avaliador */}
           <div className="space-y-1.5">
@@ -1569,140 +1704,6 @@ export default function PDC() {
               </CardDescription>
             </Card>
           )}
-        </div>
-      )}
-
-      {/* PRINT LAYOUT */}
-      {isFilterValid && !loading && !isEmpty && hasCompletedEvals && (
-        <div className="hidden print:block w-full text-black bg-white text-sm font-sans">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold border-b-2 border-gray-300 pb-2 mb-4 text-gray-800">
-              Relatório do Plano de Desenvolvimento Coletivo (Equipe)
-            </h1>
-            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200 mb-4">
-              <div>
-                <span className="font-semibold text-gray-600">Avaliador Responsável:</span>{' '}
-                {gestores.find((g) => g.id === selectedAvaliador)?.nome || '-'}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Filtros de Colaborador:</span>{' '}
-                {selectedColaboradores.length > 0
-                  ? `${selectedColaboradores.length} colaborador(es)`
-                  : 'Todos'}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Filtros de Setor:</span>{' '}
-                {selectedSetores.length > 0 ? `${selectedSetores.length} setor(es)` : 'Todos'}
-              </div>
-              <div>
-                <span className="font-semibold text-gray-600">Data de Emissão:</span>{' '}
-                {new Date().toLocaleDateString('pt-BR')}
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-8 break-inside-avoid">
-            <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-              Ranking Geral da Equipe
-            </h2>
-            <table className="w-full border-collapse border border-gray-300">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 p-2 text-left">Colaborador</th>
-                  <th className="border border-gray-300 p-2 text-center w-24">Performance</th>
-                  <th className="border border-gray-300 p-2 text-center w-24">Potencial</th>
-                  <th className="border border-gray-300 p-2 text-center w-24">Média Geral</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...teamData.members]
-                  .sort((a, b) => b.mediaGeral - a.mediaGeral)
-                  .map((m: any, idx: number) => (
-                    <tr key={m.id} className="border-b border-gray-200">
-                      <td className="border border-gray-300 p-2">
-                        <strong className="text-gray-500 mr-2">{idx + 1}º</strong> {m.nome}
-                      </td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(m.performance) }}
-                      >
-                        {m.performance.toFixed(1)}
-                      </td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(m.potencial) }}
-                      >
-                        {m.potencial.toFixed(1)}
-                      </td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(m.mediaGeral) }}
-                      >
-                        {m.mediaGeral.toFixed(1)}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 break-inside-avoid">
-            <div>
-              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-                Média Geral por Dimensões
-              </h2>
-              <table className="w-full border-collapse border border-gray-300">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 p-2 text-left">Dimensão</th>
-                    <th className="border border-gray-300 p-2 text-center w-24">Média Equipe</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {teamAggregates.dimMedias.map((d: any, idx: number) => (
-                    <tr key={idx} className="border-b border-gray-200">
-                      <td className="border border-gray-300 p-2">{d.nome}</td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(d.media) }}
-                      >
-                        {d.media.toFixed(1)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div>
-              <h2 className="text-lg font-bold border-b border-gray-300 pb-1 mb-3 text-gray-700">
-                Ranking de Oportunidades (Menores Notas)
-              </h2>
-              <table className="w-full border-collapse border border-gray-300">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 p-2 text-left">Critério</th>
-                    <th className="border border-gray-300 p-2 text-center w-24">Média Equipe</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {teamAggregates.critMedias.slice(0, 15).map((c: any, idx: number) => (
-                    <tr key={idx} className="border-b border-gray-200">
-                      <td className="border border-gray-300 p-2">
-                        <strong className="text-gray-500 mr-1">{idx + 1}º</strong> {c.titulo}
-                      </td>
-                      <td
-                        className="border border-gray-300 p-2 text-center font-bold"
-                        style={{ color: getPrintColor(c.media) }}
-                      >
-                        {c.media.toFixed(1)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       )}
     </div>
