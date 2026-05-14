@@ -131,7 +131,7 @@ const RadarLegend = ({
   if (!members || members.length === 0) return null
 
   return (
-    <div className="flex flex-wrap justify-center gap-3 mt-2 pt-4 border-t border-border/50">
+    <div className="flex flex-wrap justify-center gap-2 mt-2 pt-4 border-t border-border/50 min-h-[60px] items-start">
       {members.map((member: any, index: number) => {
         const isHighlighted = highlightedColab === member.id
         const isFaded = highlightedColab !== null && highlightedColab !== member.id
@@ -140,8 +140,8 @@ const RadarLegend = ({
           <div
             key={`legend-item-${index}`}
             className={cn(
-              'flex items-center gap-2 cursor-pointer transition-all duration-200 p-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent',
-              isHighlighted ? 'bg-muted shadow-sm border-border scale-105' : '',
+              'flex items-center gap-2 cursor-pointer transition-all duration-200 p-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent origin-center',
+              isHighlighted ? 'bg-muted shadow-sm border-border scale-105 z-10' : '',
               isFaded ? 'opacity-40 grayscale' : 'opacity-100',
             )}
             onMouseEnter={() => setHighlightedColab(member.id)}
@@ -353,13 +353,17 @@ const RadarTooltipPortal = ({
   const tooltipRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (!radarHoveredColab) return
+
     const handleMouseMove = (e: MouseEvent) => {
-      if (tooltipRef.current && radarHoveredColab) {
-        tooltipRef.current.style.left = `${e.clientX + 15}px`
-        tooltipRef.current.style.top = `${e.clientY + 15}px`
+      if (tooltipRef.current) {
+        tooltipRef.current.style.transform = `translate(${e.clientX + 15}px, ${e.clientY + 15}px)`
+        tooltipRef.current.style.opacity = '1'
+        tooltipRef.current.style.visibility = 'visible'
       }
     }
-    window.addEventListener('mousemove', handleMouseMove)
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true })
     return () => window.removeEventListener('mousemove', handleMouseMove)
   }, [radarHoveredColab])
 
@@ -371,8 +375,8 @@ const RadarTooltipPortal = ({
   return (
     <div
       ref={tooltipRef}
-      className="fixed pointer-events-none z-[100] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 text-foreground border rounded-lg shadow-xl p-3 text-sm flex flex-col gap-2 min-w-[200px] animate-in fade-in duration-100"
-      style={{ left: '-9999px', top: '-9999px' }}
+      className="fixed top-0 left-0 pointer-events-none z-[100] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 text-foreground border rounded-lg shadow-xl p-3 text-sm flex flex-col gap-2 min-w-[200px] transition-opacity duration-200"
+      style={{ opacity: 0, visibility: 'hidden' }}
     >
       <div className="flex items-center gap-2 mb-1">
         <Avatar className="h-8 w-8 border-2" style={{ borderColor: activeColab.color }}>
@@ -1026,7 +1030,7 @@ export default function PDC() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ChartContainer config={{}} className="h-[450px] w-full">
+                    <ChartContainer config={{}} className="h-[450px] w-full aspect-auto">
                       <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
                         <XAxis
                           type="number"
@@ -1080,6 +1084,7 @@ export default function PDC() {
                         <ChartTooltip
                           content={<CustomScatterTooltip />}
                           cursor={{ strokeDasharray: '3 3' }}
+                          isAnimationActive={false}
                         />
                         <Scatter
                           name="Colaboradores"
@@ -1112,7 +1117,7 @@ export default function PDC() {
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ChartContainer config={radarConfig} className="h-[400px] w-full">
+                    <ChartContainer config={radarConfig} className="h-[400px] w-full aspect-auto">
                       <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
                         <PolarGrid />
                         <PolarAngleAxis
@@ -1120,7 +1125,6 @@ export default function PDC() {
                           tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                         />
                         <PolarRadiusAxis angle={30} domain={[0, 10]} />
-                        <ChartTooltip content={<ChartTooltipContent />} />
                         {teamData.members.map((m: any) => {
                           const isHighlighted = highlightedColab === m.id
                           const isFaded = highlightedColab !== null && highlightedColab !== m.id
