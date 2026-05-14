@@ -225,6 +225,20 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    if (action === 'updateUserPassword') {
+      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, {
+        password: password,
+      })
+      if (authError)
+        return new Response(JSON.stringify({ error: authError.message }), {
+          headers: corsHeaders,
+          status: 400,
+        })
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (action === 'resetPassword') {
       const { data: configData } = await supabaseAdmin
         .from('configuracoes')

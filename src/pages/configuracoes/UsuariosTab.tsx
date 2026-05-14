@@ -58,6 +58,8 @@ export default function UsuariosTab() {
     nome: '',
     email: '',
     status: true,
+    novaSenha: '',
+    confirmarSenha: '',
   })
 
   const fetchUsuarios = async () => {
@@ -90,7 +92,13 @@ export default function UsuariosTab() {
   }, [usuarios, search])
 
   const handleEdit = (u: Usuario) => {
-    setFormData({ nome: u.nome, email: u.email, status: u.status })
+    setFormData({
+      nome: u.nome,
+      email: u.email,
+      status: u.status,
+      novaSenha: '',
+      confirmarSenha: '',
+    })
     setEditingId(u.id)
     setDialogOpen(true)
   }
@@ -104,6 +112,23 @@ export default function UsuariosTab() {
       })
     }
 
+    if (formData.novaSenha) {
+      if (formData.novaSenha !== formData.confirmarSenha) {
+        return toast({
+          title: 'Senhas Diferentes',
+          description: 'As senhas informadas não conferem.',
+          variant: 'destructive',
+        })
+      }
+      if (formData.novaSenha.length < 6) {
+        return toast({
+          title: 'Senha Curta',
+          description: 'A senha deve ter pelo menos 6 caracteres.',
+          variant: 'destructive',
+        })
+      }
+    }
+
     setSaving(true)
     try {
       if (editingId) {
@@ -112,6 +137,14 @@ export default function UsuariosTab() {
           .update({ nome: formData.nome, status: formData.status })
           .eq('id', editingId)
         if (error) throw error
+
+        if (formData.novaSenha) {
+          const { data, error: passError } = await supabase.functions.invoke('manage-users', {
+            body: { action: 'updateUserPassword', id: editingId, password: formData.novaSenha },
+          })
+          if (passError || data?.error) throw new Error(passError?.message || data?.error)
+        }
+
         toast({ title: 'Sucesso', description: 'Usuário atualizado com sucesso.' })
       }
       setDialogOpen(false)
@@ -302,7 +335,29 @@ export default function UsuariosTab() {
                 className="focus-visible:ring-[#ea5543] bg-muted/50"
               />
             </div>
-            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+            <div className="space-y-2">
+              <Label>Nova Senha (opcional)</Label>
+              <Input
+                type="password"
+                value={formData.novaSenha}
+                onChange={(e) => setFormData({ ...formData, novaSenha: e.target.value })}
+                placeholder="Deixe em branco para não alterar"
+                className="focus-visible:ring-[#ea5543]"
+              />
+            </div>
+            {formData.novaSenha && (
+              <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                <Label>Confirmar Nova Senha</Label>
+                <Input
+                  type="password"
+                  value={formData.confirmarSenha}
+                  onChange={(e) => setFormData({ ...formData, confirmarSenha: e.target.value })}
+                  placeholder="Confirme a nova senha"
+                  className="focus-visible:ring-[#ea5543]"
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20 mt-2">
               <div className="space-y-0.5">
                 <Label>Status de Acesso</Label>
                 <p className="text-sm text-muted-foreground">

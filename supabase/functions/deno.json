@@ -1,7 +1,7 @@
 {
   "_versions": {
     "audit-logger": 1,
-    "manage-users": 4,
+    "manage-users": 5,
     "notify-deadlines": 4,
     "process-notifications": 3,
     "manage-history": 6,
