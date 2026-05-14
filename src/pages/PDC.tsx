@@ -135,7 +135,7 @@ const RadarLegend = ({
   if (!members || members.length === 0) return null
 
   return (
-    <div className="flex flex-wrap justify-center gap-2 mt-2 pt-4 border-t border-border/50 min-h-[60px] items-start">
+    <div className="flex flex-wrap justify-center gap-2 mb-4 pb-4 border-b border-border/50 min-h-[60px] items-start">
       {members.map((member: any, index: number) => {
         const isHighlighted = highlightedColab === member.id
         const isFaded = highlightedColab !== null && highlightedColab !== member.id
@@ -1323,6 +1323,15 @@ export default function PDC() {
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
                   <CardContent className="flex-1 flex flex-col justify-center">
+                    <RadarLegend
+                      members={teamData.members}
+                      highlightedColab={highlightedColab}
+                      setHighlightedColab={(id: string | null) => {
+                        setHighlightedColab(id)
+                        setRadarHoveredColab(id)
+                      }}
+                      toggleColaborador={toggleColaborador}
+                    />
                     <ChartContainer
                       config={radarConfig}
                       className="min-h-[400px] w-full aspect-auto"
@@ -1363,15 +1372,6 @@ export default function PDC() {
                         })}
                       </RadarChart>
                     </ChartContainer>
-                    <RadarLegend
-                      members={teamData.members}
-                      highlightedColab={highlightedColab}
-                      setHighlightedColab={(id: string | null) => {
-                        setHighlightedColab(id)
-                        setRadarHoveredColab(id)
-                      }}
-                      toggleColaborador={toggleColaborador}
-                    />
                   </CardContent>
                 </Card>
 
