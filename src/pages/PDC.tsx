@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -9,13 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import {
-  Radar,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
   ScatterChart,
   Scatter,
   XAxis,
@@ -23,7 +18,6 @@ import {
   CartesianGrid,
   ReferenceArea,
   Cell,
-  Legend,
   BarChart,
   Bar,
   LabelList,
@@ -148,64 +142,6 @@ const NINE_BOXES = [
   },
   { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
 ]
-
-const RadarLegend = ({
-  members,
-  highlightedColab,
-  setHighlightedColab,
-  toggleColaborador,
-}: {
-  members: any[]
-  highlightedColab: string | null
-  setHighlightedColab: (id: string | null) => void
-  toggleColaborador: (id: string) => void
-}) => {
-  if (!members || members.length === 0) return null
-
-  return (
-    <div className="flex flex-wrap justify-center gap-2 mt-4 pt-4 border-t border-border/50 min-h-[60px] items-center">
-      {members.map((member: any, index: number) => {
-        const isHighlighted = highlightedColab === member.id
-        const isFaded = highlightedColab !== null && highlightedColab !== member.id
-
-        return (
-          <div
-            key={`legend-item-${index}`}
-            className={cn(
-              'flex items-center gap-2 cursor-pointer transition-all duration-200 p-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent origin-center',
-              isHighlighted ? 'bg-muted shadow-sm border-border z-10' : '',
-              isFaded ? 'opacity-40 grayscale' : 'opacity-100',
-            )}
-            onMouseEnter={() => setHighlightedColab(member.id)}
-            onMouseLeave={() => setHighlightedColab(null)}
-            onClick={() => toggleColaborador(member.id)}
-          >
-            <div className="flex items-center justify-center relative shrink-0">
-              <Avatar className="h-6 w-6 border-2" style={{ borderColor: member.color }}>
-                <AvatarFallback
-                  className="text-[9px] bg-background font-bold"
-                  style={{ color: member.color }}
-                >
-                  {member.nome.substring(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div
-                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-background shadow-sm"
-                style={{ backgroundColor: member.color }}
-              />
-            </div>
-            <span
-              className="text-xs font-medium text-foreground select-none truncate max-w-[120px]"
-              title={member.nome}
-            >
-              {member.nome}
-            </span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
 
 const CustomScatterTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
@@ -450,83 +386,6 @@ const RankingList = ({
   )
 }
 
-const RadarTooltipPortal = ({
-  radarHoveredColab,
-  teamData,
-}: {
-  radarHoveredColab: string | null
-  teamData: any
-}) => {
-  const tooltipRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!radarHoveredColab) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (tooltipRef.current) {
-        let x = e.clientX + 15
-        let y = e.clientY + 15
-
-        const tooltipRect = tooltipRef.current.getBoundingClientRect()
-        if (x + tooltipRect.width > window.innerWidth) {
-          x = e.clientX - tooltipRect.width - 10
-        }
-        if (y + tooltipRect.height > window.innerHeight) {
-          y = e.clientY - tooltipRect.height - 10
-        }
-
-        tooltipRef.current.style.transform = `translate(${x}px, ${y}px)`
-        tooltipRef.current.style.opacity = '1'
-        tooltipRef.current.style.visibility = 'visible'
-      }
-    }
-
-    window.addEventListener('mousemove', handleMouseMove, { passive: true })
-    return () => window.removeEventListener('mousemove', handleMouseMove)
-  }, [radarHoveredColab])
-
-  if (!radarHoveredColab) return null
-
-  const activeColab = teamData.members.find((m: any) => m.id === radarHoveredColab)
-  if (!activeColab) return null
-
-  return (
-    <div
-      ref={tooltipRef}
-      className="fixed top-0 left-0 pointer-events-none z-[100] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 text-foreground border rounded-lg shadow-xl p-3 text-sm flex flex-col gap-2 min-w-[200px] transition-opacity duration-200"
-      style={{ opacity: 0, visibility: 'hidden' }}
-    >
-      <div className="flex items-center gap-2 mb-1">
-        <Avatar className="h-8 w-8 border-2" style={{ borderColor: activeColab.color }}>
-          <AvatarFallback
-            className="text-[10px] bg-background font-bold"
-            style={{ color: activeColab.color }}
-          >
-            {activeColab.nome.substring(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-        <div className="font-semibold leading-tight">{activeColab.nome}</div>
-      </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <div className="text-muted-foreground">Performance:</div>
-        <div className="font-medium text-right" style={{ color: '#3b82f6' }}>
-          {activeColab.performance.toFixed(1)}
-        </div>
-
-        <div className="text-muted-foreground">Potencial:</div>
-        <div className="font-medium text-right" style={{ color: '#10b981' }}>
-          {activeColab.potencial.toFixed(1)}
-        </div>
-
-        <div className="text-muted-foreground">Média Geral:</div>
-        <div className="font-medium text-right" style={{ color: '#8b5cf6' }}>
-          {activeColab.mediaGeral.toFixed(1)}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function PDC() {
   const { user } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
@@ -597,7 +456,6 @@ export default function PDC() {
       })
 
       const dims = Array.from(new Set(teamData.dimensoes)) as string[]
-
       if (dims.length > 0) {
         tables.push({
           title: 'Médias de Dimensões por Colaborador',
@@ -609,6 +467,26 @@ export default function PDC() {
               ...dims.map((d: string) => ({
                 text: m.dimMedias[d] ? m.dimMedias[d].toFixed(1) : '-',
                 color: m.dimMedias[d] ? getPrintColor(m.dimMedias[d]) : '#374151',
+                bold: true,
+                alignment: 'center',
+              })),
+            ]
+          }),
+        })
+      }
+
+      const crits = Array.from(new Set(teamData.criterios)) as string[]
+      if (crits.length > 0) {
+        tables.push({
+          title: 'Médias de Critérios por Colaborador',
+          headers: ['Colaborador', ...crits],
+          widths: ['*', ...crits.map(() => 'auto')],
+          rows: teamData.members.map((m: any) => {
+            return [
+              m.nome,
+              ...crits.map((c: string) => ({
+                text: m.critMedias[c] ? m.critMedias[c].toFixed(1) : '-',
+                color: m.critMedias[c] ? getPrintColor(m.critMedias[c]) : '#374151',
                 bold: true,
                 alignment: 'center',
               })),
@@ -782,7 +660,6 @@ export default function PDC() {
   const [rawAvaliacoes, setRawAvaliacoes] = useState<any[]>([])
   const [openAvaliador, setOpenAvaliador] = useState(false)
   const [highlightedColab, setHighlightedColab] = useState<string | null>(null)
-  const [radarHoveredColab, setRadarHoveredColab] = useState<string | null>(null)
   const [date, setDate] = useState<DateRange | undefined>()
   const [avaliadorDetails, setAvaliadorDetails] = useState<any>(null)
 
@@ -982,6 +859,7 @@ export default function PDC() {
   const teamData = useMemo(() => {
     const membersMap = new Map()
     const dimensoesSet = new Set<string>()
+    const criteriosSet = new Set<string>()
 
     filteredAvaliacoes.forEach((av: any) => {
       if (av.status !== 'Concluído') return
@@ -1004,6 +882,7 @@ export default function PDC() {
         string,
         { nome: string; tipo: string; peso: number; sum: number; count: number }
       >()
+      const critMap = new Map<string, { titulo: string; sum: number; count: number }>()
 
       member.avaliacoes.forEach((av: any) => {
         av.respostas?.forEach((r: any) => {
@@ -1026,6 +905,14 @@ export default function PDC() {
           d.sum += r.nota
           d.count += 1
           dimensoesSet.add(dim.nome)
+
+          if (!critMap.has(crit.id)) {
+            critMap.set(crit.id, { titulo: crit.titulo || 'Sem título', sum: 0, count: 0 })
+          }
+          const cStat = critMap.get(crit.id)!
+          cStat.sum += r.nota
+          cStat.count += 1
+          criteriosSet.add(crit.titulo || 'Sem título')
         })
       })
 
@@ -1037,6 +924,7 @@ export default function PDC() {
         totalWeight = 0
 
       const dimMedias: Record<string, number> = {}
+      const critMedias: Record<string, number> = {}
 
       dimMap.forEach((d) => {
         if (d.count === 0) return
@@ -1055,6 +943,11 @@ export default function PDC() {
         }
       })
 
+      critMap.forEach((c) => {
+        if (c.count === 0) return
+        critMedias[c.titulo] = c.sum / c.count
+      })
+
       const performance = perfWeight > 0 ? perfSum / perfWeight : 0
       const potencial = potWeight > 0 ? potSum / potWeight : 0
       const mediaGeral = totalWeight > 0 ? totalWeightedSum / totalWeight : 0
@@ -1069,32 +962,17 @@ export default function PDC() {
         potencial: Number(potencial.toFixed(2)),
         mediaGeral: Number(mediaGeral.toFixed(2)),
         dimMedias,
+        critMedias,
         color,
       }
     })
 
-    const radarData = Array.from(dimensoesSet).map((dimName) => {
-      const row: any = { subject: dimName, fullMark: 10 }
-      finalMembers.forEach((m) => {
-        row[m.id] = m.dimMedias[dimName] || 0
-      })
-      return row
-    })
-
     return {
       members: finalMembers,
-      radarData,
       dimensoes: Array.from(dimensoesSet).sort(),
+      criterios: Array.from(criteriosSet).sort(),
     }
   }, [filteredAvaliacoes, availableColaboradores])
-
-  const radarConfig = useMemo(() => {
-    const cfg: any = {}
-    teamData.members.forEach((m) => {
-      cfg[m.id] = { label: m.nome, color: m.color }
-    })
-    return cfg
-  }, [teamData.members])
 
   const nineBoxData = useMemo(() => {
     return teamData.members.map((m) => ({
@@ -1159,8 +1037,6 @@ export default function PDC() {
 
   return (
     <div className="space-y-6 animate-fade-in pb-10">
-      <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-
       <div className="flex flex-col gap-6 mb-8">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
@@ -1946,198 +1822,25 @@ export default function PDC() {
                 </Card>
               </section>
 
-              {/* Radar and New Aggregates Section */}
+              {/* Dimensões Section */}
               <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                {/* Radar Chart */}
-                <Card className="shadow-sm h-full flex flex-col">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Activity className="h-5 w-5 text-primary" /> Gráfico de Teia (Camadas)
+                {/* Médias de Dimensões por Colaborador */}
+                <Card className="shadow-sm flex flex-col h-[400px]">
+                  <CardHeader className="pb-3 shrink-0">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Activity className="h-4 w-4 text-blue-500" />
+                      Médias de Dimensões por Colaborador
                     </CardTitle>
-                    <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex-1 flex flex-col justify-between">
-                    <div className="h-[400px] w-full shrink-0">
-                      <ChartContainer config={radarConfig} className="h-full w-full aspect-auto">
-                        <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
-                          <PolarGrid />
-                          <PolarAngleAxis
-                            dataKey="subject"
-                            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                          />
-                          <PolarRadiusAxis angle={30} domain={[0, 10]} />
-                          {teamData.members.map((m: any) => {
-                            const isHighlighted = highlightedColab === m.id
-                            const isFaded = highlightedColab !== null && highlightedColab !== m.id
-                            return (
-                              <Radar
-                                key={m.id}
-                                name={m.nome}
-                                dataKey={m.id}
-                                stroke={m.color}
-                                fill={m.color}
-                                fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
-                                strokeOpacity={isHighlighted ? 1 : isFaded ? 0.1 : 0.8}
-                                strokeWidth={2}
-                                isAnimationActive={false}
-                                style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
-                                onMouseEnter={() => {
-                                  setHighlightedColab(m.id)
-                                  setRadarHoveredColab(m.id)
-                                }}
-                                onMouseLeave={() => {
-                                  setHighlightedColab(null)
-                                  setRadarHoveredColab(null)
-                                }}
-                                onClick={() => toggleColaborador(m.id)}
-                              />
-                            )
-                          })}
-                        </RadarChart>
-                      </ChartContainer>
-                    </div>
-                    <RadarLegend
-                      members={teamData.members}
-                      highlightedColab={highlightedColab}
-                      setHighlightedColab={(id: string | null) => {
-                        setHighlightedColab(id)
-                        setRadarHoveredColab(id)
-                      }}
-                      toggleColaborador={toggleColaborador}
-                    />
-                  </CardContent>
-                </Card>
-                {/* New Aggregates */}
-                <div className="flex flex-col gap-6 h-full">
-                  {/* Média por Dimensões */}
-                  <Card className="shadow-sm flex-1 flex flex-col">
-                    <CardHeader className="pb-3 shrink-0">
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <Activity className="h-4 w-4 text-blue-500" />
-                        Média Geral por Dimensões
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        Média consolidada da equipe por dimensão
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex-1 overflow-hidden p-4 pt-0">
-                      {teamAggregates.dimMedias.length > 0 ? (
-                        <ChartContainer
-                          config={{}}
-                          className="w-full h-full min-h-[250px] aspect-auto"
-                        >
-                          <BarChart
-                            data={teamAggregates.dimMedias}
-                            layout="vertical"
-                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                            <XAxis type="number" domain={[0, 10]} hide />
-                            <YAxis
-                              dataKey="nome"
-                              type="category"
-                              width={120}
-                              tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                              tickFormatter={(value) =>
-                                value.length > 18 ? `${value.substring(0, 18)}...` : value
-                              }
-                              axisLine={false}
-                              tickLine={false}
-                            />
-                            <ChartTooltip
-                              cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                              content={<CustomBarTooltip dataKeyName="nome" />}
-                            />
-                            <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
-                              {teamAggregates.dimMedias.map((entry, index) => {
-                                const color =
-                                  entry.media >= 6
-                                    ? '#22c55e'
-                                    : entry.media >= 4
-                                      ? '#eab308'
-                                      : '#ef4444'
-                                return <Cell key={`cell-${index}`} fill={color} />
-                              })}
-                              <LabelList
-                                dataKey="media"
-                                position="right"
-                                formatter={(val: number) => val.toFixed(1)}
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: 'bold',
-                                  fill: 'hsl(var(--foreground))',
-                                }}
-                              />
-                            </Bar>
-                          </BarChart>
-                        </ChartContainer>
-                      ) : (
-                        <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
-                          Nenhum dado disponível
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  {/* Média por Critérios */}
-                  <Card className="shadow-sm flex-1 flex flex-col max-h-[400px]">
-                    <CardHeader className="pb-3 shrink-0">
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <BookOpen className="h-4 w-4 text-purple-500" />
-                        Média Geral por Critérios
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        Visão geral de todos os critérios avaliados
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex-1 overflow-hidden p-0">
-                      <ScrollArea className="h-[320px] w-full px-4 pb-4">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Critério</TableHead>
-                              <TableHead className="text-right">Média</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {teamAggregates.critMedias.map((c: any, i: number) => (
-                              <TableRow key={i}>
-                                <TableCell className="font-medium text-sm">{c.titulo}</TableCell>
-                                <TableCell className="text-right">
-                                  <span
-                                    className="font-bold"
-                                    style={{ color: getPrintColor(c.media) }}
-                                  >
-                                    {c.media.toFixed(1)}
-                                  </span>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </ScrollArea>
-                    </CardContent>
-                  </Card>
-                </div>
-              </section>
-
-              <section className="w-full">
-                <Card className="shadow-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Activity className="h-5 w-5 text-primary" /> Médias de Dimensões por
-                      Colaborador
-                    </CardTitle>
-                    <CardDescription>
-                      Detalhamento do resultado de cada dimensão para cada colaborador avaliado.
+                    <CardDescription className="text-xs">
+                      Detalhamento do resultado de cada dimensão para cada colaborador.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <div className="rounded-md border overflow-x-auto">
-                      <Table>
+                  <CardContent className="flex-1 overflow-hidden p-0">
+                    <ScrollArea className="h-full w-full max-w-full">
+                      <Table className="w-full relative">
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="min-w-[200px] whitespace-nowrap bg-muted/30">
+                            <TableHead className="min-w-[200px] whitespace-nowrap bg-muted/50 sticky left-0 z-20">
                               Colaborador
                             </TableHead>
                             {teamData.dimensoes.map((dim: string) => (
@@ -2155,14 +1858,14 @@ export default function PDC() {
                             <TableRow
                               key={m.id}
                               className={cn(
-                                'cursor-pointer transition-colors hover:bg-muted/50',
-                                highlightedColab === m.id ? 'bg-muted' : '',
+                                'cursor-pointer transition-colors group',
+                                highlightedColab === m.id ? 'bg-muted/50' : 'hover:bg-muted/50',
                               )}
                               onMouseEnter={() => setHighlightedColab(m.id)}
                               onMouseLeave={() => setHighlightedColab(null)}
                               onClick={() => toggleColaborador(m.id)}
                             >
-                              <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap">
+                              <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap sticky left-0 z-20 bg-background transition-colors group-hover:bg-muted/50">
                                 <Avatar className="h-6 w-6 border" style={{ borderColor: m.color }}>
                                   <AvatarFallback
                                     className="text-[9px] font-bold bg-background"
@@ -2171,7 +1874,7 @@ export default function PDC() {
                                     {m.nome.substring(0, 2).toUpperCase()}
                                   </AvatarFallback>
                                 </Avatar>
-                                <span className="truncate max-w-[200px]" title={m.nome}>
+                                <span className="truncate max-w-[150px]" title={m.nome}>
                                   {m.nome}
                                 </span>
                               </TableCell>
@@ -2196,7 +1899,198 @@ export default function PDC() {
                           ))}
                         </TableBody>
                       </Table>
-                    </div>
+                      <ScrollBar orientation="horizontal" />
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+
+                {/* Média Geral por Dimensões */}
+                <Card className="shadow-sm flex flex-col h-[400px]">
+                  <CardHeader className="pb-3 shrink-0">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Activity className="h-4 w-4 text-blue-500" />
+                      Média Geral por Dimensões
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Média consolidada da equipe por dimensão
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1 overflow-hidden p-4 pt-0">
+                    {teamAggregates.dimMedias.length > 0 ? (
+                      <ChartContainer config={{}} className="w-full h-full aspect-auto">
+                        <BarChart
+                          data={teamAggregates.dimMedias}
+                          layout="vertical"
+                          margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                          <XAxis type="number" domain={[0, 10]} hide />
+                          <YAxis
+                            dataKey="nome"
+                            type="category"
+                            width={120}
+                            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                            tickFormatter={(value) =>
+                              value.length > 18 ? `${value.substring(0, 18)}...` : value
+                            }
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <ChartTooltip
+                            cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
+                            content={<CustomBarTooltip dataKeyName="nome" />}
+                          />
+                          <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
+                            {teamAggregates.dimMedias.map((entry, index) => {
+                              const color =
+                                entry.media >= 6
+                                  ? '#22c55e'
+                                  : entry.media >= 4
+                                    ? '#eab308'
+                                    : '#ef4444'
+                              return <Cell key={`cell-${index}`} fill={color} />
+                            })}
+                            <LabelList
+                              dataKey="media"
+                              position="right"
+                              formatter={(val: number) => val.toFixed(1)}
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 'bold',
+                                fill: 'hsl(var(--foreground))',
+                              }}
+                            />
+                          </Bar>
+                        </BarChart>
+                      </ChartContainer>
+                    ) : (
+                      <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
+                        Nenhum dado disponível
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </section>
+
+              {/* Critérios Section */}
+              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {/* Médias de Critérios por Colaborador */}
+                <Card className="shadow-sm flex flex-col h-[400px]">
+                  <CardHeader className="pb-3 shrink-0">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <BookOpen className="h-4 w-4 text-purple-500" />
+                      Médias de Critérios por Colaborador
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Detalhamento do resultado de cada critério para cada colaborador.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1 overflow-hidden p-0">
+                    <ScrollArea className="h-full w-full max-w-full">
+                      <Table className="w-full relative">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="min-w-[200px] whitespace-nowrap bg-muted/50 sticky left-0 z-20">
+                              Colaborador
+                            </TableHead>
+                            {teamData.criterios.map((crit: string) => (
+                              <TableHead
+                                key={crit}
+                                className="text-center whitespace-nowrap px-4 bg-muted/30"
+                              >
+                                {crit}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {teamData.members.map((m: any) => (
+                            <TableRow
+                              key={m.id}
+                              className={cn(
+                                'cursor-pointer transition-colors group',
+                                highlightedColab === m.id ? 'bg-muted/50' : 'hover:bg-muted/50',
+                              )}
+                              onMouseEnter={() => setHighlightedColab(m.id)}
+                              onMouseLeave={() => setHighlightedColab(null)}
+                              onClick={() => toggleColaborador(m.id)}
+                            >
+                              <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap sticky left-0 z-20 bg-background transition-colors group-hover:bg-muted/50">
+                                <Avatar className="h-6 w-6 border" style={{ borderColor: m.color }}>
+                                  <AvatarFallback
+                                    className="text-[9px] font-bold bg-background"
+                                    style={{ color: m.color }}
+                                  >
+                                    {m.nome.substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="truncate max-w-[150px]" title={m.nome}>
+                                  {m.nome}
+                                </span>
+                              </TableCell>
+                              {teamData.criterios.map((crit: string) => {
+                                const val = m.critMedias[crit]
+                                return (
+                                  <TableCell key={crit} className="text-center whitespace-nowrap">
+                                    {val !== undefined ? (
+                                      <span
+                                        className="font-semibold"
+                                        style={{ color: getPrintColor(val) }}
+                                      >
+                                        {val.toFixed(1)}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground">-</span>
+                                    )}
+                                  </TableCell>
+                                )
+                              })}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <ScrollBar orientation="horizontal" />
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+
+                {/* Média Geral por Critérios */}
+                <Card className="shadow-sm flex flex-col h-[400px]">
+                  <CardHeader className="pb-3 shrink-0">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <BookOpen className="h-4 w-4 text-purple-500" />
+                      Média Geral por Critérios
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Visão geral de todos os critérios avaliados
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1 overflow-hidden p-0">
+                    <ScrollArea className="h-full w-full px-4 pb-4">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Critério</TableHead>
+                            <TableHead className="text-right">Média</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {teamAggregates.critMedias.map((c: any, i: number) => (
+                            <TableRow key={i}>
+                              <TableCell className="font-medium text-sm">{c.titulo}</TableCell>
+                              <TableCell className="text-right">
+                                <span
+                                  className="font-bold"
+                                  style={{ color: getPrintColor(c.media) }}
+                                >
+                                  {c.media.toFixed(1)}
+                                </span>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </ScrollArea>
                   </CardContent>
                 </Card>
               </section>
