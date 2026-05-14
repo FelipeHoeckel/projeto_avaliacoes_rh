@@ -880,120 +880,191 @@ export default function PDI() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Matriz Nine-Box</CardTitle>
-                      <CardDescription>Potencial vs Performance</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer
-                        config={{ colab: { label: 'Colaborador', color: 'hsl(var(--chart-1))' } }}
-                        className="h-[400px] w-full"
-                      >
-                        <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
-                          <XAxis
-                            type="number"
-                            dataKey="x"
-                            name="Performance"
-                            domain={[0, 10]}
-                            ticks={[0, 3.33, 6.66, 10]}
-                            label={{
-                              value: 'Performance',
-                              position: 'insideBottom',
-                              offset: -20,
-                              fill: 'hsl(var(--muted-foreground))',
-                              fontSize: 12,
-                            }}
-                          />
-                          <YAxis
-                            type="number"
-                            dataKey="y"
-                            name="Potencial"
-                            domain={[0, 10]}
-                            ticks={[0, 3.33, 6.66, 10]}
-                            label={{
-                              value: 'Potencial',
-                              angle: -90,
-                              position: 'insideLeft',
-                              offset: -10,
-                              fill: 'hsl(var(--muted-foreground))',
-                              fontSize: 12,
-                            }}
-                          />
-                          <CartesianGrid />
-                          {NINE_BOXES.map((box, i) => (
-                            <ReferenceArea
-                              key={i}
-                              x1={box.x1}
-                              x2={box.x2}
-                              y1={box.y1}
-                              y2={box.y2}
-                              fill={box.fill}
-                              strokeOpacity={0}
+                  <div className="flex flex-col gap-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <Card className="shadow-sm">
+                        <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                            Performance
+                          </p>
+                          <p
+                            className={cn(
+                              'text-2xl font-bold tracking-tight',
+                              getMediaColor(currentEvalData?.performance || 0),
+                            )}
+                          >
+                            {(currentEvalData?.performance || 0).toLocaleString('pt-BR', {
+                              minimumFractionDigits: 1,
+                              maximumFractionDigits: 2,
+                            })}
+                          </p>
+                        </CardContent>
+                      </Card>
+                      <Card className="shadow-sm">
+                        <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                            Potencial
+                          </p>
+                          <p
+                            className={cn(
+                              'text-2xl font-bold tracking-tight',
+                              getMediaColor(currentEvalData?.potencial || 0),
+                            )}
+                          >
+                            {(currentEvalData?.potencial || 0).toLocaleString('pt-BR', {
+                              minimumFractionDigits: 1,
+                              maximumFractionDigits: 2,
+                            })}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    <Card className="flex-1">
+                      <CardHeader>
+                        <CardTitle>Matriz Nine-Box</CardTitle>
+                        <CardDescription>Potencial vs Performance</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <ChartContainer
+                          config={{ colab: { label: 'Colaborador', color: 'hsl(var(--chart-1))' } }}
+                          className="h-[400px] w-full"
+                        >
+                          <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
+                            <XAxis
+                              type="number"
+                              dataKey="x"
+                              name="Performance"
+                              domain={[0, 10]}
+                              ticks={[0, 3.33, 6.66, 10]}
                               label={{
-                                value: box.label,
-                                position: 'inside',
-                                fill: box.color,
+                                value: 'Performance',
+                                position: 'insideBottom',
+                                offset: -20,
+                                fill: 'hsl(var(--muted-foreground))',
                                 fontSize: 12,
-                                fontWeight: 500,
-                                opacity: 0.7,
                               }}
                             />
-                          ))}
-                          <RechartsTooltip
-                            content={<CustomScatterTooltip />}
-                            cursor={{ strokeDasharray: '3 3' }}
-                          />
-                          <Scatter
-                            name="Colaborador"
-                            data={nineBoxData}
-                            fill="var(--color-colab)"
-                            shape={<CustomScatterShape />}
-                          >
-                            {nineBoxData.map((_, i) => (
-                              <Cell key={`cell-${i}`} fill="var(--color-colab)" />
+                            <YAxis
+                              type="number"
+                              dataKey="y"
+                              name="Potencial"
+                              domain={[0, 10]}
+                              ticks={[0, 3.33, 6.66, 10]}
+                              label={{
+                                value: 'Potencial',
+                                angle: -90,
+                                position: 'insideLeft',
+                                offset: -10,
+                                fill: 'hsl(var(--muted-foreground))',
+                                fontSize: 12,
+                              }}
+                            />
+                            <CartesianGrid />
+                            {NINE_BOXES.map((box, i) => (
+                              <ReferenceArea
+                                key={i}
+                                x1={box.x1}
+                                x2={box.x2}
+                                y1={box.y1}
+                                y2={box.y2}
+                                fill={box.fill}
+                                strokeOpacity={0}
+                                label={{
+                                  value: box.label,
+                                  position: 'inside',
+                                  fill: box.color,
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  opacity: 0.7,
+                                }}
+                              />
                             ))}
-                          </Scatter>
-                        </ScatterChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
+                            <RechartsTooltip
+                              content={<CustomScatterTooltip />}
+                              cursor={{ strokeDasharray: '3 3' }}
+                            />
+                            <Scatter
+                              name="Colaborador"
+                              data={nineBoxData}
+                              fill="var(--color-colab)"
+                              shape={<CustomScatterShape />}
+                            >
+                              {nineBoxData.map((_, i) => (
+                                <Cell key={`cell-${i}`} fill="var(--color-colab)" />
+                              ))}
+                            </Scatter>
+                          </ScatterChart>
+                        </ChartContainer>
+                      </CardContent>
+                    </Card>
+                  </div>
 
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Mapeamento de Competências</CardTitle>
-                      <CardDescription>Média das notas por dimensão</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ChartContainer
-                        config={{ nota: { label: 'Nota Média', color: 'hsl(var(--chart-1))' } }}
-                        className="h-[400px] w-full"
-                      >
-                        <RadarChart
-                          cx="50%"
-                          cy="50%"
-                          outerRadius="70%"
-                          data={currentEvalData?.radarData}
+                  <div className="flex flex-col gap-4">
+                    <div className="flex gap-3 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                      {currentEvalData?.mediasDimensoes
+                        ?.filter((d: any) => d.dimensao !== 'Total Geral')
+                        .map((d: any, idx: number) => (
+                          <Card key={idx} className="shadow-sm shrink-0 w-[140px]">
+                            <CardContent className="p-3 flex flex-col items-center justify-center text-center h-full">
+                              <p
+                                className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 line-clamp-1 w-full"
+                                title={d.dimensao}
+                              >
+                                {d.dimensao}
+                              </p>
+                              <p
+                                className={cn(
+                                  'text-xl font-bold tracking-tight',
+                                  getMediaColor(d.nota),
+                                )}
+                              >
+                                {d.nota.toLocaleString('pt-BR', {
+                                  minimumFractionDigits: 1,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </p>
+                            </CardContent>
+                          </Card>
+                        ))}
+                    </div>
+
+                    <Card className="flex-1">
+                      <CardHeader>
+                        <CardTitle>Mapeamento de Competências</CardTitle>
+                        <CardDescription>Média das notas por dimensão</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <ChartContainer
+                          config={{ nota: { label: 'Nota Média', color: 'hsl(var(--chart-1))' } }}
+                          className="h-[400px] w-full"
                         >
-                          <PolarGrid />
-                          <PolarAngleAxis
-                            dataKey="subject"
-                            textAnchor="middle"
-                            tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                          />
-                          <PolarRadiusAxis angle={30} domain={[0, 10]} />
-                          <Radar
-                            name="Nota"
-                            dataKey="nota"
-                            stroke="var(--color-nota)"
-                            fill="var(--color-nota)"
-                            fillOpacity={0.4}
-                          />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                        </RadarChart>
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
+                          <RadarChart
+                            cx="50%"
+                            cy="50%"
+                            outerRadius="70%"
+                            data={currentEvalData?.radarData}
+                          >
+                            <PolarGrid />
+                            <PolarAngleAxis
+                              dataKey="subject"
+                              textAnchor="middle"
+                              tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
+                            />
+                            <PolarRadiusAxis angle={30} domain={[0, 10]} />
+                            <Radar
+                              name="Nota"
+                              dataKey="nota"
+                              stroke="var(--color-nota)"
+                              fill="var(--color-nota)"
+                              fillOpacity={0.4}
+                            />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                          </RadarChart>
+                        </ChartContainer>
+                      </CardContent>
+                    </Card>
+                  </div>
                 </div>
 
                 <Card>
