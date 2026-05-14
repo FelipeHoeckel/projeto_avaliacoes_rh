@@ -24,7 +24,7 @@ BEGIN
     -- Sectors granted explicitly
     RETURN QUERY SELECT setor_id FROM public.permissoes_usuario WHERE usuario_id = p_uid AND setor_id IS NOT NULL AND permissao = true;
 END;
-$;
+$$;
 
 -- Add RLS to colaboradores
 DROP POLICY IF EXISTS "authenticated_select_colaboradores" ON public.colaboradores;
