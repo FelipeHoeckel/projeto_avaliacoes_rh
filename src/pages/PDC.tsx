@@ -24,6 +24,9 @@ import {
   ReferenceArea,
   Cell,
   Legend,
+  BarChart,
+  Bar,
+  LabelList,
 } from 'recharts'
 import {
   Target,
@@ -142,7 +145,7 @@ const RadarLegend = ({
             key={`legend-item-${index}`}
             className={cn(
               'flex items-center gap-2 cursor-pointer transition-all duration-200 p-1.5 px-3 rounded-full hover:bg-muted/50 border border-transparent origin-center',
-              isHighlighted ? 'bg-muted shadow-sm border-border scale-105 z-10' : '',
+              isHighlighted ? 'bg-muted shadow-sm border-border z-10' : '',
               isFaded ? 'opacity-40 grayscale' : 'opacity-100',
             )}
             onMouseEnter={() => setHighlightedColab(member.id)}
@@ -199,6 +202,28 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             Potencial: <span className="font-medium text-foreground">{data.y.toFixed(1)}</span>
           </p>
+        </div>
+      </div>
+    )
+  }
+  return null
+}
+
+const CustomBarTooltip = ({ active, payload, dataKeyName }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload
+    const color = payload[0].fill
+    return (
+      <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative pointer-events-none">
+        <div className="font-semibold mb-1 max-w-[200px] break-words leading-tight">
+          {data[dataKeyName]}
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color }} />
+          <span className="text-muted-foreground">
+            Média:{' '}
+            <span className="font-medium text-foreground">{Number(data.media).toFixed(1)}</span>
+          </span>
         </div>
       </div>
     )
@@ -395,7 +420,19 @@ const RadarTooltipPortal = ({
 
     const handleMouseMove = (e: MouseEvent) => {
       if (tooltipRef.current) {
-        tooltipRef.current.style.transform = `translate(${e.clientX + 15}px, ${e.clientY + 15}px)`
+        let x = e.clientX + 15
+        let y = e.clientY + 15
+
+        // Prevent tooltip from overflowing the viewport
+        const tooltipRect = tooltipRef.current.getBoundingClientRect()
+        if (x + tooltipRect.width > window.innerWidth) {
+          x = e.clientX - tooltipRect.width - 10
+        }
+        if (y + tooltipRect.height > window.innerHeight) {
+          y = e.clientY - tooltipRect.height - 10
+        }
+
+        tooltipRef.current.style.transform = `translate(${x}px, ${y}px)`
         tooltipRef.current.style.opacity = '1'
         tooltipRef.current.style.visibility = 'visible'
       }
@@ -1286,7 +1323,10 @@ export default function PDC() {
                     <CardDescription>Comparativo das dimensões por colaborador</CardDescription>
                   </CardHeader>
                   <CardContent className="flex-1 flex flex-col justify-center">
-                    <ChartContainer config={radarConfig} className="h-[400px] w-full aspect-auto">
+                    <ChartContainer
+                      config={radarConfig}
+                      className="min-h-[400px] w-full aspect-auto"
+                    >
                       <RadarChart cx="50%" cy="50%" outerRadius="70%" data={teamData.radarData}>
                         <PolarGrid />
                         <PolarAngleAxis
@@ -1345,25 +1385,59 @@ export default function PDC() {
                         Média Geral por Dimensões
                       </CardTitle>
                     </CardHeader>
-                    <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2 space-y-3">
-                      {teamAggregates.dimMedias.map((d, i) => (
-                        <div key={i} className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-medium truncate mr-2" title={d.nome}>
-                              {d.nome}
-                            </span>
-                            <span className="font-bold tabular-nums">{d.media.toFixed(1)}</span>
-                          </div>
-                          <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-blue-500 transition-all duration-500"
-                              style={{ width: `${(d.media / 10) * 100}%` }}
+                    <CardContent className="flex-1 overflow-hidden p-4 pt-0">
+                      {teamAggregates.dimMedias.length > 0 ? (
+                        <ChartContainer
+                          config={{}}
+                          className="w-full h-full min-h-[250px] aspect-auto"
+                        >
+                          <BarChart
+                            data={teamAggregates.dimMedias}
+                            layout="vertical"
+                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                            <XAxis type="number" domain={[0, 10]} hide />
+                            <YAxis
+                              dataKey="nome"
+                              type="category"
+                              width={120}
+                              tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                              tickFormatter={(value) =>
+                                value.length > 18 ? `${value.substring(0, 18)}...` : value
+                              }
+                              axisLine={false}
+                              tickLine={false}
                             />
-                          </div>
-                        </div>
-                      ))}
-                      {teamAggregates.dimMedias.length === 0 && (
-                        <div className="text-sm text-muted-foreground text-center py-4">
+                            <ChartTooltip
+                              cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
+                              content={<CustomBarTooltip dataKeyName="nome" />}
+                            />
+                            <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
+                              {teamAggregates.dimMedias.map((entry, index) => {
+                                const color =
+                                  entry.media >= 6
+                                    ? '#22c55e'
+                                    : entry.media >= 4
+                                      ? '#eab308'
+                                      : '#ef4444'
+                                return <Cell key={`cell-${index}`} fill={color} />
+                              })}
+                              <LabelList
+                                dataKey="media"
+                                position="right"
+                                formatter={(val: number) => val.toFixed(1)}
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 'bold',
+                                  fill: 'hsl(var(--foreground))',
+                                }}
+                              />
+                            </Bar>
+                          </BarChart>
+                        </ChartContainer>
+                      ) : (
+                        <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
                           Nenhum dado disponível
                         </div>
                       )}
@@ -1381,27 +1455,61 @@ export default function PDC() {
                         Critérios com as menores médias
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2 space-y-3">
-                      {teamAggregates.critMedias.slice(0, 10).map((c, i) => (
-                        <div key={i} className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-medium truncate mr-2" title={c.titulo}>
-                              {i + 1}º {c.titulo}
-                            </span>
-                            <span className="font-bold tabular-nums text-red-600 dark:text-red-400">
-                              {c.media.toFixed(1)}
-                            </span>
-                          </div>
-                          <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-red-500 transition-all duration-500"
-                              style={{ width: `${(c.media / 10) * 100}%` }}
+                    <CardContent className="flex-1 overflow-hidden p-4 pt-0">
+                      {teamAggregates.critMedias.length > 0 ? (
+                        <ChartContainer
+                          config={{}}
+                          className="w-full h-full min-h-[250px] aspect-auto"
+                        >
+                          <BarChart
+                            data={teamAggregates.critMedias
+                              .slice(0, 10)
+                              .map((c, i) => ({ ...c, shortTitle: `${i + 1}º ${c.titulo}` }))}
+                            layout="vertical"
+                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                            <XAxis type="number" domain={[0, 10]} hide />
+                            <YAxis
+                              dataKey="shortTitle"
+                              type="category"
+                              width={140}
+                              tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                              tickFormatter={(value) =>
+                                value.length > 22 ? `${value.substring(0, 22)}...` : value
+                              }
+                              axisLine={false}
+                              tickLine={false}
                             />
-                          </div>
-                        </div>
-                      ))}
-                      {teamAggregates.critMedias.length === 0 && (
-                        <div className="text-sm text-muted-foreground text-center py-4">
+                            <ChartTooltip
+                              cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
+                              content={<CustomBarTooltip dataKeyName="titulo" />}
+                            />
+                            <Bar dataKey="media" radius={[0, 4, 4, 0]} barSize={20}>
+                              {teamAggregates.critMedias.slice(0, 10).map((entry, index) => {
+                                const color =
+                                  entry.media >= 6
+                                    ? '#22c55e'
+                                    : entry.media >= 4
+                                      ? '#eab308'
+                                      : '#ef4444'
+                                return <Cell key={`cell-${index}`} fill={color} />
+                              })}
+                              <LabelList
+                                dataKey="media"
+                                position="right"
+                                formatter={(val: number) => val.toFixed(1)}
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 'bold',
+                                  fill: 'hsl(var(--foreground))',
+                                }}
+                              />
+                            </Bar>
+                          </BarChart>
+                        </ChartContainer>
+                      ) : (
+                        <div className="text-sm text-muted-foreground text-center py-10 h-full flex items-center justify-center">
                           Nenhum dado disponível
                         </div>
                       )}
