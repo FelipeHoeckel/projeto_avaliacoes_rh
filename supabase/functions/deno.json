@@ -1,9 +1,9 @@
 {
   "_versions": {
     "audit-logger": 1,
-    "manage-users": 2,
+    "manage-users": 3,
     "notify-deadlines": 4,
-    "process-notifications": 2,
+    "process-notifications": 3,
     "manage-history": 6,
     "trigger-recurrent-evaluations": 13,
     "create-recurrent-evaluations": 35,

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Server, Shield, Save, MailCheck, Loader2, Mail } from 'lucide-react'
 import {
   Card,
@@ -14,39 +14,68 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
+import { supabase } from '@/lib/supabase/client'
 
 export default function ComunicacaoTab() {
   const { toast } = useToast()
   const [isTesting, setIsTesting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
 
   const [smtp, setSmtp] = useState({
-    email: 'no-reply@empresa.com.br',
-    password: '****************',
-    server: 'smtp.office365.com',
+    email: '',
+    password: '',
+    server: '',
     port: '587',
     tls: true,
   })
 
-  const [hrEmails, setHrEmails] = useState('rh@empresa.com.br,\nrecrutamento@empresa.com.br')
+  const [hrEmails, setHrEmails] = useState('')
+
+  useEffect(() => {
+    const loadConfig = async () => {
+      setIsLoading(true)
+      const { data } = await supabase
+        .from('configuracoes')
+        .select('valor')
+        .eq('chave', 'smtp_config')
+        .maybeSingle()
+
+      if (data && data.valor) {
+        const v = data.valor as any
+        setSmtp({
+          email: v.email || '',
+          password: v.password || '',
+          server: v.server || '',
+          port: v.port || '587',
+          tls: v.tls ?? true,
+        })
+        setHrEmails(v.hrEmails || '')
+      }
+      setIsLoading(false)
+    }
+    loadConfig()
+  }, [])
 
   const handleTestConnection = async () => {
     setIsTesting(true)
-    // Simulate network request
-    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const res = await supabase.functions.invoke('manage-users', {
+      body: { action: 'testSmtp', smtp },
+    })
     setIsTesting(false)
 
-    if (smtp.server && smtp.email) {
+    if (res.error || res.data?.error) {
+      toast({
+        title: 'Falha na conexão',
+        description:
+          res.error?.message || res.data?.error || 'Não foi possível conectar ao servidor.',
+        variant: 'destructive',
+      })
+    } else {
       toast({
         title: 'Conexão bem-sucedida',
         description: 'O sistema conseguiu se comunicar com o servidor SMTP.',
         className: 'bg-emerald-50 border-emerald-200 text-emerald-900',
-      })
-    } else {
-      toast({
-        title: 'Falha na conexão',
-        description: 'Verifique as credenciais e o endereço do servidor.',
-        variant: 'destructive',
       })
     }
   }
@@ -55,22 +84,36 @@ export default function ComunicacaoTab() {
     e.preventDefault()
     setIsSaving(true)
 
-    // Simulate API request
-    await new Promise((resolve) => setTimeout(resolve, 800))
+    const { error } = await supabase.from('configuracoes').upsert(
+      {
+        chave: 'smtp_config',
+        valor: { ...smtp, hrEmails },
+      },
+      { onConflict: 'chave' },
+    )
+
     setIsSaving(false)
 
-    if (smtp.email && hrEmails) {
+    if (error) {
+      toast({
+        title: 'Erro ao salvar',
+        description: error.message,
+        variant: 'destructive',
+      })
+    } else {
       toast({
         title: 'Configurações salvas',
         description: 'Todas as configurações de comunicação foram atualizadas com sucesso.',
       })
-    } else {
-      toast({
-        title: 'Erro ao salvar',
-        description: 'Preencha todos os campos obrigatórios antes de salvar.',
-        variant: 'destructive',
-      })
     }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-[#ea5543]" />
+      </div>
+    )
   }
 
   return (
@@ -82,9 +125,10 @@ export default function ComunicacaoTab() {
               <Server className="h-5 w-5 text-[#ea5543]" />
             </div>
             <div>
-              <CardTitle>Configuração SMTP (Office 365)</CardTitle>
+              <CardTitle>Configuração SMTP</CardTitle>
               <CardDescription>
-                Parâmetros para envio de notificações transacionais pelo sistema.
+                Parâmetros para envio de notificações transacionais pelo sistema (Ex: Convites,
+                Alertas).
               </CardDescription>
             </div>
           </div>
@@ -120,6 +164,7 @@ export default function ComunicacaoTab() {
                 value={smtp.server}
                 onChange={(e) => setSmtp({ ...smtp, server: e.target.value })}
                 className="focus-visible:ring-[#ea5543]"
+                placeholder="Ex: smtp.office365.com, smtp.gmail.com"
                 required
               />
             </div>
@@ -157,7 +202,7 @@ export default function ComunicacaoTab() {
             type="button"
             variant="outline"
             onClick={handleTestConnection}
-            disabled={isTesting}
+            disabled={isTesting || !smtp.server || !smtp.email}
             className="w-full sm:w-auto text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20"
           >
             {isTesting ? (
@@ -193,7 +238,6 @@ export default function ComunicacaoTab() {
               onChange={(e) => setHrEmails(e.target.value)}
               placeholder="rh@empresa.com.br, recrutamento@empresa.com.br"
               className="focus-visible:ring-[#ea5543] min-h-[100px]"
-              required
             />
             <p className="text-sm text-muted-foreground">
               Separe múltiplos e-mails por vírgula ou quebra de linha.

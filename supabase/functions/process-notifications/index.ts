@@ -8,23 +8,6 @@ const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-// Configuração SMTP do Outlook via Secrets
-const smtpHost = Deno.env.get('OUTLOOK_SMTP_HOST') || 'smtp.office365.com'
-const smtpPort = parseInt(Deno.env.get('OUTLOOK_SMTP_PORT') || '587')
-const smtpEmail = Deno.env.get('OUTLOOK_EMAIL') || ''
-const smtpPassword = Deno.env.get('OUTLOOK_PASSWORD') || ''
-
-const transporter = nodemailer.createTransport({
-  host: smtpHost,
-  port: smtpPort,
-  secure: smtpPort === 465,
-  requireTLS: true, // Necessário para Outlook/Office365
-  auth: {
-    user: smtpEmail,
-    pass: smtpPassword,
-  },
-})
-
 // Função auxiliar para gerar o template HTML
 const generateHtml = (titulo: string, mensagem: string) => `
 <!DOCTYPE html>
@@ -61,6 +44,31 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    // Buscar configurações SMTP do banco
+    const { data: configData } = await supabase
+      .from('configuracoes')
+      .select('valor')
+      .eq('chave', 'smtp_config')
+      .maybeSingle()
+    const smtpConfig = configData?.valor
+
+    let transporter: any = null
+    let smtpEmail = ''
+
+    if (smtpConfig && smtpConfig.server && smtpConfig.email && smtpConfig.password) {
+      smtpEmail = smtpConfig.email
+      transporter = nodemailer.createTransport({
+        host: smtpConfig.server,
+        port: parseInt(smtpConfig.port) || 587,
+        secure: smtpConfig.tls && parseInt(smtpConfig.port) === 465,
+        requireTLS: smtpConfig.tls,
+        auth: {
+          user: smtpConfig.email,
+          pass: smtpConfig.password,
+        },
+      })
+    }
+
     const { data: avaliacoes, error: fetchError } = await supabase
       .from('avaliacoes')
       .select(`
@@ -134,7 +142,7 @@ Deno.serve(async (req: Request) => {
         })
 
         // Enviar E-mail via SMTP se o e-mail estiver disponível e as credenciais configuradas
-        if (usuario.email && smtpEmail) {
+        if (usuario.email && transporter && smtpEmail) {
           try {
             await transporter.sendMail({
               from: `"RH - Avaliações" <${smtpEmail}>`,

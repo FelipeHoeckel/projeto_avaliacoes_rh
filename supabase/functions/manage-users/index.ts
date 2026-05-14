@@ -1,5 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import nodemailer from 'npm:nodemailer'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -59,38 +60,157 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    if (action === 'inviteUser') {
-      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
-        email,
-        {
-          data: { name: nome, role },
+    if (action === 'testSmtp') {
+      const { server, port, email: smtpEmail, password: smtpPassword, tls } = payload.smtp
+      const transporter = nodemailer.createTransport({
+        host: server,
+        port: parseInt(port) || 587,
+        secure: tls && parseInt(port) === 465,
+        requireTLS: tls,
+        auth: {
+          user: smtpEmail,
+          pass: smtpPassword,
         },
-      )
+      })
 
-      if (authError)
-        return new Response(JSON.stringify({ error: authError.message }), {
+      try {
+        await transporter.verify()
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      } catch (err: any) {
+        return new Response(JSON.stringify({ error: err.message }), {
           headers: corsHeaders,
           status: 400,
         })
-
-      const { error: dbError } = await supabaseAdmin.from('usuarios').upsert(
-        {
-          id: authData.user.id,
-          email,
-          nome,
-          role: role || 'Colaborador',
-          status: status !== undefined ? status : true,
-        },
-        { onConflict: 'id' },
-      )
-
-      if (dbError) {
-        console.error('Error upserting user into usuarios table:', dbError)
       }
+    }
 
-      return new Response(JSON.stringify({ success: true, user: authData.user }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+    if (action === 'inviteUser') {
+      const { data: configData } = await supabaseAdmin
+        .from('configuracoes')
+        .select('valor')
+        .eq('chave', 'smtp_config')
+        .single()
+      const smtpConfig = configData?.valor
+
+      if (smtpConfig && smtpConfig.server && smtpConfig.email && smtpConfig.password) {
+        const transporter = nodemailer.createTransport({
+          host: smtpConfig.server,
+          port: parseInt(smtpConfig.port) || 587,
+          secure: smtpConfig.tls && parseInt(smtpConfig.port) === 465,
+          requireTLS: smtpConfig.tls,
+          auth: {
+            user: smtpConfig.email,
+            pass: smtpConfig.password,
+          },
+        })
+
+        const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+          type: 'invite',
+          email,
+          options: { data: { name: nome, role: role || 'Colaborador' } },
+        })
+
+        if (linkError)
+          return new Response(JSON.stringify({ error: linkError.message }), {
+            headers: corsHeaders,
+            status: 400,
+          })
+
+        const actionLink = linkData.properties?.action_link
+        const user = linkData.user
+
+        const html = `
+          <div style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+              <div style="background-color: #ea5543; padding: 20px; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+              </div>
+              <div style="padding: 30px; color: #333333;">
+                <h2 style="color: #ea5543; margin-top: 0;">Convite de Acesso</h2>
+                <p style="font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
+                  Olá <strong>${nome}</strong>,<br><br>
+                  Você foi convidado(a) para acessar a plataforma RH Avaliações.<br>
+                  Clique no botão abaixo para aceitar o convite e criar a sua senha.
+                </p>
+                <div style="text-align: center;">
+                  <a href="${actionLink}" style="background-color: #ea5543; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block;">Acessar Sistema</a>
+                </div>
+              </div>
+              <div style="background-color: #f9c3ad; padding: 15px; text-align: center; color: #ea5543; font-size: 12px;">
+                <p style="margin: 0;">Se você não esperava este convite, pode desconsiderar este e-mail.</p>
+              </div>
+            </div>
+          </div>
+        `
+
+        try {
+          await transporter.sendMail({
+            from: `"RH - Avaliações" <${smtpConfig.email}>`,
+            to: email,
+            subject: 'Convite de Acesso - RH Avaliações',
+            html,
+          })
+        } catch (mailError: any) {
+          console.error('Mail send error:', mailError)
+          return new Response(
+            JSON.stringify({
+              error: 'Falha ao enviar e-mail via SMTP configurado: ' + mailError.message,
+            }),
+            { headers: corsHeaders, status: 500 },
+          )
+        }
+
+        const { error: dbError } = await supabaseAdmin.from('usuarios').upsert(
+          {
+            id: user.id,
+            email,
+            nome,
+            role: role || 'Colaborador',
+            status: status !== undefined ? status : true,
+          },
+          { onConflict: 'id' },
+        )
+
+        if (dbError) {
+          console.error('Error upserting user into usuarios table:', dbError)
+        }
+
+        return new Response(JSON.stringify({ success: true, user }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      } else {
+        const { data: authData, error: authError } =
+          await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+            data: { name: nome, role: role || 'Colaborador' },
+          })
+
+        if (authError)
+          return new Response(JSON.stringify({ error: authError.message }), {
+            headers: corsHeaders,
+            status: 400,
+          })
+
+        const { error: dbError } = await supabaseAdmin.from('usuarios').upsert(
+          {
+            id: authData.user.id,
+            email,
+            nome,
+            role: role || 'Colaborador',
+            status: status !== undefined ? status : true,
+          },
+          { onConflict: 'id' },
+        )
+
+        if (dbError) {
+          console.error('Error upserting user into usuarios table:', dbError)
+        }
+
+        return new Response(JSON.stringify({ success: true, user: authData.user }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
     }
 
     if (action === 'deleteUser') {
