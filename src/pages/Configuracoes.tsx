@@ -83,13 +83,13 @@ export default function Configuracoes() {
               <Button
                 variant="ghost"
                 className={`w-full justify-start transition-colors ${
-                  activeTab === 'comunicacao'
+                  activeTab === 'email'
                     ? 'bg-muted font-medium text-[#ea5543]'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                 }`}
-                onClick={() => setActiveTab('comunicacao')}
+                onClick={() => setActiveTab('email')}
               >
-                <Send className="mr-2 h-4 w-4" /> Comunicação
+                <Send className="mr-2 h-4 w-4" /> E-mail
               </Button>
               <Button
                 variant="ghost"
@@ -111,7 +111,7 @@ export default function Configuracoes() {
           {activeTab === 'permissoes' && <PermissoesTab />}
           {activeTab === 'dimensoes' && <DimensoesTab />}
           {activeTab === 'ciclos' && <CiclosTab />}
-          {activeTab === 'comunicacao' && <ComunicacaoTab />}
+          {activeTab === 'email' && <ComunicacaoTab />}
           {activeTab === 'auditoria' && <AuditoriaTab />}
         </div>
       </div>
