@@ -11,6 +11,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   Loader2,
@@ -22,6 +23,7 @@ import {
   Calendar,
   Star,
   ShieldAlert,
+  Printer,
 } from 'lucide-react'
 import {
   Radar,
@@ -523,6 +525,20 @@ export default function PDI() {
 
   return (
     <div className="space-y-6">
+      <style>{`
+        @media print {
+          @page { size: portrait; margin: 10mm; }
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
+          .print\\:hidden { display: none !important; }
+          nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
+          main { padding: 0 !important; margin: 0 !important; }
+          .shadow-sm { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+          .bg-card { background-color: white !important; }
+          .text-card-foreground { color: black !important; }
+          .overflow-y-auto { overflow: visible !important; max-height: none !important; }
+          .recharts-wrapper { width: 100% !important; height: auto !important; }
+        }
+      `}</style>
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
@@ -532,7 +548,7 @@ export default function PDI() {
             Acompanhe as metas e evolução de carreira dos colaboradores.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto print:hidden">
           {selectedColab && (
             <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
               <SelectTrigger className="w-full sm:w-52">
@@ -560,6 +576,16 @@ export default function PDI() {
               ))}
             </SelectContent>
           </Select>
+          {selectedColab && processedData && processedData.length > 0 && (
+            <Button
+              onClick={() => window.print()}
+              variant="outline"
+              className="w-full sm:w-auto shrink-0"
+            >
+              <Printer className="w-4 h-4 mr-2" />
+              Exportar PDF
+            </Button>
+          )}
         </div>
       </div>
 
@@ -845,7 +871,7 @@ export default function PDI() {
 
           {processedData && processedData.length > 0 ? (
             <Tabs defaultValue="ultima" className="space-y-6">
-              <TabsList>
+              <TabsList className="print:hidden">
                 <TabsTrigger value="ultima">Última Avaliação</TabsTrigger>
                 <TabsTrigger value="evolucao">Evolução Histórica</TabsTrigger>
               </TabsList>
@@ -863,7 +889,7 @@ export default function PDI() {
                       </p>
                     )}
                   </div>
-                  <div className="w-full sm:w-64">
+                  <div className="w-full sm:w-64 print:hidden">
                     <Select value={selectedAvaliacao} onValueChange={setSelectedAvaliacao}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione o ciclo..." />

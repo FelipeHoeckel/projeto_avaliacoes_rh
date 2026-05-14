@@ -37,6 +37,7 @@ import {
   ChevronsUpDown,
   X,
   Grip,
+  Printer,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -250,19 +251,26 @@ const CustomScatterShape = (props: any) => {
       style={{ opacity: isFaded ? 0.3 : 1 }}
     >
       <circle
-        r={isHighlighted ? 18 : 14}
+        r={14}
         fill="hsl(var(--background))"
         stroke={color}
-        strokeWidth={isHighlighted ? 3 : 2}
+        strokeWidth={2}
         className="transition-all duration-300"
+      />
+      <circle
+        r={isHighlighted ? 18 : 0}
+        fill={color}
+        fillOpacity={0.2}
+        stroke="none"
+        className="transition-all duration-300 pointer-events-none"
       />
       <text
         x={0}
         y={0}
-        dy={isHighlighted ? 5 : 4}
+        dy={4}
         textAnchor="middle"
         fill={color}
-        fontSize={isHighlighted ? 12 : 10}
+        fontSize={10}
         fontWeight="bold"
         className="transition-all duration-300 pointer-events-none select-none"
       >
@@ -804,17 +812,44 @@ export default function PDC() {
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
+      <style>{`
+        @media print {
+          @page { size: landscape; margin: 10mm; }
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: white !important; }
+          .print\\:hidden { display: none !important; }
+          nav, header, aside, [data-sidebar="sidebar"] { display: none !important; }
+          main { padding: 0 !important; margin: 0 !important; }
+          .overflow-y-auto { overflow: visible !important; max-height: none !important; }
+          .shadow-sm { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+          .bg-card { background-color: white !important; }
+          .text-card-foreground { color: black !important; }
+          .h-\\[450px\\], .h-\\[480px\\], .h-\\[400px\\] { height: auto !important; min-height: 400px !important; }
+          .recharts-wrapper { width: 100% !important; height: auto !important; }
+        }
+      `}</style>
       <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-foreground">
-          Plano de Desenvolvimento Coletivo
-        </h2>
-        <p className="text-muted-foreground">
-          Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
-        </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            Plano de Desenvolvimento Coletivo
+          </h2>
+          <p className="text-muted-foreground">
+            Acompanhamento dinâmico de Rankings, Performance e Potencial da Equipe.
+          </p>
+        </div>
+        {isFilterValid && hasCompletedEvals && (
+          <Button
+            onClick={() => window.print()}
+            variant="outline"
+            className="print:hidden shrink-0"
+          >
+            <Printer className="w-4 h-4 mr-2" />
+            Exportar PDF
+          </Button>
+        )}
       </div>
 
-      <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
+      <div className="flex flex-col gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border print:hidden">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Avaliador */}
           <div className="space-y-1.5">
@@ -1352,8 +1387,8 @@ export default function PDC() {
                                 stroke={m.color}
                                 fill={m.color}
                                 fillOpacity={isHighlighted ? 0.5 : isFaded ? 0.02 : 0.15}
-                                strokeOpacity={isFaded ? 0.1 : 1}
-                                strokeWidth={isHighlighted ? 3 : 2}
+                                strokeOpacity={isHighlighted ? 1 : isFaded ? 0.1 : 0.8}
+                                strokeWidth={2}
                                 isAnimationActive={false}
                                 style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
                                 onMouseEnter={() => {
