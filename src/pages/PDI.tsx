@@ -332,6 +332,18 @@ export default function PDI() {
         })
       }
 
+      if (dateRange?.from) {
+        const periodoStr = dateRange.to
+          ? `${format(dateRange.from, 'dd/MM/yyyy')} a ${format(dateRange.to, 'dd/MM/yyyy')}`
+          : format(dateRange.from, 'dd/MM/yyyy')
+
+        infoArr.push({
+          label: 'Filtros',
+          value: periodoStr,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+        })
+      }
+
       const initials = colabNome.substring(0, 2).toUpperCase()
       const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="#fde8e8"/><text x="30" y="38" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#ea5543">${initials}</text></svg>`
 
@@ -954,115 +966,109 @@ export default function PDI() {
         <div className="print:hidden space-y-6">
           <div className="grid grid-cols-1 xl:grid-cols-10 gap-6 mb-6">
             {colabDetails && (
-              <Card className="overflow-hidden h-full flex flex-col xl:col-span-4 shadow-sm">
-                <CardContent className="p-6 flex flex-col h-full justify-center">
-                  <div className="flex items-center gap-4 mb-6">
-                    <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
-                      <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
-                        {colabNome.substring(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col items-start text-left">
-                      <h3 className="text-lg font-bold text-foreground mb-1 leading-tight line-clamp-2">
-                        {colabNome}
-                      </h3>
-                      <Badge
-                        variant={colabDetails.colab?.eh_gestor ? 'default' : 'secondary'}
-                        className="text-[10px] px-1.5 py-0"
-                      >
-                        {colabDetails.colab?.eh_gestor ? 'Gestor' : 'Colaborador'}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4 pt-4 border-t w-full">
-                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
-                      <CalendarIcon className="w-5 h-5 text-primary/60 shrink-0" />
-                      <div className="flex flex-col text-left">
-                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
-                          Data de Contrato
-                        </span>
-                        <span className="text-sm font-medium text-foreground">
-                          {formatDate(colabDetails.contrato?.data_contratacao)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
-                      <Building className="w-5 h-5 text-primary/60 shrink-0" />
-                      <div className="flex flex-col overflow-hidden text-left">
-                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
-                          Setor
-                        </span>
-                        <span
-                          className="text-sm font-medium text-foreground truncate"
-                          title={setorNome}
+              <div className="xl:col-span-4 flex flex-col gap-2">
+                <Card className="overflow-hidden flex-1 flex flex-col shadow-sm">
+                  <CardContent className="p-6 flex flex-col h-full justify-center">
+                    <div className="flex items-center gap-4 mb-6">
+                      <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
+                        <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
+                          {colabNome.substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col items-start text-left">
+                        <h3 className="text-lg font-bold text-foreground mb-1 leading-tight line-clamp-2">
+                          {colabNome}
+                        </h3>
+                        <Badge
+                          variant={colabDetails.colab?.eh_gestor ? 'default' : 'secondary'}
+                          className="text-[10px] px-1.5 py-0"
                         >
-                          {setorNome}
-                        </span>
-                        {colabDetails.setor?.data_ingresso && (
-                          <span className="text-xs text-muted-foreground mt-0.5">
-                            Ingresso: {formatDate(colabDetails.setor.data_ingresso)}
-                          </span>
-                        )}
+                          {colabDetails.colab?.eh_gestor ? 'Gestor' : 'Colaborador'}
+                        </Badge>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
-                      <Briefcase className="w-5 h-5 text-primary/60 shrink-0" />
-                      <div className="flex flex-col overflow-hidden text-left">
-                        <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
-                          Cargo
-                        </span>
-                        <span
-                          className="text-sm font-medium text-foreground truncate"
-                          title={cargoNome}
-                        >
-                          {cargoNome}
-                        </span>
-                        {colabDetails.cargo?.data_ingresso && (
-                          <span className="text-xs text-muted-foreground mt-0.5">
-                            Ingresso: {formatDate(colabDetails.cargo.data_ingresso)}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4 pt-4 border-t w-full">
+                      <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg sm:col-span-2 xl:col-span-1">
+                        <CalendarIcon className="w-5 h-5 text-primary/60 shrink-0" />
+                        <div className="flex flex-col text-left">
+                          <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                            Data de Contrato
                           </span>
-                        )}
+                          <span className="text-sm font-medium text-foreground">
+                            {formatDate(colabDetails.contrato?.data_contratacao)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    {selectedAvaliador !== 'all' && (
-                      <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
-                        <User className="w-5 h-5 text-primary shrink-0" />
+                      <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                        <Building className="w-5 h-5 text-primary/60 shrink-0" />
                         <div className="flex flex-col overflow-hidden text-left">
-                          <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
-                            Avaliador Filtrado
+                          <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                            Setor
                           </span>
                           <span
-                            className="text-sm font-bold text-foreground truncate"
-                            title={evaluators.find((e) => e.id === selectedAvaliador)?.nome || ''}
+                            className="text-sm font-medium text-foreground truncate"
+                            title={setorNome}
                           >
-                            {evaluators.find((e) => e.id === selectedAvaliador)?.nome || '-'}
+                            {setorNome}
                           </span>
+                          {colabDetails.setor?.data_ingresso && (
+                            <span className="text-xs text-muted-foreground mt-0.5">
+                              Ingresso: {formatDate(colabDetails.setor.data_ingresso)}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    )}
 
-                    {dateRange?.from && (
-                      <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
-                        <CalendarIcon className="w-5 h-5 text-primary shrink-0" />
+                      <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-lg">
+                        <Briefcase className="w-5 h-5 text-primary/60 shrink-0" />
                         <div className="flex flex-col overflow-hidden text-left">
-                          <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
-                            Período Filtrado
+                          <span className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">
+                            Cargo
                           </span>
-                          <span className="text-sm font-bold text-foreground truncate">
-                            {dateRange.to
-                              ? `${format(dateRange.from, 'dd/MM/yy')} - ${format(dateRange.to, 'dd/MM/yy')}`
-                              : format(dateRange.from, 'dd/MM/yy')}
+                          <span
+                            className="text-sm font-medium text-foreground truncate"
+                            title={cargoNome}
+                          >
+                            {cargoNome}
                           </span>
+                          {colabDetails.cargo?.data_ingresso && (
+                            <span className="text-xs text-muted-foreground mt-0.5">
+                              Ingresso: {formatDate(colabDetails.cargo.data_ingresso)}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    )}
+
+                      {selectedAvaliador !== 'all' && (
+                        <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
+                          <User className="w-5 h-5 text-primary shrink-0" />
+                          <div className="flex flex-col overflow-hidden text-left">
+                            <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
+                              Avaliador Filtrado
+                            </span>
+                            <span
+                              className="text-sm font-bold text-foreground truncate"
+                              title={evaluators.find((e) => e.id === selectedAvaliador)?.nome || ''}
+                            >
+                              {evaluators.find((e) => e.id === selectedAvaliador)?.nome || '-'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+                {dateRange?.from && (
+                  <div className="text-sm text-muted-foreground px-2 pb-2">
+                    Filtros:{' '}
+                    {dateRange.to
+                      ? `${format(dateRange.from, 'dd/MM/yyyy')} a ${format(dateRange.to, 'dd/MM/yyyy')}`
+                      : format(dateRange.from, 'dd/MM/yyyy')}
                   </div>
-                </CardContent>
-              </Card>
+                )}
+              </div>
             )}
 
             <div className="flex flex-col gap-4 h-full xl:col-span-6">
