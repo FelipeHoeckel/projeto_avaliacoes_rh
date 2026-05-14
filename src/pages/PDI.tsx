@@ -404,6 +404,7 @@ export default function PDI() {
   const [allAvaliacoes, setAllAvaliacoes] = useState<any[]>([])
   const [allRespostas, setAllRespostas] = useState<any[]>([])
   const [selectedAvaliador, setSelectedAvaliador] = useState<string>('all')
+  const [selectedCiclo, setSelectedCiclo] = useState<string>('all')
 
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('')
   const [loading, setLoading] = useState(false)
@@ -430,12 +431,14 @@ export default function PDI() {
       setAllAvaliacoes([])
       setAllRespostas([])
       setSelectedAvaliador('all')
+      setSelectedCiclo('all')
       setSelectedAvaliacao('')
       return
     }
 
     setLoading(true)
     setSelectedAvaliador('all')
+    setSelectedCiclo('all')
 
     const fetchData = async () => {
       try {
@@ -523,9 +526,19 @@ export default function PDI() {
 
   const filteredAvaliacoes = useMemo(() => {
     return allAvaliacoes.filter(
-      (av) => selectedAvaliador === 'all' || av.gestor_id === selectedAvaliador,
+      (av) =>
+        (selectedAvaliador === 'all' || av.gestor_id === selectedAvaliador) &&
+        (selectedCiclo === 'all' || av.ciclo === selectedCiclo),
     )
-  }, [allAvaliacoes, selectedAvaliador])
+  }, [allAvaliacoes, selectedAvaliador, selectedCiclo])
+
+  const ciclosUnicos = useMemo(() => {
+    const map = new Set<string>()
+    allAvaliacoes.forEach((av) => {
+      if (av.ciclo) map.add(av.ciclo)
+    })
+    return Array.from(map).sort()
+  }, [allAvaliacoes])
 
   const filteredConcluidas = useMemo(() => {
     return filteredAvaliacoes.filter((av) => av.status === 'Concluído')
@@ -826,22 +839,37 @@ export default function PDI() {
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto print:hidden">
           {selectedColab && (
-            <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
-              <SelectTrigger className="w-full sm:w-52">
-                <SelectValue placeholder="Todos Avaliadores" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos Avaliadores</SelectItem>
-                {evaluators.map((ev) => (
-                  <SelectItem key={ev.id} value={ev.id}>
-                    {ev.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <>
+              <Select value={selectedCiclo} onValueChange={setSelectedCiclo}>
+                <SelectTrigger className="w-full sm:w-48">
+                  <SelectValue placeholder="Todos os Ciclos" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os Ciclos</SelectItem>
+                  {ciclosUnicos.map((ciclo) => (
+                    <SelectItem key={ciclo} value={ciclo}>
+                      {ciclo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
+                <SelectTrigger className="w-full sm:w-48">
+                  <SelectValue placeholder="Todos Avaliadores" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos Avaliadores</SelectItem>
+                  {evaluators.map((ev) => (
+                    <SelectItem key={ev.id} value={ev.id}>
+                      {ev.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
           )}
           <Select value={selectedColab} onValueChange={setSelectedColab}>
-            <SelectTrigger className="w-full sm:w-72">
+            <SelectTrigger className="w-full sm:w-64">
               <SelectValue placeholder="Selecione um colaborador..." />
             </SelectTrigger>
             <SelectContent>
@@ -969,6 +997,23 @@ export default function PDI() {
                             title={evaluators.find((e) => e.id === selectedAvaliador)?.nome || ''}
                           >
                             {evaluators.find((e) => e.id === selectedAvaliador)?.nome || '-'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedCiclo !== 'all' && (
+                      <div className="flex items-center gap-3 bg-primary/5 p-3 rounded-lg sm:col-span-2 xl:col-span-1 border border-primary/20">
+                        <Target className="w-5 h-5 text-primary shrink-0" />
+                        <div className="flex flex-col overflow-hidden text-left">
+                          <span className="text-[11px] text-primary uppercase font-bold tracking-wider">
+                            Ciclo Filtrado
+                          </span>
+                          <span
+                            className="text-sm font-bold text-foreground truncate"
+                            title={selectedCiclo}
+                          >
+                            {selectedCiclo}
                           </span>
                         </div>
                       </div>
