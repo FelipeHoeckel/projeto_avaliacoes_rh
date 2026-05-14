@@ -1,5 +1,10 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import PdfPrinter from 'npm:pdfmake'
+import PdfPrinterModule from 'npm:pdfmake'
+
+const PdfPrinter =
+  typeof PdfPrinterModule === 'function'
+    ? PdfPrinterModule
+    : (PdfPrinterModule as any).default || (PdfPrinterModule as any).PdfPrinter
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -157,7 +162,7 @@ Deno.serve(async (req: Request) => {
     })
   } catch (error: any) {
     console.error('PDF Generation Error:', error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error.message || 'Falha ao gerar relatório.' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
