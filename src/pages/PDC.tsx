@@ -301,6 +301,12 @@ const RankingList = ({
     return data.reduce((acc, item) => acc + item[dataKey], 0) / data.length
   }, [data, dataKey])
 
+  const getColor = (val: number) => {
+    if (val >= 6) return '#22c55e'
+    if (val >= 4) return '#eab308'
+    return '#ef4444'
+  }
+
   return (
     <Card className="flex flex-col h-[480px] shadow-sm">
       <CardHeader className="pb-3 shrink-0">
@@ -331,14 +337,14 @@ const RankingList = ({
                     className="h-full rounded-full transition-all duration-500 opacity-75"
                     style={{
                       width: `${(average / 10) * 100}%`,
-                      backgroundColor: colorClass,
+                      backgroundColor: getColor(average),
                     }}
                   />
                 </div>
               </div>
               <div
                 className="font-bold text-sm tabular-nums w-8 text-right opacity-80"
-                style={{ color: colorClass }}
+                style={{ color: getColor(average) }}
               >
                 {average.toFixed(1)}
               </div>
@@ -352,53 +358,56 @@ const RankingList = ({
               Nenhum colaborador encontrado
             </div>
           ) : (
-            filtered.map((item, idx) => (
-              <div
-                key={item.id}
-                className={cn(
-                  'flex items-center gap-3 p-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors hover:bg-muted/50',
-                  highlightedColab === item.id ? 'bg-muted ring-1 ring-border shadow-sm' : '',
-                  highlightedColab !== null && highlightedColab !== item.id
-                    ? 'opacity-40 grayscale'
-                    : 'opacity-100',
-                )}
-                onMouseEnter={() => setHighlightedColab(item.id)}
-                onMouseLeave={() => setHighlightedColab(null)}
-                onClick={() => toggleColaborador(item.id)}
-              >
-                <div className="w-5 text-right font-bold text-muted-foreground text-xs">
-                  {idx + 1}º
-                </div>
-                <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
-                  <AvatarFallback
-                    className="text-[10px] bg-background font-bold"
-                    style={{ color: item.color }}
-                  >
-                    {item.nome.substring(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 overflow-hidden">
-                  <div className="text-sm font-medium truncate select-none" title={item.nome}>
-                    {item.nome}
-                  </div>
-                  <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${(item[dataKey] / 10) * 100}%`,
-                        backgroundColor: colorClass,
-                      }}
-                    />
-                  </div>
-                </div>
+            filtered.map((item, idx) => {
+              const itemValue = item[dataKey]
+              return (
                 <div
-                  className="font-bold text-sm tabular-nums w-8 text-right"
-                  style={{ color: colorClass }}
+                  key={item.id}
+                  className={cn(
+                    'flex items-center gap-3 p-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors hover:bg-muted/50',
+                    highlightedColab === item.id ? 'bg-muted ring-1 ring-border shadow-sm' : '',
+                    highlightedColab !== null && highlightedColab !== item.id
+                      ? 'opacity-40 grayscale'
+                      : 'opacity-100',
+                  )}
+                  onMouseEnter={() => setHighlightedColab(item.id)}
+                  onMouseLeave={() => setHighlightedColab(null)}
+                  onClick={() => toggleColaborador(item.id)}
                 >
-                  {item[dataKey].toFixed(1)}
+                  <div className="w-5 text-right font-bold text-muted-foreground text-xs">
+                    {idx + 1}º
+                  </div>
+                  <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
+                    <AvatarFallback
+                      className="text-[10px] bg-background font-bold"
+                      style={{ color: item.color }}
+                    >
+                      {item.nome.substring(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 overflow-hidden">
+                    <div className="text-sm font-medium truncate select-none" title={item.nome}>
+                      {item.nome}
+                    </div>
+                    <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${(itemValue / 10) * 100}%`,
+                          backgroundColor: getColor(itemValue),
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div
+                    className="font-bold text-sm tabular-nums w-8 text-right"
+                    style={{ color: getColor(itemValue) }}
+                  >
+                    {itemValue.toFixed(1)}
+                  </div>
                 </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </CardContent>
