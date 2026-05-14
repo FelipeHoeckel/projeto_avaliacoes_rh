@@ -19,7 +19,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
   Users,
@@ -27,7 +26,6 @@ import {
   Target,
   UsersRound,
   Settings,
-  Search,
   LogOut,
   User,
   HeartPulse,
@@ -164,15 +162,6 @@ export default function Layout() {
             </div>
 
             <div className="flex items-center gap-3 sm:gap-4">
-              <div className="relative hidden md:block w-64 mr-2">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Buscar no sistema..."
-                  className="pl-8 bg-muted/50 focus-visible:ring-[#ea5543]"
-                />
-              </div>
-
               <NotificacoesPanel />
 
               <DropdownMenu>
