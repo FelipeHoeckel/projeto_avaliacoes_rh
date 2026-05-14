@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -325,6 +325,68 @@ const RankingList = ({
   )
 }
 
+const RadarTooltipPortal = ({
+  radarHoveredColab,
+  teamData,
+}: {
+  radarHoveredColab: string | null
+  teamData: any
+}) => {
+  const tooltipRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (tooltipRef.current && radarHoveredColab) {
+        tooltipRef.current.style.left = `${e.clientX + 15}px`
+        tooltipRef.current.style.top = `${e.clientY + 15}px`
+      }
+    }
+    window.addEventListener('mousemove', handleMouseMove)
+    return () => window.removeEventListener('mousemove', handleMouseMove)
+  }, [radarHoveredColab])
+
+  if (!radarHoveredColab) return null
+
+  const activeColab = teamData.members.find((m: any) => m.id === radarHoveredColab)
+  if (!activeColab) return null
+
+  return (
+    <div
+      ref={tooltipRef}
+      className="fixed pointer-events-none z-[100] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 text-foreground border rounded-lg shadow-xl p-3 text-sm flex flex-col gap-2 min-w-[200px] animate-in fade-in duration-100"
+      style={{ left: '-9999px', top: '-9999px' }}
+    >
+      <div className="flex items-center gap-2 mb-1">
+        <Avatar className="h-8 w-8 border-2" style={{ borderColor: activeColab.color }}>
+          <AvatarFallback
+            className="text-[10px] bg-background font-bold"
+            style={{ color: activeColab.color }}
+          >
+            {activeColab.nome.substring(0, 2).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <div className="font-semibold leading-tight">{activeColab.nome}</div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+        <div className="text-muted-foreground">Performance:</div>
+        <div className="font-medium text-right" style={{ color: '#3b82f6' }}>
+          {activeColab.performance.toFixed(1)}
+        </div>
+
+        <div className="text-muted-foreground">Potencial:</div>
+        <div className="font-medium text-right" style={{ color: '#10b981' }}>
+          {activeColab.potencial.toFixed(1)}
+        </div>
+
+        <div className="text-muted-foreground">Média Geral:</div>
+        <div className="font-medium text-right" style={{ color: '#8b5cf6' }}>
+          {activeColab.mediaGeral.toFixed(1)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function PDC() {
   const { user } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
@@ -337,6 +399,7 @@ export default function PDC() {
   const [rawAvaliacoes, setRawAvaliacoes] = useState<any[]>([])
   const [openAvaliador, setOpenAvaliador] = useState(false)
   const [highlightedColab, setHighlightedColab] = useState<string | null>(null)
+  const [radarHoveredColab, setRadarHoveredColab] = useState<string | null>(null)
 
   useEffect(() => {
     async function loadInitialData() {
@@ -592,6 +655,7 @@ export default function PDC() {
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
+      <RadarTooltipPortal radarHoveredColab={radarHoveredColab} teamData={teamData} />
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-foreground">
           Plano de Desenvolvimento Coletivo
@@ -1053,8 +1117,14 @@ export default function PDC() {
                               strokeOpacity={isFaded ? 0.1 : 1}
                               strokeWidth={isHighlighted ? 3 : 2}
                               style={{ cursor: 'pointer', transition: 'all 0.3s ease' }}
-                              onMouseEnter={() => setHighlightedColab(m.id)}
-                              onMouseLeave={() => setHighlightedColab(null)}
+                              onMouseEnter={() => {
+                                setHighlightedColab(m.id)
+                                setRadarHoveredColab(m.id)
+                              }}
+                              onMouseLeave={() => {
+                                setHighlightedColab(null)
+                                setRadarHoveredColab(null)
+                              }}
                               onClick={() => toggleColaborador(m.id)}
                             />
                           )
@@ -1064,7 +1134,10 @@ export default function PDC() {
                             <CustomRadarLegend
                               members={teamData.members}
                               highlightedColab={highlightedColab}
-                              setHighlightedColab={setHighlightedColab}
+                              setHighlightedColab={(id: string | null) => {
+                                setHighlightedColab(id)
+                                setRadarHoveredColab(id)
+                              }}
                               toggleColaborador={toggleColaborador}
                             />
                           }
