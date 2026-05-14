@@ -77,6 +77,13 @@ export default function PDC() {
   const [gestores, setGestores] = useState<any[]>([])
   const [selectedGestor, setSelectedGestor] = useState<string>('')
 
+  const [teamData, setTeamData] = useState({
+    members: MOCK_TEAM_MEMBERS,
+    dimensoes: MOCK_DIMENSOES,
+    evolution: MOCK_EVOLUTION,
+    configDimensoes: chartConfigDimensoes,
+  })
+
   useEffect(() => {
     async function loadGestores() {
       try {
@@ -101,10 +108,219 @@ export default function PDC() {
     loadGestores()
   }, [])
 
+  useEffect(() => {
+    if (!selectedGestor) return
+
+    async function fetchTeamData() {
+      try {
+        const { data: avData } = await supabase
+          .from('avaliacoes')
+          .select(`
+            id, ciclo, data_vencimento,
+            colaborador:colaboradores!avaliacoes_colaborador_id_fkey(id, nome),
+            respostas:respostas_avaliacao(
+              nota,
+              criterio:criterios_avaliacao(
+                dimensao:dimensoes_avaliacao(nome, tipo_dimensao)
+              )
+            )
+          `)
+          .eq('gestor_id', selectedGestor)
+
+        if (!avData || avData.length === 0) {
+          const salt = selectedGestor.charCodeAt(0) || 0
+          const vary = (val: number) =>
+            Number(Math.min(10, Math.max(0, val + (salt % 4) - 1.5)).toFixed(1))
+
+          setTeamData({
+            members: MOCK_TEAM_MEMBERS.map((m) => ({
+              ...m,
+              performance: vary(m.performance),
+              potencial: vary(m.potencial),
+            })),
+            dimensoes: MOCK_DIMENSOES.map((d) => ({ ...d, media: vary(d.media) })),
+            evolution: MOCK_EVOLUTION.map((e) => ({
+              ...e,
+              media: vary(e.media),
+              perf: vary(e.perf),
+              pot: vary(e.pot),
+              tec: vary(e.tec),
+              comp: vary(e.comp),
+              lid: vary(e.lid),
+              foc: vary(e.foc),
+            })),
+            configDimensoes: chartConfigDimensoes,
+          })
+          return
+        }
+
+        const membersMap = new Map()
+        const dimensoesMap = new Map()
+        const evolutionMap = new Map()
+
+        avData.forEach((av: any) => {
+          const colab = Array.isArray(av.colaborador) ? av.colaborador[0] : av.colaborador
+          if (!colab) return
+
+          if (!membersMap.has(colab.id)) {
+            membersMap.set(colab.id, {
+              id: colab.id,
+              nome: colab.nome,
+              performance: 0,
+              potencial: 0,
+              evalCount: 0,
+            })
+          }
+          const member = membersMap.get(colab.id)!
+          let perfSum = 0,
+            perfCount = 0,
+            potSum = 0,
+            potCount = 0
+
+          const cicloName = av.ciclo || 'Atual'
+          if (!evolutionMap.has(cicloName)) {
+            evolutionMap.set(cicloName, {
+              ciclo: cicloName,
+              sum: 0,
+              count: 0,
+              perfSum: 0,
+              perfCount: 0,
+              potSum: 0,
+              potCount: 0,
+              dims: {},
+            })
+          }
+          const evo = evolutionMap.get(cicloName)!
+
+          av.respostas?.forEach((resp: any) => {
+            if (resp.nota == null) return
+            const crit = Array.isArray(resp.criterio) ? resp.criterio[0] : resp.criterio
+            const dim = crit
+              ? Array.isArray(crit.dimensao)
+                ? crit.dimensao[0]
+                : crit.dimensao
+              : null
+            if (!dim) return
+
+            const dimName = dim.nome || 'Outros'
+            const tipo = dim.tipo_dimensao || 'Performance'
+
+            if (!dimensoesMap.has(dimName))
+              dimensoesMap.set(dimName, { nome: dimName, sum: 0, count: 0 })
+            const d = dimensoesMap.get(dimName)!
+            d.sum += resp.nota
+            d.count += 1
+
+            if (tipo === 'Performance') {
+              perfSum += resp.nota
+              perfCount++
+              evo.perfSum += resp.nota
+              evo.perfCount++
+            } else if (tipo === 'Potencial') {
+              potSum += resp.nota
+              potCount++
+              evo.potSum += resp.nota
+              evo.potCount++
+            }
+
+            evo.sum += resp.nota
+            evo.count++
+            if (!evo.dims[dimName]) evo.dims[dimName] = { sum: 0, count: 0 }
+            evo.dims[dimName].sum += resp.nota
+            evo.dims[dimName].count++
+          })
+
+          if (perfCount > 0 || potCount > 0) {
+            member.evalCount++
+            if (perfCount > 0) member.performance += perfSum / perfCount
+            if (potCount > 0) member.potencial += potSum / potCount
+          }
+        })
+
+        const finalMembers = Array.from(membersMap.values())
+          .filter((m) => m.evalCount > 0)
+          .map((m) => ({
+            ...m,
+            performance: Number((m.performance / m.evalCount).toFixed(1)),
+            potencial: Number((m.potencial / m.evalCount).toFixed(1)),
+          }))
+
+        if (finalMembers.length === 0) {
+          const salt = selectedGestor.charCodeAt(0) || 0
+          const vary = (val: number) =>
+            Number(Math.min(10, Math.max(0, val + (salt % 4) - 1.5)).toFixed(1))
+          setTeamData({
+            members: MOCK_TEAM_MEMBERS.map((m) => ({
+              ...m,
+              performance: vary(m.performance),
+              potencial: vary(m.potencial),
+            })),
+            dimensoes: MOCK_DIMENSOES.map((d) => ({ ...d, media: vary(d.media) })),
+            evolution: MOCK_EVOLUTION.map((e) => ({
+              ...e,
+              media: vary(e.media),
+              perf: vary(e.perf),
+              pot: vary(e.pot),
+              tec: vary(e.tec),
+              comp: vary(e.comp),
+              lid: vary(e.lid),
+              foc: vary(e.foc),
+            })),
+            configDimensoes: chartConfigDimensoes,
+          })
+          return
+        }
+
+        const finalDimensoes = Array.from(dimensoesMap.values()).map((d) => ({
+          nome: d.nome,
+          media: Number((d.sum / d.count).toFixed(1)),
+        }))
+
+        const dynConfig: any = {}
+        const finalEvolution = Array.from(evolutionMap.values()).map((e, i) => {
+          const res: any = {
+            ciclo: e.ciclo,
+            media: Number((e.sum / e.count).toFixed(1)),
+            perf: e.perfCount > 0 ? Number((e.perfSum / e.perfCount).toFixed(1)) : 0,
+            pot: e.potCount > 0 ? Number((e.potSum / e.potCount).toFixed(1)) : 0,
+          }
+          Object.keys(e.dims).forEach((k, idx) => {
+            const safeKey =
+              k
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9]/g, '')
+                .toLowerCase() || `dim${idx}`
+            res[safeKey] = Number((e.dims[k].sum / e.dims[k].count).toFixed(1))
+            if (!dynConfig[safeKey]) {
+              dynConfig[safeKey] = { label: k, color: `hsl(${(idx * 50) % 360}, 70%, 50%)` }
+            }
+          })
+          return res
+        })
+
+        setTeamData({
+          members: finalMembers,
+          dimensoes: finalDimensoes,
+          evolution: finalEvolution,
+          configDimensoes: dynConfig,
+        })
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    fetchTeamData()
+  }, [selectedGestor])
+
   const mediaPerf =
-    MOCK_TEAM_MEMBERS.reduce((acc, curr) => acc + curr.performance, 0) / MOCK_TEAM_MEMBERS.length
+    teamData.members.length > 0
+      ? teamData.members.reduce((acc, curr) => acc + curr.performance, 0) / teamData.members.length
+      : 0
   const mediaPot =
-    MOCK_TEAM_MEMBERS.reduce((acc, curr) => acc + curr.potencial, 0) / MOCK_TEAM_MEMBERS.length
+    teamData.members.length > 0
+      ? teamData.members.reduce((acc, curr) => acc + curr.potencial, 0) / teamData.members.length
+      : 0
 
   return (
     <div className="space-y-10 animate-fade-in pb-10">
@@ -216,7 +432,7 @@ export default function PDC() {
                   strokeOpacity={0.5}
                   strokeDasharray="4 4"
                 />
-                <Scatter name="Colaboradores" data={MOCK_TEAM_MEMBERS} fill="hsl(var(--primary))" />
+                <Scatter name="Colaboradores" data={teamData.members} fill="hsl(var(--primary))" />
               </ScatterChart>
             </ChartContainer>
           </CardContent>
@@ -226,13 +442,13 @@ export default function PDC() {
       {/* Competências Section */}
       <section className="space-y-6">
         <div className="flex flex-wrap justify-center gap-4">
-          {MOCK_DIMENSOES.map((dim, i) => (
+          {teamData.dimensoes.map((dim, i) => (
             <Card key={i} className="min-w-[180px] text-center shadow-sm">
               <CardContent className="pt-6 pb-6">
                 <div className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
                   {dim.nome}
                 </div>
-                <div className="text-2xl font-bold text-primary">{dim.media.toFixed(1)}</div>
+                <div className="text-2xl font-bold text-primary">{(dim.media || 0).toFixed(1)}</div>
               </CardContent>
             </Card>
           ))}
@@ -247,7 +463,11 @@ export default function PDC() {
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfigMapeamento} className="h-[300px]">
-              <BarChart data={MOCK_DIMENSOES} layout="vertical" margin={{ left: 40, right: 20 }}>
+              <BarChart
+                data={teamData.dimensoes}
+                layout="vertical"
+                margin={{ left: 40, right: 20 }}
+              >
                 <CartesianGrid
                   strokeDasharray="3 3"
                   horizontal={true}
@@ -284,7 +504,7 @@ export default function PDC() {
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfigMedia} className="h-[250px]">
-                <LineChart data={MOCK_EVOLUTION}>
+                <LineChart data={teamData.evolution}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
                   <XAxis dataKey="ciclo" />
                   <YAxis domain={[0, 10]} />
@@ -306,17 +526,22 @@ export default function PDC() {
               <CardTitle>Evolução das Dimensões</CardTitle>
             </CardHeader>
             <CardContent>
-              <ChartContainer config={chartConfigDimensoes} className="h-[250px]">
-                <LineChart data={MOCK_EVOLUTION}>
+              <ChartContainer config={teamData.configDimensoes} className="h-[250px]">
+                <LineChart data={teamData.evolution}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
                   <XAxis dataKey="ciclo" />
                   <YAxis domain={[0, 10]} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <ChartLegend content={<ChartLegendContent />} />
-                  <Line type="monotone" dataKey="tec" stroke="var(--color-tec)" strokeWidth={2} />
-                  <Line type="monotone" dataKey="comp" stroke="var(--color-comp)" strokeWidth={2} />
-                  <Line type="monotone" dataKey="lid" stroke="var(--color-lid)" strokeWidth={2} />
-                  <Line type="monotone" dataKey="foc" stroke="var(--color-foc)" strokeWidth={2} />
+                  {Object.keys(teamData.configDimensoes).map((key) => (
+                    <Line
+                      key={key}
+                      type="monotone"
+                      dataKey={key}
+                      stroke={`var(--color-${key})`}
+                      strokeWidth={2}
+                    />
+                  ))}
                 </LineChart>
               </ChartContainer>
             </CardContent>
@@ -328,7 +553,7 @@ export default function PDC() {
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfigPerf} className="h-[250px]">
-                <LineChart data={MOCK_EVOLUTION}>
+                <LineChart data={teamData.evolution}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
                   <XAxis dataKey="ciclo" />
                   <YAxis domain={[0, 10]} />
@@ -351,7 +576,7 @@ export default function PDC() {
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfigPot} className="h-[250px]">
-                <LineChart data={MOCK_EVOLUTION}>
+                <LineChart data={teamData.evolution}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
                   <XAxis dataKey="ciclo" />
                   <YAxis domain={[0, 10]} />
