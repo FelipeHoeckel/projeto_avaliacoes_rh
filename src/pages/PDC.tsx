@@ -55,8 +55,13 @@ import {
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown, X } from 'lucide-react'
 
-const chartConfigPerfPot = {
+const chartConfigMediaGeral = {
+  media: { label: 'Média', color: 'hsl(var(--primary))' },
+}
+const chartConfigPerf = {
   perf: { label: 'Performance', color: '#3b82f6' },
+}
+const chartConfigPot = {
   pot: { label: 'Potencial', color: '#8b5cf6' },
 }
 const chartConfigDimensoes = {
@@ -217,14 +222,15 @@ export default function PDC() {
           potCount = 0
 
         const dateObj = new Date(av.data_vencimento || av.created_at || '2099-01-01')
+        const day = String(dateObj.getUTCDate()).padStart(2, '0')
         const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0')
         const year = dateObj.getUTCFullYear()
-        const monthYear = `${month}/${year}`
+        const dateKey = `${day}/${month}/${year}`
 
-        if (!evolutionMap.has(monthYear)) {
-          evolutionMap.set(monthYear, {
-            periodo: monthYear,
-            timestamp: new Date(year, dateObj.getUTCMonth(), 1).getTime(),
+        if (!evolutionMap.has(dateKey)) {
+          evolutionMap.set(dateKey, {
+            periodo: dateKey,
+            timestamp: new Date(year, dateObj.getUTCMonth(), dateObj.getUTCDate()).getTime(),
             sum: 0,
             count: 0,
             perfSum: 0,
@@ -234,7 +240,7 @@ export default function PDC() {
             dims: {},
           })
         }
-        const evo = evolutionMap.get(monthYear)!
+        const evo = evolutionMap.get(dateKey)!
 
         av.respostas?.forEach((resp: any) => {
           if (resp.nota == null) return
@@ -911,11 +917,11 @@ export default function PDC() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <Card>
                     <CardHeader>
-                      <CardTitle>Evolução de Performance e Potencial</CardTitle>
-                      <CardDescription>Média da equipe por período (Mês/Ano)</CardDescription>
+                      <CardTitle>Média Geral</CardTitle>
+                      <CardDescription>Média geral da equipe por período (Diário)</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <ChartContainer config={chartConfigPerfPot} className="h-[300px]">
+                      <ChartContainer config={chartConfigMediaGeral} className="h-[300px]">
                         <LineChart data={teamData.evolution}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
                           <XAxis dataKey="periodo" />
@@ -924,17 +930,9 @@ export default function PDC() {
                           <ChartLegend content={<ChartLegendContent />} />
                           <Line
                             type="monotone"
-                            dataKey="perf"
-                            name="Performance"
-                            stroke="var(--color-perf)"
-                            strokeWidth={3}
-                            dot={{ r: 4 }}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="pot"
-                            name="Potencial"
-                            stroke="var(--color-pot)"
+                            dataKey="media"
+                            name="Média Geral"
+                            stroke="var(--color-media)"
                             strokeWidth={3}
                             dot={{ r: 4 }}
                           />
@@ -945,8 +943,10 @@ export default function PDC() {
 
                   <Card>
                     <CardHeader>
-                      <CardTitle>Evolução das Competências</CardTitle>
-                      <CardDescription>Média por dimensão ao longo do tempo</CardDescription>
+                      <CardTitle>Média por Dimensões</CardTitle>
+                      <CardDescription>
+                        Média por dimensão ao longo do tempo (Diário)
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <ChartContainer config={teamData.configDimensoes} className="h-[300px]">
@@ -965,6 +965,62 @@ export default function PDC() {
                               strokeWidth={2}
                             />
                           ))}
+                        </LineChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Média de Performance</CardTitle>
+                      <CardDescription>
+                        Média de performance da equipe por período (Diário)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer config={chartConfigPerf} className="h-[300px]">
+                        <LineChart data={teamData.evolution}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
+                          <XAxis dataKey="periodo" />
+                          <YAxis domain={[0, 10]} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <ChartLegend content={<ChartLegendContent />} />
+                          <Line
+                            type="monotone"
+                            dataKey="perf"
+                            name="Performance"
+                            stroke="var(--color-perf)"
+                            strokeWidth={3}
+                            dot={{ r: 4 }}
+                          />
+                        </LineChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Média de Potencial</CardTitle>
+                      <CardDescription>
+                        Média de potencial da equipe por período (Diário)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer config={chartConfigPot} className="h-[300px]">
+                        <LineChart data={teamData.evolution}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.5} />
+                          <XAxis dataKey="periodo" />
+                          <YAxis domain={[0, 10]} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <ChartLegend content={<ChartLegendContent />} />
+                          <Line
+                            type="monotone"
+                            dataKey="pot"
+                            name="Potencial"
+                            stroke="var(--color-pot)"
+                            strokeWidth={3}
+                            dot={{ r: 4 }}
+                          />
                         </LineChart>
                       </ChartContainer>
                     </CardContent>
