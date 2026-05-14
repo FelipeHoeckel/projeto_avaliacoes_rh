@@ -278,14 +278,16 @@ export default function PDI() {
       )
 
       if (!response.ok) {
-        throw new Error('Falha ao gerar o PDF.')
+        const errData = await response.json().catch(() => ({}))
+        throw new Error(errData.error || 'Falha ao gerar o PDF.')
       }
 
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `PDI_${colabNome.replace(/\s+/g, '_')}.pdf`
+      const dateStr = new Date().toISOString().split('T')[0]
+      a.download = `Relatorio_PDI_${colabNome.replace(/\s+/g, '_')}_${dateStr}.pdf`
       document.body.appendChild(a)
       a.click()
       window.URL.revokeObjectURL(url)
