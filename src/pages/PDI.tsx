@@ -10,8 +10,19 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
-import { Loader2, Target, BookOpen } from 'lucide-react'
+import {
+  Loader2,
+  Target,
+  BookOpen,
+  User,
+  Briefcase,
+  Building,
+  Calendar,
+  Star,
+  ShieldAlert,
+} from 'lucide-react'
 import {
   Radar,
   RadarChart,
@@ -91,12 +102,25 @@ const NINE_BOXES = [
   { x1: 6.66, x2: 10, y1: 6.66, y2: 10, fill: '#bbf7d0', color: '#166534', label: 'Talento' },
 ]
 
+const formatDate = (dateStr?: string | null) => {
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  if (!dateStr.includes('T')) {
+    d.setMinutes(d.getMinutes() + d.getTimezoneOffset())
+  }
+  return d.toLocaleDateString('pt-BR')
+}
+
 export default function PDI() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [selectedColab, setSelectedColab] = useState<string>('')
-  const [avaliacoes, setAvaliacoes] = useState<any[]>([])
+
+  const [colabDetails, setColabDetails] = useState<any>(null)
+  const [allAvaliacoes, setAllAvaliacoes] = useState<any[]>([])
+  const [allRespostas, setAllRespostas] = useState<any[]>([])
+  const [selectedAvaliador, setSelectedAvaliador] = useState<string>('all')
+
   const [selectedAvaliacao, setSelectedAvaliacao] = useState<string>('')
-  const [respostas, setRespostas] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedDimension, setSelectedDimension] = useState<string | null>('Total Geral')
 
@@ -117,58 +141,143 @@ export default function PDI() {
 
   useEffect(() => {
     if (!selectedColab) {
-      setAvaliacoes([])
-      setRespostas([])
+      setColabDetails(null)
+      setAllAvaliacoes([])
+      setAllRespostas([])
+      setSelectedAvaliador('all')
       setSelectedAvaliacao('')
       return
     }
+
     setLoading(true)
-    supabase
-      .from('avaliacoes')
-      .select('*')
-      .eq('colaborador_id', selectedColab)
-      .eq('status', 'Concluído')
-      .then(({ data: avs }) => {
-        if (avs && avs.length > 0) {
-          avs.sort((a, b) => {
-            const getMs = (dateStr: string) => {
-              const d = new Date(dateStr)
-              if (dateStr && !dateStr.includes('T')) {
-                d.setMinutes(d.getMinutes() + d.getTimezoneOffset())
-              }
-              return d.getTime()
-            }
-            return (
-              getMs(a.data_vencimento || a.created_at) - getMs(b.data_vencimento || b.created_at)
-            )
-          })
-          setAvaliacoes(avs)
-          setSelectedAvaliacao(avs[avs.length - 1].id)
-          const avIds = avs.map((a) => a.id)
+    setSelectedAvaliador('all')
+
+    const fetchData = async () => {
+      try {
+        const [
+          { data: colab },
+          { data: setor },
+          { data: cargo },
+          { data: contrato },
+          { data: avs },
+        ] = await Promise.all([
+          supabase.from('colaboradores').select('*').eq('id', selectedColab).single(),
           supabase
+            .from('historico_setores')
+            .select(
+              'data_ingresso, setores(nome, gestor_id, gestor:colaboradores!setores_gestor_id_fkey(nome))',
+            )
+            .eq('colaborador_id', selectedColab)
+            .eq('status', 'Ativo')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('historico_cargos')
+            .select('data_ingresso, descritivos_funcao(nome, cbo)')
+            .eq('colaborador_id', selectedColab)
+            .eq('status', 'Ativo')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('historico_contratos')
+            .select('data_contratacao')
+            .eq('colaborador_id', selectedColab)
+            .eq('status', 'Ativo')
+            .order('data_contratacao', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('avaliacoes')
+            .select(`
+            *,
+            gestor:colaboradores!avaliacoes_gestor_id_fkey(nome)
+          `)
+            .eq('colaborador_id', selectedColab),
+        ])
+
+        setColabDetails({ colab, setor, cargo, contrato })
+
+        const avaliacoes = avs || []
+        avaliacoes.sort((a, b) => {
+          const getMs = (dateStr: string) => {
+            const d = new Date(dateStr)
+            if (dateStr && !dateStr.includes('T')) {
+              d.setMinutes(d.getMinutes() + d.getTimezoneOffset())
+            }
+            return d.getTime()
+          }
+          return getMs(a.data_vencimento || a.created_at) - getMs(b.data_vencimento || b.created_at)
+        })
+        setAllAvaliacoes(avaliacoes)
+
+        const concluidasIds = avaliacoes.filter((a) => a.status === 'Concluído').map((a) => a.id)
+
+        if (concluidasIds.length > 0) {
+          const { data: resps } = await supabase
             .from('respostas_avaliacao')
             .select(`
             id, avaliacao_id, nota, observacao,
             criterios_avaliacao ( id, titulo, dimensoes_avaliacao ( id, nome, peso, tipo_dimensao ) )
           `)
-            .in('avaliacao_id', avIds)
-            .then(({ data: resps }) => {
-              if (resps) setRespostas(resps)
-              setLoading(false)
-            })
+            .in('avaliacao_id', concluidasIds)
+          setAllRespostas(resps || [])
         } else {
-          setAvaliacoes([])
-          setRespostas([])
-          setSelectedAvaliacao('')
-          setLoading(false)
+          setAllRespostas([])
         }
-      })
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
   }, [selectedColab])
 
+  const filteredAvaliacoes = useMemo(() => {
+    return allAvaliacoes.filter(
+      (av) => selectedAvaliador === 'all' || av.gestor_id === selectedAvaliador,
+    )
+  }, [allAvaliacoes, selectedAvaliador])
+
+  const filteredConcluidas = useMemo(() => {
+    return filteredAvaliacoes.filter((av) => av.status === 'Concluído')
+  }, [filteredAvaliacoes])
+
+  const filteredRespostas = useMemo(() => {
+    const concluidasIds = filteredConcluidas.map((a) => a.id)
+    return allRespostas.filter((r) => concluidasIds.includes(r.avaliacao_id))
+  }, [allRespostas, filteredConcluidas])
+
+  const evaluators = useMemo(() => {
+    const map = new Map()
+    allAvaliacoes.forEach((av) => {
+      if (av.gestor_id) {
+        const g = Array.isArray(av.gestor) ? av.gestor[0] : av.gestor
+        if (g && g.nome) {
+          map.set(av.gestor_id, g.nome)
+        }
+      }
+    })
+    return Array.from(map.entries()).map(([id, nome]) => ({ id, nome }))
+  }, [allAvaliacoes])
+
+  useEffect(() => {
+    if (filteredConcluidas.length > 0) {
+      if (!filteredConcluidas.find((a) => a.id === selectedAvaliacao)) {
+        setSelectedAvaliacao(filteredConcluidas[filteredConcluidas.length - 1].id)
+      }
+    } else {
+      setSelectedAvaliacao('')
+    }
+  }, [filteredConcluidas, selectedAvaliacao])
+
   const processedData = useMemo(() => {
-    if (!avaliacoes.length || !respostas.length) return null
-    const data = avaliacoes.map((av) => {
-      const avResps = respostas.filter((r) => r.avaliacao_id === av.id && r.nota !== null)
+    if (!filteredConcluidas.length || !filteredRespostas.length) return []
+    const data = filteredConcluidas.map((av) => {
+      const avResps = filteredRespostas.filter((r) => r.avaliacao_id === av.id && r.nota !== null)
       const dimMap = new Map<
         string,
         { nome: string; tipo: string; peso: number; sum: number; count: number }
@@ -269,10 +378,32 @@ export default function PDI() {
     })
 
     return data.sort((a, b) => a.dataMs - b.dataMs)
-  }, [avaliacoes, respostas])
+  }, [filteredConcluidas, filteredRespostas])
+
+  const stats = useMemo(() => {
+    const concluidas = filteredAvaliacoes.filter((av) => av.status === 'Concluído').length
+    const pendentes = filteredAvaliacoes.filter((av) => av.status === 'Pendente').length
+    const today = new Date().toISOString().split('T')[0]
+    const atrasadas = filteredAvaliacoes.filter(
+      (av) => av.status === 'Pendente' && av.data_limite && av.data_limite < today,
+    ).length
+
+    let sumPerf = 0
+    if (processedData && processedData.length > 0) {
+      processedData.forEach((d) => {
+        sumPerf += d.performance
+      })
+      const mediaGeral = (sumPerf / processedData.length).toFixed(1)
+      return { concluidas, pendentes, atrasadas, mediaGeral }
+    }
+
+    return { concluidas, pendentes, atrasadas, mediaGeral: '0.0' }
+  }, [filteredAvaliacoes, processedData])
+
   const currentEvalData =
     processedData?.find((d) => d.id === selectedAvaliacao) ||
     processedData?.[processedData.length - 1]
+
   const nineBoxData = currentEvalData
     ? [
         {
@@ -285,6 +416,19 @@ export default function PDI() {
         },
       ]
     : []
+
+  const colabNome = colabDetails?.colab?.nome || 'Colaborador'
+  const setorObj = Array.isArray(colabDetails?.setor?.setores)
+    ? colabDetails?.setor?.setores[0]
+    : colabDetails?.setor?.setores
+  const gestorObj = Array.isArray(setorObj?.gestor) ? setorObj?.gestor[0] : setorObj?.gestor
+  const avaliadorResp = gestorObj?.nome || 'Não definido'
+  const setorNome = setorObj?.nome || '-'
+  const cargoObj = Array.isArray(colabDetails?.cargo?.descritivos_funcao)
+    ? colabDetails?.cargo?.descritivos_funcao[0]
+    : colabDetails?.cargo?.descritivos_funcao
+  const cargoNome = cargoObj?.nome || '-'
+  const cargoCbo = cargoObj?.cbo || ''
 
   const CustomScatterTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -307,7 +451,7 @@ export default function PDI() {
     return null
   }
 
-  const CustomLineTooltip = ({ active, payload, label }: any) => {
+  const CustomLineTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload
       return (
@@ -330,7 +474,7 @@ export default function PDI() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Plano de Desenvolvimento Individual
@@ -339,9 +483,24 @@ export default function PDI() {
             Acompanhe as metas e evolução de carreira dos colaboradores.
           </p>
         </div>
-        <div className="w-full sm:w-72">
+        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+          {evaluators.length > 0 && selectedColab && (
+            <Select value={selectedAvaliador} onValueChange={setSelectedAvaliador}>
+              <SelectTrigger className="w-full sm:w-52">
+                <SelectValue placeholder="Todos Avaliadores" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos Avaliadores</SelectItem>
+                {evaluators.map((ev) => (
+                  <SelectItem key={ev.id} value={ev.id}>
+                    {ev.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Select value={selectedColab} onValueChange={setSelectedColab}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full sm:w-72">
               <SelectValue placeholder="Selecione um colaborador..." />
             </SelectTrigger>
             <SelectContent>
@@ -364,338 +523,463 @@ export default function PDI() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      ) : processedData && processedData.length > 0 ? (
-        <Tabs defaultValue="ultima" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="ultima">Última Avaliação</TabsTrigger>
-            <TabsTrigger value="evolucao">Evolução Histórica</TabsTrigger>
-          </TabsList>
+      ) : (
+        <>
+          {colabDetails && (
+            <Card className="mb-6 overflow-hidden">
+              <CardContent className="p-0">
+                <div className="bg-gradient-to-r from-primary/10 to-transparent p-6 border-b border-border/50">
+                  <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
+                    <Avatar className="h-20 w-20 border-2 border-primary/20 shadow-sm">
+                      <AvatarFallback className="text-2xl font-bold bg-background text-primary">
+                        {colabNome.substring(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
 
-          <TabsContent value="ultima" className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <h3 className="text-lg font-medium">Análise da Avaliação</h3>
-                {currentEvalData && (
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Avaliação:{' '}
-                    <span className="font-medium text-foreground">{currentEvalData.labelX}</span>
-                  </p>
-                )}
-              </div>
-              <div className="w-full sm:w-64">
-                <Select value={selectedAvaliacao} onValueChange={setSelectedAvaliacao}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione o ciclo..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {processedData.map((av) => (
-                      <SelectItem key={av.id} value={av.id}>
-                        {av.labelX}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Matriz Nine-Box</CardTitle>
-                  <CardDescription>Potencial vs Performance</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ChartContainer
-                    config={{ colab: { label: 'Colaborador', color: 'hsl(var(--chart-1))' } }}
-                    className="h-[400px] w-full"
-                  >
-                    <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
-                      <XAxis
-                        type="number"
-                        dataKey="x"
-                        name="Performance"
-                        domain={[0, 10]}
-                        ticks={[0, 3.33, 6.66, 10]}
-                        label={{
-                          value: 'Performance',
-                          position: 'insideBottom',
-                          offset: -20,
-                          fill: 'hsl(var(--muted-foreground))',
-                          fontSize: 12,
-                        }}
-                      />
-                      <YAxis
-                        type="number"
-                        dataKey="y"
-                        name="Potencial"
-                        domain={[0, 10]}
-                        ticks={[0, 3.33, 6.66, 10]}
-                        label={{
-                          value: 'Potencial',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -10,
-                          fill: 'hsl(var(--muted-foreground))',
-                          fontSize: 12,
-                        }}
-                      />
-                      <CartesianGrid />
-                      {NINE_BOXES.map((box, i) => (
-                        <ReferenceArea
-                          key={i}
-                          x1={box.x1}
-                          x2={box.x2}
-                          y1={box.y1}
-                          y2={box.y2}
-                          fill={box.fill}
-                          strokeOpacity={0}
-                          label={{
-                            value: box.label,
-                            position: 'inside',
-                            fill: box.color,
-                            fontSize: 12,
-                            fontWeight: 500,
-                            opacity: 0.7,
-                          }}
-                        />
-                      ))}
-                      <RechartsTooltip
-                        content={<CustomScatterTooltip />}
-                        cursor={{ strokeDasharray: '3 3' }}
-                      />
-                      <Scatter name="Colaborador" data={nineBoxData} fill="var(--color-colab)">
-                        {nineBoxData.map((_, i) => (
-                          <Cell key={`cell-${i}`} fill="var(--color-colab)" />
-                        ))}
-                      </Scatter>
-                    </ScatterChart>
-                  </ChartContainer>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Mapeamento de Competências</CardTitle>
-                  <CardDescription>Média das notas por dimensão</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ChartContainer
-                    config={{ nota: { label: 'Nota Média', color: 'hsl(var(--chart-1))' } }}
-                    className="h-[400px] w-full"
-                  >
-                    <RadarChart
-                      cx="50%"
-                      cy="50%"
-                      outerRadius="70%"
-                      data={currentEvalData?.radarData}
-                    >
-                      <PolarGrid />
-                      <PolarAngleAxis
-                        dataKey="subject"
-                        textAnchor="middle"
-                        tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                      />
-                      <PolarRadiusAxis angle={30} domain={[0, 10]} />
-                      <Radar
-                        name="Nota"
-                        dataKey="nota"
-                        stroke="var(--color-nota)"
-                        fill="var(--color-nota)"
-                        fillOpacity={0.4}
-                      />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                    </RadarChart>
-                  </ChartContainer>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Detalhamento de Notas</CardTitle>
-                <CardDescription>
-                  Selecione uma dimensão no gráfico para filtrar as notas detalhadas e
-                  justificativas
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  {currentEvalData?.respostasDetalhadas?.length > 0 ? (
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                      <div className="lg:col-span-1 border rounded-lg p-4 bg-muted/20">
-                        <ChartContainer
-                          config={{ nota: { label: 'Média', color: 'hsl(var(--primary))' } }}
-                          className="h-[400px] w-full"
-                        >
-                          <BarChart
-                            data={currentEvalData.mediasDimensoes}
-                            layout="vertical"
-                            margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
-                          >
-                            <CartesianGrid
-                              strokeDasharray="3 3"
-                              horizontal={true}
-                              vertical={false}
-                            />
-                            <XAxis type="number" domain={[0, 10]} hide />
-                            <YAxis
-                              dataKey="dimensao"
-                              type="category"
-                              axisLine={false}
-                              tickLine={false}
-                              tick={{ fontSize: 11 }}
-                              width={120}
-                            />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar
-                              dataKey="nota"
-                              radius={[0, 4, 4, 0]}
-                              barSize={20}
-                              onClick={(data) => {
-                                if (data && data.dimensao) {
-                                  setSelectedDimension(data.dimensao)
-                                }
-                              }}
-                            >
-                              {currentEvalData.mediasDimensoes.map((entry: any, index: number) => (
-                                <Cell
-                                  key={`cell-${index}`}
-                                  cursor="pointer"
-                                  fill={
-                                    selectedDimension === entry.dimensao
-                                      ? 'var(--color-nota)'
-                                      : 'hsl(var(--primary) / 0.3)'
-                                  }
-                                />
-                              ))}
-                            </Bar>
-                          </BarChart>
-                        </ChartContainer>
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-6 w-full">
+                      <div>
+                        <h3 className="text-lg font-bold text-foreground mb-2 flex items-center gap-2">
+                          <User className="w-4 h-4 text-primary" />
+                          {colabNome}
+                        </h3>
+                        <div className="space-y-1.5 text-sm text-muted-foreground">
+                          <p className="flex items-center gap-2">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            Gestor:{' '}
+                            <span className="font-medium text-foreground">
+                              {colabDetails.colab?.eh_gestor ? 'Sim' : 'Não'}
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Star className="w-3.5 h-3.5 text-yellow-500" />
+                            Avaliador Resp.:{' '}
+                            <span className="font-medium text-foreground">{avaliadorResp}</span>
+                          </p>
+                        </div>
                       </div>
-                      <div className="lg:col-span-2 space-y-4 h-[400px] overflow-y-auto pr-2">
-                        {currentEvalData.respostasDetalhadas
-                          .filter((resp: any) =>
-                            !selectedDimension || selectedDimension === 'Total Geral'
-                              ? true
-                              : resp.dimensao === selectedDimension,
-                          )
-                          .map((resp: any, idx: number) => (
-                            <div
-                              key={idx}
-                              className="bg-card border rounded-lg p-4 shadow-sm flex flex-col gap-2"
-                            >
-                              <div className="flex justify-between items-start gap-4">
-                                <div>
-                                  <Badge variant="outline" className="mb-1">
-                                    {resp.dimensao}
-                                  </Badge>
-                                  <h4 className="font-medium text-foreground">{resp.criterio}</h4>
-                                </div>
-                                <div className="flex flex-col items-center justify-center shrink-0">
-                                  <span className="text-xs text-muted-foreground uppercase font-medium">
-                                    Nota
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      'text-lg font-bold w-10 h-10 flex items-center justify-center rounded-full mt-1',
-                                      resp.nota <= 3
-                                        ? 'bg-[#ea5543] text-white border-transparent'
-                                        : resp.nota <= 6
-                                          ? 'bg-[#ffc107] text-black border-transparent'
-                                          : 'bg-[#2ecc71] text-white border-transparent',
-                                    )}
-                                  >
-                                    {resp.nota}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="bg-muted/30 p-3 rounded-md mt-1">
-                                <p className="text-sm text-muted-foreground">
-                                  <span className="font-semibold text-foreground/80">
-                                    Justificativa:
-                                  </span>{' '}
-                                  {resp.observacao}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
+
+                      <div className="space-y-1.5 text-sm text-muted-foreground mt-1 md:mt-0">
+                        <div className="flex items-start gap-2">
+                          <Building className="w-3.5 h-3.5 mt-0.5" />
+                          <div className="flex flex-col">
+                            <span>
+                              Setor:{' '}
+                              <span className="font-medium text-foreground">{setorNome}</span>
+                            </span>
+                            <span className="text-xs mt-0.5">
+                              Desde: {formatDate(colabDetails.setor?.data_ingresso)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 text-sm text-muted-foreground mt-1 md:mt-0">
+                        <div className="flex items-start gap-2">
+                          <Briefcase className="w-3.5 h-3.5 mt-0.5" />
+                          <div className="flex flex-col">
+                            <span>
+                              Cargo:{' '}
+                              <span className="font-medium text-foreground">
+                                {cargoNome} {cargoCbo ? `(CBO: ${cargoCbo})` : ''}
+                              </span>
+                            </span>
+                            <span className="text-xs mt-0.5">
+                              Desde: {formatDate(colabDetails.cargo?.data_ingresso)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="flex items-center gap-2 mt-2!">
+                          <Calendar className="w-3.5 h-3.5" />
+                          <span>
+                            Contrato desde:{' '}
+                            <span className="font-medium text-foreground">
+                              {formatDate(colabDetails.contrato?.data_contratacao)}
+                            </span>
+                          </span>
+                        </p>
                       </div>
                     </div>
-                  ) : (
-                    <div className="flex items-center justify-center py-10 text-muted-foreground">
-                      <p>Nenhuma nota detalhada encontrada para esta avaliação.</p>
-                    </div>
-                  )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          )}
 
-          <TabsContent value="evolucao">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <Card>
-              <CardHeader>
-                <CardTitle>Histórico de Desempenho</CardTitle>
-                <CardDescription>Evolução das notas ao longo das avaliações</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChartContainer
-                  config={{
-                    performance: { label: 'Performance', color: '#ea5543' },
-                    potencial: { label: 'Potencial', color: '#16a34a' },
-                  }}
-                  className="h-[400px] w-full"
-                >
-                  <LineChart
-                    data={processedData}
-                    margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="labelX"
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 12 }}
-                    />
-                    <YAxis
-                      domain={[0, 10]}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 12 }}
-                    />
-                    <RechartsTooltip
-                      content={<CustomLineTooltip />}
-                      cursor={{ strokeDasharray: '3 3' }}
-                    />
-                    <ChartLegend content={<ChartLegendContent />} verticalAlign="top" height={36} />
-                    <Line
-                      type="monotone"
-                      dataKey="performance"
-                      name="Performance"
-                      stroke="var(--color-performance)"
-                      strokeWidth={3}
-                      dot={{ r: 6, strokeWidth: 2 }}
-                      activeDot={{ r: 8 }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="potencial"
-                      name="Potencial"
-                      stroke="var(--color-potencial)"
-                      strokeWidth={3}
-                      dot={{ r: 6, strokeWidth: 2 }}
-                      activeDot={{ r: 8 }}
-                    />
-                  </LineChart>
-                </ChartContainer>
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  PDIs Ativos (Concluídas)
+                </p>
+                <p className="text-3xl font-bold text-foreground">{stats.concluidas}</p>
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <BookOpen className="h-12 w-12 mb-4 opacity-50" />
-          <p>Este colaborador ainda não possui avaliações concluídas.</p>
-        </div>
+            <Card>
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Pendentes</p>
+                <p className="text-3xl font-bold text-foreground">{stats.pendentes}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-muted-foreground mb-1">PDIs Atrasados</p>
+                <p className="text-3xl font-bold text-[#ea5543]">{stats.atrasadas}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  Média Geral (Concluídas)
+                </p>
+                <p className="text-3xl font-bold text-primary">{stats.mediaGeral}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {processedData && processedData.length > 0 ? (
+            <Tabs defaultValue="ultima" className="space-y-6">
+              <TabsList>
+                <TabsTrigger value="ultima">Última Avaliação</TabsTrigger>
+                <TabsTrigger value="evolucao">Evolução Histórica</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="ultima" className="space-y-6">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div>
+                    <h3 className="text-lg font-medium">Análise da Avaliação</h3>
+                    {currentEvalData && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Avaliação:{' '}
+                        <span className="font-medium text-foreground">
+                          {currentEvalData.labelX}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                  <div className="w-full sm:w-64">
+                    <Select value={selectedAvaliacao} onValueChange={setSelectedAvaliacao}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o ciclo..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {processedData.map((av) => (
+                          <SelectItem key={av.id} value={av.id}>
+                            {av.labelX}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Matriz Nine-Box</CardTitle>
+                      <CardDescription>Potencial vs Performance</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer
+                        config={{ colab: { label: 'Colaborador', color: 'hsl(var(--chart-1))' } }}
+                        className="h-[400px] w-full"
+                      >
+                        <ScatterChart margin={{ top: 20, right: 20, bottom: 30, left: 30 }}>
+                          <XAxis
+                            type="number"
+                            dataKey="x"
+                            name="Performance"
+                            domain={[0, 10]}
+                            ticks={[0, 3.33, 6.66, 10]}
+                            label={{
+                              value: 'Performance',
+                              position: 'insideBottom',
+                              offset: -20,
+                              fill: 'hsl(var(--muted-foreground))',
+                              fontSize: 12,
+                            }}
+                          />
+                          <YAxis
+                            type="number"
+                            dataKey="y"
+                            name="Potencial"
+                            domain={[0, 10]}
+                            ticks={[0, 3.33, 6.66, 10]}
+                            label={{
+                              value: 'Potencial',
+                              angle: -90,
+                              position: 'insideLeft',
+                              offset: -10,
+                              fill: 'hsl(var(--muted-foreground))',
+                              fontSize: 12,
+                            }}
+                          />
+                          <CartesianGrid />
+                          {NINE_BOXES.map((box, i) => (
+                            <ReferenceArea
+                              key={i}
+                              x1={box.x1}
+                              x2={box.x2}
+                              y1={box.y1}
+                              y2={box.y2}
+                              fill={box.fill}
+                              strokeOpacity={0}
+                              label={{
+                                value: box.label,
+                                position: 'inside',
+                                fill: box.color,
+                                fontSize: 12,
+                                fontWeight: 500,
+                                opacity: 0.7,
+                              }}
+                            />
+                          ))}
+                          <RechartsTooltip
+                            content={<CustomScatterTooltip />}
+                            cursor={{ strokeDasharray: '3 3' }}
+                          />
+                          <Scatter name="Colaborador" data={nineBoxData} fill="var(--color-colab)">
+                            {nineBoxData.map((_, i) => (
+                              <Cell key={`cell-${i}`} fill="var(--color-colab)" />
+                            ))}
+                          </Scatter>
+                        </ScatterChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Mapeamento de Competências</CardTitle>
+                      <CardDescription>Média das notas por dimensão</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ChartContainer
+                        config={{ nota: { label: 'Nota Média', color: 'hsl(var(--chart-1))' } }}
+                        className="h-[400px] w-full"
+                      >
+                        <RadarChart
+                          cx="50%"
+                          cy="50%"
+                          outerRadius="70%"
+                          data={currentEvalData?.radarData}
+                        >
+                          <PolarGrid />
+                          <PolarAngleAxis
+                            dataKey="subject"
+                            textAnchor="middle"
+                            tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
+                          />
+                          <PolarRadiusAxis angle={30} domain={[0, 10]} />
+                          <Radar
+                            name="Nota"
+                            dataKey="nota"
+                            stroke="var(--color-nota)"
+                            fill="var(--color-nota)"
+                            fillOpacity={0.4}
+                          />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                        </RadarChart>
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Detalhamento de Notas</CardTitle>
+                    <CardDescription>
+                      Selecione uma dimensão no gráfico para filtrar as notas detalhadas e
+                      justificativas
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-6">
+                      {currentEvalData?.respostasDetalhadas?.length > 0 ? (
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                          <div className="lg:col-span-1 border rounded-lg p-4 bg-muted/20">
+                            <ChartContainer
+                              config={{ nota: { label: 'Média', color: 'hsl(var(--primary))' } }}
+                              className="h-[400px] w-full"
+                            >
+                              <BarChart
+                                data={currentEvalData.mediasDimensoes}
+                                layout="vertical"
+                                margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                              >
+                                <CartesianGrid
+                                  strokeDasharray="3 3"
+                                  horizontal={true}
+                                  vertical={false}
+                                />
+                                <XAxis type="number" domain={[0, 10]} hide />
+                                <YAxis
+                                  dataKey="dimensao"
+                                  type="category"
+                                  axisLine={false}
+                                  tickLine={false}
+                                  tick={{ fontSize: 11 }}
+                                  width={120}
+                                />
+                                <ChartTooltip content={<ChartTooltipContent />} />
+                                <Bar
+                                  dataKey="nota"
+                                  radius={[0, 4, 4, 0]}
+                                  barSize={20}
+                                  onClick={(data) => {
+                                    if (data && data.dimensao) {
+                                      setSelectedDimension(data.dimensao)
+                                    }
+                                  }}
+                                >
+                                  {currentEvalData.mediasDimensoes.map(
+                                    (entry: any, index: number) => (
+                                      <Cell
+                                        key={`cell-${index}`}
+                                        cursor="pointer"
+                                        fill={
+                                          selectedDimension === entry.dimensao
+                                            ? 'var(--color-nota)'
+                                            : 'hsl(var(--primary) / 0.3)'
+                                        }
+                                      />
+                                    ),
+                                  )}
+                                </Bar>
+                              </BarChart>
+                            </ChartContainer>
+                          </div>
+                          <div className="lg:col-span-2 space-y-4 h-[400px] overflow-y-auto pr-2">
+                            {currentEvalData.respostasDetalhadas
+                              .filter((resp: any) =>
+                                !selectedDimension || selectedDimension === 'Total Geral'
+                                  ? true
+                                  : resp.dimensao === selectedDimension,
+                              )
+                              .map((resp: any, idx: number) => (
+                                <div
+                                  key={idx}
+                                  className="bg-card border rounded-lg p-4 shadow-sm flex flex-col gap-2"
+                                >
+                                  <div className="flex justify-between items-start gap-4">
+                                    <div>
+                                      <Badge variant="outline" className="mb-1">
+                                        {resp.dimensao}
+                                      </Badge>
+                                      <h4 className="font-medium text-foreground">
+                                        {resp.criterio}
+                                      </h4>
+                                    </div>
+                                    <div className="flex flex-col items-center justify-center shrink-0">
+                                      <span className="text-xs text-muted-foreground uppercase font-medium">
+                                        Nota
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          'text-lg font-bold w-10 h-10 flex items-center justify-center rounded-full mt-1',
+                                          resp.nota <= 3
+                                            ? 'bg-[#ea5543] text-white border-transparent'
+                                            : resp.nota <= 6
+                                              ? 'bg-[#ffc107] text-black border-transparent'
+                                              : 'bg-[#2ecc71] text-white border-transparent',
+                                        )}
+                                      >
+                                        {resp.nota}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="bg-muted/30 p-3 rounded-md mt-1">
+                                    <p className="text-sm text-muted-foreground">
+                                      <span className="font-semibold text-foreground/80">
+                                        Justificativa:
+                                      </span>{' '}
+                                      {resp.observacao}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center py-10 text-muted-foreground">
+                          <p>Nenhuma nota detalhada encontrada para esta avaliação.</p>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="evolucao">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Histórico de Desempenho</CardTitle>
+                    <CardDescription>Evolução das notas ao longo das avaliações</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ChartContainer
+                      config={{
+                        performance: { label: 'Performance', color: '#ea5543' },
+                        potencial: { label: 'Potencial', color: '#16a34a' },
+                      }}
+                      className="h-[400px] w-full"
+                    >
+                      <LineChart
+                        data={processedData}
+                        margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis
+                          dataKey="labelX"
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fontSize: 12 }}
+                        />
+                        <YAxis
+                          domain={[0, 10]}
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fontSize: 12 }}
+                        />
+                        <RechartsTooltip
+                          content={<CustomLineTooltip />}
+                          cursor={{ strokeDasharray: '3 3' }}
+                        />
+                        <ChartLegend
+                          content={<ChartLegendContent />}
+                          verticalAlign="top"
+                          height={36}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="performance"
+                          name="Performance"
+                          stroke="var(--color-performance)"
+                          strokeWidth={3}
+                          dot={{ r: 6, strokeWidth: 2 }}
+                          activeDot={{ r: 8 }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="potencial"
+                          name="Potencial"
+                          stroke="var(--color-potencial)"
+                          strokeWidth={3}
+                          dot={{ r: 6, strokeWidth: 2 }}
+                          activeDot={{ r: 8 }}
+                        />
+                      </LineChart>
+                    </ChartContainer>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-card border rounded-xl">
+              <BookOpen className="h-12 w-12 mb-4 opacity-50" />
+              <p>O colaborador não possui avaliações concluídas para gerar o gráfico.</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
