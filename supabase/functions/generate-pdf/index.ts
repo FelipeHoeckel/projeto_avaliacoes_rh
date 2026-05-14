@@ -287,7 +287,7 @@ Deno.serve(async (req: Request) => {
       footer: function (currentPage: number, pageCount: number) {
         return {
           columns: [
-            { text: 'RH - Avaliações', style: { color: '#9ca3af', fontSize: 9 } },
+            { text: 'PDI Dicorpo', style: { color: '#9ca3af', fontSize: 9 } },
             {
               text: `Página ${currentPage} de ${pageCount}`,
               alignment: 'right',

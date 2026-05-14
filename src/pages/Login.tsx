@@ -49,9 +49,9 @@ export default function Login() {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#ea5543]/10">
             <Building2 className="h-6 w-6 text-[#ea5543]" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Acesso ao Sistema</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">PDI Dicorpo</h1>
           <p className="text-sm text-muted-foreground text-center">
-            Entre com suas credenciais para gerenciar as avaliações de RH
+            Entre com suas credenciais para acessar a plataforma
           </p>
         </div>
 

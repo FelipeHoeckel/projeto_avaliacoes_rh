@@ -125,13 +125,13 @@ Deno.serve(async (req: Request) => {
           <div style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
             <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
               <div style="background-color: #ea5543; padding: 20px; text-align: center;">
-                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">PDI Dicorpo</h1>
               </div>
               <div style="padding: 30px; color: #333333;">
                 <h2 style="color: #ea5543; margin-top: 0;">Convite de Acesso</h2>
                 <p style="font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
                   Olá <strong>${nome}</strong>,<br><br>
-                  Você foi convidado(a) para acessar a plataforma RH Avaliações.<br>
+                  Você foi convidado(a) para acessar a plataforma PDI Dicorpo.<br>
                   Clique no botão abaixo para aceitar o convite e criar a sua senha.
                 </p>
                 <div style="text-align: center;">
@@ -147,9 +147,9 @@ Deno.serve(async (req: Request) => {
 
         try {
           await transporter.sendMail({
-            from: `"RH - Avaliações" <${smtpConfig.email}>`,
+            from: `"PDI Dicorpo" <${smtpConfig.email}>`,
             to: email,
-            subject: 'Convite de Acesso - RH Avaliações',
+            subject: 'Convite de Acesso - PDI Dicorpo',
             html,
           })
         } catch (mailError: any) {
@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
           <div style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
             <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
               <div style="background-color: #ea5543; padding: 20px; text-align: center;">
-                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">PDI Dicorpo</h1>
               </div>
               <div style="padding: 30px; color: #333333;">
                 <h2 style="color: #ea5543; margin-top: 0;">Redefinição de Senha</h2>
@@ -298,9 +298,9 @@ Deno.serve(async (req: Request) => {
 
         try {
           await transporter.sendMail({
-            from: `"RH - Avaliações" <${smtpConfig.email}>`,
+            from: `"PDI Dicorpo" <${smtpConfig.email}>`,
             to: email,
-            subject: 'Redefinição de Senha - RH Avaliações',
+            subject: 'Redefinição de Senha - PDI Dicorpo',
             html,
           })
         } catch (mailError: any) {

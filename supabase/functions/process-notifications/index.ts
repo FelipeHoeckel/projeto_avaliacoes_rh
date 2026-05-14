@@ -19,7 +19,7 @@ const generateHtml = (titulo: string, mensagem: string) => `
 <body style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
   <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #f9c3ad; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
     <div style="background-color: #ea5543; padding: 20px; text-align: center;">
-      <h1 style="color: #ffffff; margin: 0; font-size: 24px;">RH Avaliações</h1>
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px;">PDI Dicorpo</h1>
     </div>
     <div style="padding: 30px; color: #333333;">
       <h2 style="color: #ea5543; margin-top: 0;">${titulo}</h2>
@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
         if (usuario.email && transporter && smtpEmail) {
           try {
             await transporter.sendMail({
-              from: `"RH - Avaliações" <${smtpEmail}>`,
+              from: `"PDI Dicorpo" <${smtpEmail}>`,
               to: usuario.email,
               subject: `Avaliação Pendente - ${colabNome}`,
               html: generateHtml(titulo, mensagem),
