@@ -26,7 +26,6 @@ import {
   CheckSquare,
   Target,
   UsersRound,
-  PieChart,
   Settings,
   Search,
   LogOut,
@@ -65,13 +64,6 @@ const allNavigation = [
     icon: UsersRound,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
     features: ['pdc'],
-  },
-  {
-    name: 'Relatórios',
-    href: '/relatorios',
-    icon: PieChart,
-    roles: ['Admin', 'Gestor', 'RH'],
-    features: ['relatorios'],
   },
   {
     name: 'Configurações',

@@ -14,7 +14,6 @@ import Cadastros from './pages/Cadastros'
 import Avaliacoes from './pages/Avaliacoes'
 import PDI from './pages/PDI'
 import PDC from './pages/PDC'
-import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
 import Notificacoes from './pages/Notificacoes'
 
@@ -131,17 +130,6 @@ const AppRoutes = () => {
               requiredFeatures={['pdc']}
             >
               <PDC />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/relatorios"
-          element={
-            <ProtectedRoute
-              allowedRoles={['Admin', 'Gestor', 'RH']}
-              requiredFeatures={['relatorios']}
-            >
-              <Relatorios />
             </ProtectedRoute>
           }
         />
