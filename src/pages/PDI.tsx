@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 import { DateRange } from 'react-day-picker'
 import {
   Loader2,
@@ -964,6 +965,7 @@ export default function PDI() {
                       selected={dateRange}
                       onSelect={setDateRange}
                       numberOfMonths={2}
+                      locale={ptBR}
                     />
                   </PopoverContent>
                 </Popover>
@@ -1063,30 +1065,6 @@ export default function PDI() {
                     </div>
                   </CardContent>
                 </Card>
-                {(dateRange?.from || selectedAvaliador !== 'all') && (
-                  <div className="text-sm text-muted-foreground px-2 pb-2 flex flex-col gap-1">
-                    <span className="font-semibold text-foreground/80">
-                      Filtros Ativos no Relatório:
-                    </span>
-                    {dateRange?.from && (
-                      <span className="flex items-center gap-1.5">
-                        <CalendarIcon className="w-3.5 h-3.5" />
-                        Período:{' '}
-                        {dateRange.to
-                          ? `${format(dateRange.from, 'dd/MM/yyyy')} a ${format(dateRange.to, 'dd/MM/yyyy')}`
-                          : format(dateRange.from, 'dd/MM/yyyy')}
-                      </span>
-                    )}
-                    {selectedAvaliador !== 'all' && (
-                      <span className="flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5" />
-                        Avaliador:{' '}
-                        {evaluators.find((e) => e.id === selectedAvaliador)?.nome ||
-                          selectedAvaliador}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             )}
 
