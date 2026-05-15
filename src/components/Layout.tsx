@@ -32,6 +32,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
 import { NotificacoesPanel } from '@/components/NotificacoesPanel'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 const allNavigation = [
   {
@@ -160,9 +161,16 @@ export default function Layout() {
                     variant="ghost"
                     className="relative h-8 rounded-full px-2 flex items-center gap-2 ml-1"
                   >
-                    <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center border text-muted-foreground shrink-0">
-                      <User className="h-4 w-4" />
-                    </div>
+                    <Avatar className="h-7 w-7 border">
+                      <AvatarImage
+                        src={profile?.avatar_url || ''}
+                        alt={profile?.nome || 'Usuário'}
+                        className="object-cover"
+                      />
+                      <AvatarFallback className="bg-muted text-muted-foreground text-xs">
+                        {profile?.nome?.charAt(0)?.toUpperCase() || <User className="h-4 w-4" />}
+                      </AvatarFallback>
+                    </Avatar>
                     <span className="text-sm font-medium hidden sm:block">
                       {profile?.nome?.split(' ')[0] || 'Usuário'}
                     </span>
