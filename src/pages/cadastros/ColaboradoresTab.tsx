@@ -403,6 +403,35 @@ export default function ColaboradoresTab() {
     setIsDialogOpen(true)
   }
 
+  const handleRemoveAvatar = async () => {
+    try {
+      setUploadingAvatar(true)
+      if (wizardData.avatar_url) {
+        const urlParts = wizardData.avatar_url.split('/avatars/')
+        if (urlParts.length === 2) {
+          const filePath = urlParts[1].split('?')[0]
+          await supabase.storage.from('avatars').remove([filePath])
+        }
+      }
+
+      if (wizardData.id) {
+        await supabase.from('colaboradores').update({ avatar_url: null }).eq('id', wizardData.id)
+        fetchData()
+      }
+
+      setWizardData((prev) => ({ ...prev, avatar_url: '' }))
+      toast({ title: 'Sucesso', description: 'Foto removida com sucesso.' })
+    } catch (error: any) {
+      toast({
+        title: 'Erro',
+        description: error.message || 'Falha ao remover a foto.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   const handleNextWizardStep = async () => {
     const errors: Record<string, string> = {}
     if (wizardStep === 1) {
@@ -505,6 +534,14 @@ export default function ColaboradoresTab() {
       const {
         data: { publicUrl },
       } = supabase.storage.from('avatars').getPublicUrl(filePath)
+
+      if (wizardData.id) {
+        await supabase
+          .from('colaboradores')
+          .update({ avatar_url: publicUrl })
+          .eq('id', wizardData.id)
+        fetchData()
+      }
 
       setWizardData((prev) => ({ ...prev, avatar_url: publicUrl }))
       toast({ title: 'Sucesso', description: 'Foto carregada com sucesso.' })
@@ -1279,7 +1316,7 @@ export default function ColaboradoresTab() {
                       </p>
                     </div>
 
-                    <div className="flex justify-center mb-6">
+                    <div className="flex flex-col items-center justify-center mb-6">
                       <div className="relative group rounded-full">
                         <Avatar className="w-24 h-24 border-2 border-border shadow-sm">
                           <AvatarImage
@@ -1324,6 +1361,19 @@ export default function ColaboradoresTab() {
                           disabled={isInactiveReadOnly || uploadingAvatar}
                         />
                       </div>
+                      {wizardData.avatar_url && !isInactiveReadOnly && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
+                          onClick={handleRemoveAvatar}
+                          disabled={uploadingAvatar}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                          Remover Foto
+                        </Button>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

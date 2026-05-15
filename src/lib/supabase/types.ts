@@ -1759,6 +1759,62 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION sync_avatar_to_colaboradores()
+//   CREATE OR REPLACE FUNCTION public.sync_avatar_to_colaboradores()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//     IF NEW.email IS NULL THEN
+//       RETURN NEW;
+//     END IF;
+//
+//     IF TG_OP = 'INSERT' THEN
+//       IF NEW.avatar_url IS NOT NULL THEN
+//         UPDATE public.colaboradores
+//         SET avatar_url = NEW.avatar_url
+//         WHERE email = NEW.email;
+//       END IF;
+//     ELSIF TG_OP = 'UPDATE' THEN
+//       IF NEW.avatar_url IS DISTINCT FROM OLD.avatar_url THEN
+//         UPDATE public.colaboradores
+//         SET avatar_url = NEW.avatar_url
+//         WHERE email = NEW.email;
+//       END IF;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
+// FUNCTION sync_avatar_to_usuarios()
+//   CREATE OR REPLACE FUNCTION public.sync_avatar_to_usuarios()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//     IF NEW.email IS NULL THEN
+//       RETURN NEW;
+//     END IF;
+//
+//     IF TG_OP = 'INSERT' THEN
+//       IF NEW.avatar_url IS NOT NULL THEN
+//         UPDATE public.usuarios
+//         SET avatar_url = NEW.avatar_url
+//         WHERE email = NEW.email;
+//       END IF;
+//     ELSIF TG_OP = 'UPDATE' THEN
+//       IF NEW.avatar_url IS DISTINCT FROM OLD.avatar_url THEN
+//         UPDATE public.usuarios
+//         SET avatar_url = NEW.avatar_url
+//         WHERE email = NEW.email;
+//       END IF;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_assign_gestor_to_setor_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_assign_gestor_to_setor_webhook()
 //    RETURNS trigger
@@ -2113,6 +2169,7 @@ export const Constants = {
 // Table: colaboradores
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_native_update_gestor_id_setor: CREATE TRIGGER trg_native_update_gestor_id_setor AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION native_update_gestor_id_setor()
+//   trg_sync_avatar_to_usuarios: CREATE TRIGGER trg_sync_avatar_to_usuarios AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION sync_avatar_to_usuarios()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: dimensoes_avaliacao
@@ -2133,6 +2190,8 @@ export const Constants = {
 //   trg_respostas_avaliacao_atualizacao: CREATE TRIGGER trg_respostas_avaliacao_atualizacao BEFORE UPDATE ON public.respostas_avaliacao FOR EACH ROW EXECUTE FUNCTION update_respostas_avaliacao_atualizacao()
 // Table: setores
 //   trg_audit_setores: CREATE TRIGGER trg_audit_setores AFTER INSERT OR DELETE OR UPDATE ON public.setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
+// Table: usuarios
+//   trg_sync_avatar_to_colaboradores: CREATE TRIGGER trg_sync_avatar_to_colaboradores AFTER INSERT OR UPDATE ON public.usuarios FOR EACH ROW EXECUTE FUNCTION sync_avatar_to_colaboradores()
 
 // --- INDEXES ---
 // Table: agendamentos_recorrentes
