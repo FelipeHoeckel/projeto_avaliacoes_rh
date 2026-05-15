@@ -708,6 +708,7 @@ export type Database = {
       permissoes_grupo: {
         Row: {
           created_at: string
+          editar: boolean
           funcionalidade: string
           grupo_id: string
           id: string
@@ -717,6 +718,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          editar?: boolean
           funcionalidade: string
           grupo_id: string
           id?: string
@@ -726,6 +728,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          editar?: boolean
           funcionalidade?: string
           grupo_id?: string
           id?: string
@@ -746,6 +749,7 @@ export type Database = {
       permissoes_usuario: {
         Row: {
           created_at: string
+          editar: boolean
           funcionalidade: string
           id: string
           nivel_acesso: string | null
@@ -756,6 +760,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          editar?: boolean
           funcionalidade: string
           id?: string
           nivel_acesso?: string | null
@@ -766,6 +771,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          editar?: boolean
           funcionalidade?: string
           id?: string
           nivel_acesso?: string | null
@@ -961,6 +967,7 @@ export type Database = {
       }
       upsert_permissao_avancada: {
         Args: {
+          p_editar?: boolean
           p_funcionalidade: string
           p_nivel_acesso?: string
           p_permissao: boolean
@@ -971,6 +978,7 @@ export type Database = {
       }
       upsert_permissao_grupo: {
         Args: {
+          p_editar?: boolean
           p_funcionalidade: string
           p_grupo_id: string
           p_nivel_acesso?: string
@@ -1285,6 +1293,7 @@ export const Constants = {
 //   nivel_acesso: character varying (nullable)
 //   usuarios_especificos: jsonb (nullable, default: '[]'::jsonb)
 //   created_at: timestamp with time zone (not null, default: now())
+//   editar: boolean (not null, default: false)
 // Table: permissoes_usuario
 //   id: uuid (not null, default: gen_random_uuid())
 //   usuario_id: uuid (not null)
@@ -1294,6 +1303,7 @@ export const Constants = {
 //   created_at: timestamp with time zone (not null, default: now())
 //   nivel_acesso: character varying (nullable)
 //   usuarios_especificos: jsonb (nullable, default: '[]'::jsonb)
+//   editar: boolean (not null, default: false)
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -2484,8 +2494,8 @@ export const Constants = {
 //   END;
 //   $function$
 //
-// FUNCTION upsert_permissao_avancada(uuid, character varying, boolean, character varying, jsonb)
-//   CREATE OR REPLACE FUNCTION public.upsert_permissao_avancada(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb)
+// FUNCTION upsert_permissao_avancada(uuid, character varying, boolean, character varying, jsonb, boolean)
+//   CREATE OR REPLACE FUNCTION public.upsert_permissao_avancada(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb, p_editar boolean DEFAULT false)
 //    RETURNS void
 //    LANGUAGE plpgsql
 //   AS $function$
@@ -2499,17 +2509,18 @@ export const Constants = {
 //           UPDATE public.permissoes_usuario
 //           SET permissao = p_permissao,
 //               nivel_acesso = p_nivel_acesso,
-//               usuarios_especificos = p_usuarios_especificos
+//               usuarios_especificos = p_usuarios_especificos,
+//               editar = p_editar
 //           WHERE id = v_id;
 //       ELSE
-//           INSERT INTO public.permissoes_usuario (usuario_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos)
-//           VALUES (p_usuario_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos);
+//           INSERT INTO public.permissoes_usuario (usuario_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos, editar)
+//           VALUES (p_usuario_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos, p_editar);
 //       END IF;
 //   END;
 //   $function$
 //
-// FUNCTION upsert_permissao_grupo(uuid, character varying, boolean, character varying, jsonb)
-//   CREATE OR REPLACE FUNCTION public.upsert_permissao_grupo(p_grupo_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb)
+// FUNCTION upsert_permissao_grupo(uuid, character varying, boolean, character varying, jsonb, boolean)
+//   CREATE OR REPLACE FUNCTION public.upsert_permissao_grupo(p_grupo_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb, p_editar boolean DEFAULT false)
 //    RETURNS void
 //    LANGUAGE plpgsql
 //   AS $function$
@@ -2523,11 +2534,12 @@ export const Constants = {
 //           UPDATE public.permissoes_grupo
 //           SET permissao = p_permissao,
 //               nivel_acesso = p_nivel_acesso,
-//               usuarios_especificos = p_usuarios_especificos
+//               usuarios_especificos = p_usuarios_especificos,
+//               editar = p_editar
 //           WHERE id = v_id;
 //       ELSE
-//           INSERT INTO public.permissoes_grupo (grupo_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos)
-//           VALUES (p_grupo_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos);
+//           INSERT INTO public.permissoes_grupo (grupo_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos, editar)
+//           VALUES (p_grupo_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos, p_editar);
 //       END IF;
 //   END;
 //   $function$
