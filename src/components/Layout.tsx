@@ -40,7 +40,7 @@ const allNavigation = [
     href: '/cadastros',
     icon: Users,
     roles: ['Admin', 'Gestor', 'RH'],
-    features: ['setores', 'colaboradores', 'descritivos'],
+    features: ['setores', 'colaboradores', 'descritivos', 'estrutura'],
   },
   {
     name: 'Avaliações',

@@ -2,6 +2,12 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 
+export interface PermissaoDetalhe {
+  permissao: boolean
+  nivel_acesso?: string
+  usuarios_especificos?: string[]
+}
+
 export interface UserProfile {
   id: string
   nome: string
@@ -9,6 +15,7 @@ export interface UserProfile {
   role: 'Admin' | 'Gestor' | 'RH' | 'Colaborador'
   status: boolean
   avatar_url?: string
+  grupo_id?: string
 }
 
 interface AuthContextType {
@@ -16,6 +23,7 @@ interface AuthContextType {
   session: Session | null
   profile: UserProfile | null
   permissions: Record<string, boolean>
+  permissionDetails: Record<string, PermissaoDetalhe>
   signUp: (email: string, password: string) => Promise<{ error: any }>
   signIn: (email: string, password: string) => Promise<{ error: any }>
   signOut: () => Promise<{ error: any }>
@@ -36,6 +44,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [permissions, setPermissions] = useState<Record<string, boolean>>({})
+  const [permissionDetails, setPermissionDetails] = useState<Record<string, PermissaoDetalhe>>({})
   const [loading, setLoading] = useState(true)
 
   const fetchProfileAndPermissions = useCallback(async (userId: string) => {
@@ -52,7 +61,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       const { data: permsData, error: permsError } = await supabase
         .from('permissoes_usuario' as any)
-        .select('funcionalidade, permissao')
+        .select('*')
         .eq('usuario_id', userId)
         .is('setor_id', null)
 
@@ -60,20 +69,47 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         console.error('Error fetching permissions:', permsError)
       }
 
+      let groupPermsData: any[] = []
+      if (profileData?.grupo_id) {
+        const { data } = await supabase
+          .from('permissoes_grupo')
+          .select('*')
+          .eq('grupo_id', profileData.grupo_id)
+        if (data) groupPermsData = data
+      }
+
       const perms: Record<string, boolean> = {}
+      const permsDet: Record<string, PermissaoDetalhe> = {}
+
+      groupPermsData.forEach((p) => {
+        perms[p.funcionalidade] = p.permissao
+        permsDet[p.funcionalidade] = {
+          permissao: p.permissao,
+          nivel_acesso: p.nivel_acesso,
+          usuarios_especificos: p.usuarios_especificos,
+        }
+      })
+
       if (permsData) {
         permsData.forEach((p: any) => {
           perms[p.funcionalidade] = p.permissao
+          permsDet[p.funcionalidade] = {
+            permissao: p.permissao,
+            nivel_acesso: p.nivel_acesso,
+            usuarios_especificos: p.usuarios_especificos,
+          }
         })
       }
 
       setProfile(profileData as UserProfile | null)
       setPermissions(perms)
+      setPermissionDetails(permsDet)
       setLoading(false)
     } catch (err) {
       console.error('Exception fetching profile:', err)
       setProfile(null)
       setPermissions({})
+      setPermissionDetails({})
       setLoading(false)
     }
   }, [])
@@ -160,6 +196,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         session,
         profile,
         permissions,
+        permissionDetails,
         signUp,
         signIn,
         signOut,

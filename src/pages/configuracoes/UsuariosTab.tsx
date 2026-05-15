@@ -39,12 +39,14 @@ interface Usuario {
   nome: string
   email: string
   status: boolean
+  grupo_id?: string | null
   created_at?: string
 }
 
 export default function UsuariosTab() {
   const { toast } = useToast()
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
+  const [grupos, setGrupos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
@@ -58,17 +60,25 @@ export default function UsuariosTab() {
     nome: '',
     email: '',
     status: true,
+    grupo_id: '' as string | null,
     novaSenha: '',
     confirmarSenha: '',
   })
 
   const fetchUsuarios = async () => {
     setLoading(true)
-    const { data, error } = await supabase
-      .from('usuarios' as any)
-      .select('*')
-      .order('created_at', { ascending: false })
-    if (!error && data) setUsuarios(data as Usuario[])
+    const [resUsuarios, resGrupos] = await Promise.all([
+      supabase
+        .from('usuarios' as any)
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('grupos_permissao' as any)
+        .select('id, nome')
+        .order('nome'),
+    ])
+    if (resUsuarios.data) setUsuarios(resUsuarios.data as Usuario[])
+    if (resGrupos.data) setGrupos(resGrupos.data)
     setLoading(false)
   }
 
@@ -96,6 +106,7 @@ export default function UsuariosTab() {
       nome: u.nome,
       email: u.email,
       status: u.status,
+      grupo_id: u.grupo_id || '',
       novaSenha: '',
       confirmarSenha: '',
     })
@@ -134,7 +145,11 @@ export default function UsuariosTab() {
       if (editingId) {
         const { error } = await supabase
           .from('usuarios' as any)
-          .update({ nome: formData.nome, status: formData.status })
+          .update({
+            nome: formData.nome,
+            status: formData.status,
+            grupo_id: formData.grupo_id || null,
+          })
           .eq('id', editingId)
         if (error) throw error
 
@@ -236,6 +251,7 @@ export default function UsuariosTab() {
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Grupo</TableHead>
                 <TableHead>Status de Acesso</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -258,6 +274,9 @@ export default function UsuariosTab() {
                   <TableRow key={u.id}>
                     <TableCell className="font-medium">{u.nome}</TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {grupos.find((g) => g.id === u.grupo_id)?.nome || '-'}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Switch
@@ -334,6 +353,21 @@ export default function UsuariosTab() {
                 disabled={true}
                 className="focus-visible:ring-[#ea5543] bg-muted/50"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>Grupo de Permissão</Label>
+              <select
+                value={formData.grupo_id || ''}
+                onChange={(e) => setFormData({ ...formData, grupo_id: e.target.value })}
+                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#ea5543] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="">Nenhum</option>
+                {grupos.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.nome}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="space-y-2">
               <Label>Nova Senha (opcional)</Label>
