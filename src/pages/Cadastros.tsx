@@ -93,12 +93,27 @@ export default function Cadastros() {
         </div>
       </Tabs>
 
-      <div className="fixed bottom-4 left-4 z-40 pointer-events-none">
-        <img
-          src="/logo-dicorpo-sem-fundo-preto3-7982b.png"
-          alt="Dicorpo Logo"
-          className="h-10 w-auto opacity-70"
-        />
+      <div className="fixed bottom-4 left-4 z-40 pointer-events-none text-foreground">
+        <svg
+          viewBox="0 0 360 80"
+          className="h-7 sm:h-8 w-auto opacity-50 fill-current"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-label="Dicorpo Logo"
+        >
+          <text
+            x="0"
+            y="60"
+            fontFamily="Arial, sans-serif"
+            fontWeight="900"
+            fontSize="58"
+            letterSpacing="1"
+          >
+            DICORPO
+          </text>
+          <text x="315" y="24" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="18">
+            ®
+          </text>
+        </svg>
       </div>
     </div>
   )
