@@ -374,6 +374,27 @@ export type Database = {
         }
         Relationships: []
       }
+      grupos_permissao: {
+        Row: {
+          created_at: string
+          descricao: string | null
+          id: string
+          nome: string
+        }
+        Insert: {
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome: string
+        }
+        Update: {
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
       historico_cargos: {
         Row: {
           atualiza_data_ciclo_recorrente: boolean
@@ -673,30 +694,74 @@ export type Database = {
           },
         ]
       }
+      permissoes_grupo: {
+        Row: {
+          created_at: string
+          funcionalidade: string
+          grupo_id: string
+          id: string
+          nivel_acesso: string | null
+          permissao: boolean
+          usuarios_especificos: Json | null
+        }
+        Insert: {
+          created_at?: string
+          funcionalidade: string
+          grupo_id: string
+          id?: string
+          nivel_acesso?: string | null
+          permissao?: boolean
+          usuarios_especificos?: Json | null
+        }
+        Update: {
+          created_at?: string
+          funcionalidade?: string
+          grupo_id?: string
+          id?: string
+          nivel_acesso?: string | null
+          permissao?: boolean
+          usuarios_especificos?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'permissoes_grupo_grupo_id_fkey'
+            columns: ['grupo_id']
+            isOneToOne: false
+            referencedRelation: 'grupos_permissao'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       permissoes_usuario: {
         Row: {
           created_at: string
           funcionalidade: string
           id: string
+          nivel_acesso: string | null
           permissao: boolean
           setor_id: string | null
           usuario_id: string
+          usuarios_especificos: Json | null
         }
         Insert: {
           created_at?: string
           funcionalidade: string
           id?: string
+          nivel_acesso?: string | null
           permissao?: boolean
           setor_id?: string | null
           usuario_id: string
+          usuarios_especificos?: Json | null
         }
         Update: {
           created_at?: string
           funcionalidade?: string
           id?: string
+          nivel_acesso?: string | null
           permissao?: boolean
           setor_id?: string | null
           usuario_id?: string
+          usuarios_especificos?: Json | null
         }
         Relationships: [
           {
@@ -807,6 +872,7 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           email: string
+          grupo_id: string | null
           id: string
           nome: string
           role: string
@@ -816,6 +882,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           email: string
+          grupo_id?: string | null
           id: string
           nome: string
           role?: string
@@ -825,12 +892,21 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           email?: string
+          grupo_id?: string | null
           id?: string
           nome?: string
           role?: string
           status?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'usuarios_grupo_id_fkey'
+            columns: ['grupo_id']
+            isOneToOne: false
+            referencedRelation: 'grupos_permissao'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
     Views: {
@@ -839,6 +915,22 @@ export type Database = {
     Functions: {
       check_and_notify_deadlines: { Args: never; Returns: undefined }
       cleanup_test_database: { Args: never; Returns: Json }
+      get_combined_specific_users: {
+        Args: { p_features: string[]; p_uid: string }
+        Returns: Json
+      }
+      get_feature_access_level: {
+        Args: { p_feature: string; p_uid: string }
+        Returns: string
+      }
+      get_feature_specific_users: {
+        Args: { p_feature: string; p_uid: string }
+        Returns: Json
+      }
+      get_max_access_level: {
+        Args: { p_features: string[]; p_uid: string }
+        Returns: string
+      }
       get_user_accessible_sectors: {
         Args: { p_uid: string }
         Returns: string[]
@@ -853,6 +945,26 @@ export type Database = {
           p_funcionalidade: string
           p_permissao: boolean
           p_usuario_id: string
+        }
+        Returns: undefined
+      }
+      upsert_permissao_avancada: {
+        Args: {
+          p_funcionalidade: string
+          p_nivel_acesso?: string
+          p_permissao: boolean
+          p_usuario_id: string
+          p_usuarios_especificos?: Json
+        }
+        Returns: undefined
+      }
+      upsert_permissao_grupo: {
+        Args: {
+          p_funcionalidade: string
+          p_grupo_id: string
+          p_nivel_acesso?: string
+          p_permissao: boolean
+          p_usuarios_especificos?: Json
         }
         Returns: undefined
       }
@@ -1088,6 +1200,11 @@ export const Constants = {
 //   peso: integer (not null, default: 0)
 //   ativo: boolean (not null, default: true)
 //   tipo_dimensao: character varying (not null, default: 'Performance'::character varying)
+// Table: grupos_permissao
+//   id: uuid (not null, default: gen_random_uuid())
+//   nome: character varying (not null)
+//   descricao: text (nullable)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: historico_cargos
 //   id: uuid (not null, default: gen_random_uuid())
 //   colaborador_id: uuid (not null)
@@ -1148,6 +1265,14 @@ export const Constants = {
 //   progresso: integer (not null, default: 0)
 //   data_limite: date (not null)
 //   created_at: timestamp with time zone (not null, default: now())
+// Table: permissoes_grupo
+//   id: uuid (not null, default: gen_random_uuid())
+//   grupo_id: uuid (not null)
+//   funcionalidade: character varying (not null)
+//   permissao: boolean (not null, default: false)
+//   nivel_acesso: character varying (nullable)
+//   usuarios_especificos: jsonb (nullable, default: '[]'::jsonb)
+//   created_at: timestamp with time zone (not null, default: now())
 // Table: permissoes_usuario
 //   id: uuid (not null, default: gen_random_uuid())
 //   usuario_id: uuid (not null)
@@ -1155,6 +1280,8 @@ export const Constants = {
 //   funcionalidade: character varying (not null)
 //   permissao: boolean (not null, default: false)
 //   created_at: timestamp with time zone (not null, default: now())
+//   nivel_acesso: character varying (nullable)
+//   usuarios_especificos: jsonb (nullable, default: '[]'::jsonb)
 // Table: respostas_avaliacao
 //   id: uuid (not null, default: gen_random_uuid())
 //   avaliacao_id: uuid (not null)
@@ -1178,6 +1305,7 @@ export const Constants = {
 //   status: boolean (not null, default: true)
 //   created_at: timestamp with time zone (not null, default: now())
 //   avatar_url: text (nullable)
+//   grupo_id: uuid (nullable)
 
 // --- CONSTRAINTS ---
 // Table: agendamentos_recorrentes
@@ -1208,6 +1336,8 @@ export const Constants = {
 //   PRIMARY KEY descritivos_funcao_pkey: PRIMARY KEY (id)
 // Table: dimensoes_avaliacao
 //   PRIMARY KEY dimensoes_avaliacao_pkey: PRIMARY KEY (id)
+// Table: grupos_permissao
+//   PRIMARY KEY grupos_permissao_pkey: PRIMARY KEY (id)
 // Table: historico_cargos
 //   FOREIGN KEY historico_cargos_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY historico_cargos_descritivo_funcao_id_fkey: FOREIGN KEY (descritivo_funcao_id) REFERENCES descritivos_funcao(id) ON DELETE RESTRICT
@@ -1232,6 +1362,10 @@ export const Constants = {
 //   FOREIGN KEY pdis_colaborador_id_fkey: FOREIGN KEY (colaborador_id) REFERENCES colaboradores(id) ON DELETE CASCADE
 //   FOREIGN KEY pdis_gestor_id_fkey: FOREIGN KEY (gestor_id) REFERENCES colaboradores(id) ON DELETE SET NULL
 //   PRIMARY KEY pdis_pkey: PRIMARY KEY (id)
+// Table: permissoes_grupo
+//   FOREIGN KEY permissoes_grupo_grupo_id_fkey: FOREIGN KEY (grupo_id) REFERENCES grupos_permissao(id) ON DELETE CASCADE
+//   UNIQUE permissoes_grupo_grupo_id_funcionalidade_key: UNIQUE (grupo_id, funcionalidade)
+//   PRIMARY KEY permissoes_grupo_pkey: PRIMARY KEY (id)
 // Table: permissoes_usuario
 //   PRIMARY KEY permissoes_usuario_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY permissoes_usuario_setor_id_fkey: FOREIGN KEY (setor_id) REFERENCES setores(id) ON DELETE CASCADE
@@ -1247,6 +1381,7 @@ export const Constants = {
 //   PRIMARY KEY setores_pkey: PRIMARY KEY (id)
 //   FOREIGN KEY setores_setor_pai_id_fkey: FOREIGN KEY (setor_pai_id) REFERENCES setores(id) ON DELETE SET NULL
 // Table: usuarios
+//   FOREIGN KEY usuarios_grupo_id_fkey: FOREIGN KEY (grupo_id) REFERENCES grupos_permissao(id) ON DELETE SET NULL
 //   FOREIGN KEY usuarios_id_fkey: FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
 //   PRIMARY KEY usuarios_pkey: PRIMARY KEY (id)
 
@@ -1272,7 +1407,7 @@ export const Constants = {
 //   Policy "Allow authenticated users to insert avaliacoes" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read avaliacoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = avaliacoes.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), (ARRAY['avaliacoes'::text, 'pdc'::text])::character varying[]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), (ARRAY['avaliacoes'::text, 'pdc'::text])::character varying[]))::text = 'especificos'::text) AND (colaborador_id IN ( SELECT (jsonb_array_elements_text(get_combined_specific_users(auth.uid(), (ARRAY['avaliacoes'::text, 'pdc'::text])::character varying[])))::uuid AS jsonb_array_elements_text))) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (((get_max_access_level(auth.uid(), (ARRAY['avaliacoes'::text, 'pdc'::text])::character varying[]))::text = 'equipe'::text) AND ((gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = avaliacoes.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))))
 //   Policy "Allow authenticated users to update avaliacoes" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1326,6 +1461,11 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
 //   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
+// Table: grupos_permissao
+//   Policy "Admins manage grupos" (ALL, PERMISSIVE) roles={authenticated}
+//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//   Policy "Users read own group" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: ((id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text))
 // Table: historico_cargos
 //   Policy "authenticated_delete_hc" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1378,10 +1518,15 @@ export const Constants = {
 //   Policy "rls_pdis_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "rls_pdis_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = pdis.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_feature_access_level(auth.uid(), 'pdi'::character varying))::text = 'todos'::text) OR (((get_feature_access_level(auth.uid(), 'pdi'::character varying))::text = 'especificos'::text) AND (colaborador_id IN ( SELECT (jsonb_array_elements_text(get_feature_specific_users(auth.uid(), 'pdi'::character varying)))::uuid AS jsonb_array_elements_text))) OR (colaborador_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (((get_feature_access_level(auth.uid(), 'pdi'::character varying))::text = 'equipe'::text) AND ((gestor_id IN ( SELECT c.id    FROM colaboradores c   WHERE ((c.email)::text = (( SELECT usuarios.email            FROM usuarios           WHERE (usuarios.id = auth.uid())))::text))) OR (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = pdis.colaborador_id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))))))))
 //   Policy "rls_pdis_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
+// Table: permissoes_grupo
+//   Policy "Admins manage permissoes_grupo" (ALL, PERMISSIVE) roles={authenticated}
+//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//   Policy "Users read own group perms" (SELECT, PERMISSIVE) roles={authenticated}
+//     USING: ((grupo_id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text))
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
@@ -1604,6 +1749,125 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION get_combined_specific_users(uuid, character varying[])
+//   CREATE OR REPLACE FUNCTION public.get_combined_specific_users(p_uid uuid, p_features character varying[])
+//    RETURNS jsonb
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       f varchar;
+//       res jsonb := '[]'::jsonb;
+//       arr jsonb;
+//   BEGIN
+//       FOREACH f IN ARRAY p_features
+//       LOOP
+//           arr := public.get_feature_specific_users(p_uid, f);
+//           res := res || arr;
+//       END LOOP;
+//       RETURN res;
+//   END;
+//   $function$
+//
+// FUNCTION get_feature_access_level(uuid, character varying)
+//   CREATE OR REPLACE FUNCTION public.get_feature_access_level(p_uid uuid, p_feature character varying)
+//    RETURNS character varying
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_user_perm record;
+//       v_group_perm record;
+//   BEGIN
+//       SELECT permissao, nivel_acesso INTO v_user_perm FROM public.permissoes_usuario
+//       WHERE usuario_id = p_uid AND funcionalidade = p_feature AND setor_id IS NULL;
+//
+//       IF v_user_perm IS NOT NULL THEN
+//           IF v_user_perm.permissao = true THEN
+//               RETURN COALESCE(v_user_perm.nivel_acesso, 'equipe');
+//           ELSE
+//               RETURN 'nenhum';
+//           END IF;
+//       END IF;
+//
+//       SELECT pg.permissao, pg.nivel_acesso INTO v_group_perm
+//       FROM public.permissoes_grupo pg
+//       JOIN public.usuarios u ON u.grupo_id = pg.grupo_id
+//       WHERE u.id = p_uid AND pg.funcionalidade = p_feature;
+//
+//       IF v_group_perm IS NOT NULL THEN
+//           IF v_group_perm.permissao = true THEN
+//               RETURN COALESCE(v_group_perm.nivel_acesso, 'equipe');
+//           ELSE
+//               RETURN 'nenhum';
+//           END IF;
+//       END IF;
+//
+//       RETURN 'equipe';
+//   END;
+//   $function$
+//
+// FUNCTION get_feature_specific_users(uuid, character varying)
+//   CREATE OR REPLACE FUNCTION public.get_feature_specific_users(p_uid uuid, p_feature character varying)
+//    RETURNS jsonb
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       v_user_perm record;
+//       v_group_perm record;
+//   BEGIN
+//       SELECT permissao, usuarios_especificos INTO v_user_perm FROM public.permissoes_usuario
+//       WHERE usuario_id = p_uid AND funcionalidade = p_feature AND setor_id IS NULL;
+//
+//       IF v_user_perm IS NOT NULL AND v_user_perm.permissao = true THEN
+//           RETURN COALESCE(v_user_perm.usuarios_especificos, '[]'::jsonb);
+//       END IF;
+//
+//       SELECT pg.permissao, pg.usuarios_especificos INTO v_group_perm
+//       FROM public.permissoes_grupo pg
+//       JOIN public.usuarios u ON u.grupo_id = pg.grupo_id
+//       WHERE u.id = p_uid AND pg.funcionalidade = p_feature;
+//
+//       IF v_group_perm IS NOT NULL AND v_group_perm.permissao = true THEN
+//           RETURN COALESCE(v_group_perm.usuarios_especificos, '[]'::jsonb);
+//       END IF;
+//
+//       RETURN '[]'::jsonb;
+//   END;
+//   $function$
+//
+// FUNCTION get_max_access_level(uuid, character varying[])
+//   CREATE OR REPLACE FUNCTION public.get_max_access_level(p_uid uuid, p_features character varying[])
+//    RETURNS character varying
+//    LANGUAGE plpgsql
+//    STABLE SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//       f varchar;
+//       lvl varchar;
+//       has_todos boolean := false;
+//       has_equipe boolean := false;
+//       has_especificos boolean := false;
+//       has_proprio boolean := false;
+//   BEGIN
+//       FOREACH f IN ARRAY p_features
+//       LOOP
+//           lvl := public.get_feature_access_level(p_uid, f);
+//           IF lvl = 'todos' THEN has_todos := true; END IF;
+//           IF lvl = 'equipe' THEN has_equipe := true; END IF;
+//           IF lvl = 'especificos' THEN has_especificos := true; END IF;
+//           IF lvl = 'proprio' THEN has_proprio := true; END IF;
+//       END LOOP;
+//
+//       IF has_todos THEN RETURN 'todos'; END IF;
+//       IF has_equipe THEN RETURN 'equipe'; END IF;
+//       IF has_especificos THEN RETURN 'especificos'; END IF;
+//       IF has_proprio THEN RETURN 'proprio'; END IF;
+//       RETURN 'nenhum';
+//   END;
+//   $function$
+//
 // FUNCTION get_user_accessible_sectors(uuid)
 //   CREATE OR REPLACE FUNCTION public.get_user_accessible_sectors(p_uid uuid)
 //    RETURNS SETOF uuid
@@ -1652,13 +1916,22 @@ export const Constants = {
 //    LANGUAGE plpgsql
 //    STABLE SECURITY DEFINER
 //   AS $function$
+//   DECLARE
+//       v_user_perm boolean;
 //   BEGIN
+//       SELECT permissao INTO v_user_perm FROM public.permissoes_usuario
+//       WHERE usuario_id = p_uid AND funcionalidade = p_feature AND setor_id IS NULL;
+//
+//       IF v_user_perm IS NOT NULL THEN
+//           RETURN v_user_perm;
+//       END IF;
+//
 //       RETURN EXISTS (
-//           SELECT 1 FROM public.permissoes_usuario
-//           WHERE usuario_id = p_uid
-//             AND funcionalidade = p_feature
-//             AND permissao = true
-//             AND setor_id IS NULL
+//           SELECT 1 FROM public.permissoes_grupo pg
+//           JOIN public.usuarios u ON u.grupo_id = pg.grupo_id
+//           WHERE u.id = p_uid
+//             AND pg.funcionalidade = p_feature
+//             AND pg.permissao = true
 //       );
 //   END;
 //   $function$
@@ -2158,6 +2431,54 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION upsert_permissao_avancada(uuid, character varying, boolean, character varying, jsonb)
+//   CREATE OR REPLACE FUNCTION public.upsert_permissao_avancada(p_usuario_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb)
+//    RETURNS void
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//       v_id UUID;
+//   BEGIN
+//       SELECT id INTO v_id FROM public.permissoes_usuario
+//       WHERE usuario_id = p_usuario_id AND funcionalidade = p_funcionalidade AND setor_id IS NULL;
+//
+//       IF v_id IS NOT NULL THEN
+//           UPDATE public.permissoes_usuario
+//           SET permissao = p_permissao,
+//               nivel_acesso = p_nivel_acesso,
+//               usuarios_especificos = p_usuarios_especificos
+//           WHERE id = v_id;
+//       ELSE
+//           INSERT INTO public.permissoes_usuario (usuario_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos)
+//           VALUES (p_usuario_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos);
+//       END IF;
+//   END;
+//   $function$
+//
+// FUNCTION upsert_permissao_grupo(uuid, character varying, boolean, character varying, jsonb)
+//   CREATE OR REPLACE FUNCTION public.upsert_permissao_grupo(p_grupo_id uuid, p_funcionalidade character varying, p_permissao boolean, p_nivel_acesso character varying DEFAULT NULL::character varying, p_usuarios_especificos jsonb DEFAULT '[]'::jsonb)
+//    RETURNS void
+//    LANGUAGE plpgsql
+//   AS $function$
+//   DECLARE
+//       v_id UUID;
+//   BEGIN
+//       SELECT id INTO v_id FROM public.permissoes_grupo
+//       WHERE grupo_id = p_grupo_id AND funcionalidade = p_funcionalidade;
+//
+//       IF v_id IS NOT NULL THEN
+//           UPDATE public.permissoes_grupo
+//           SET permissao = p_permissao,
+//               nivel_acesso = p_nivel_acesso,
+//               usuarios_especificos = p_usuarios_especificos
+//           WHERE id = v_id;
+//       ELSE
+//           INSERT INTO public.permissoes_grupo (grupo_id, funcionalidade, permissao, nivel_acesso, usuarios_especificos)
+//           VALUES (p_grupo_id, p_funcionalidade, p_permissao, p_nivel_acesso, p_usuarios_especificos);
+//       END IF;
+//   END;
+//   $function$
+//
 
 // --- TRIGGERS ---
 // Table: agendamentos_recorrentes
@@ -2237,6 +2558,8 @@ export const Constants = {
 //   CREATE INDEX idx_notificacoes_colaborador ON public.notificacoes USING btree (colaborador_id)
 //   CREATE INDEX idx_notificacoes_lida ON public.notificacoes USING btree (lida)
 //   CREATE INDEX idx_notificacoes_usuario_id_lido ON public.notificacoes USING btree (usuario_id, lido)
+// Table: permissoes_grupo
+//   CREATE UNIQUE INDEX permissoes_grupo_grupo_id_funcionalidade_key ON public.permissoes_grupo USING btree (grupo_id, funcionalidade)
 // Table: permissoes_usuario
 //   CREATE UNIQUE INDEX idx_permissoes_usuario_global ON public.permissoes_usuario USING btree (usuario_id, funcionalidade) WHERE (setor_id IS NULL)
 // Table: respostas_avaliacao
