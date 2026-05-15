@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { Loader2, Target } from 'lucide-react'
+import { Loader2, TrendingUp } from 'lucide-react'
 import logoImg from '@/assets/logo-dicorpo-sem-fundo-preto3-7982b.png'
 
 export default function Login() {
@@ -50,7 +50,7 @@ export default function Login() {
           <img src={logoImg} alt="Dicorpo" className="h-14 w-auto object-contain" />
           <div className="flex flex-col items-center space-y-2">
             <div className="flex items-center justify-center space-x-2">
-              <Target className="h-8 w-8 text-[#ea5543]" />
+              <TrendingUp className="h-8 w-8 text-[#ea5543]" />
               <h1 className="text-2xl font-bold tracking-tight text-foreground text-center">PDI</h1>
             </div>
             <p className="text-sm text-muted-foreground text-center">
