@@ -20,6 +20,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: any }>
   signOut: () => Promise<{ error: any }>
   loading: boolean
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -84,6 +85,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
 
+    const refreshProfile = async () => {
+      const {
+        data: { user: currentUser },
+      } = await supabase.auth.getUser()
+      if (currentUser) {
+        await fetchProfileAndPermissions(currentUser.id)
+      }
+    }
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -144,7 +154,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, profile, permissions, signUp, signIn, signOut, loading }}
+      value={{
+        user,
+        session,
+        profile,
+        permissions,
+        signUp,
+        signIn,
+        signOut,
+        loading,
+        refreshProfile,
+      }}
     >
       {children}
     </AuthContext.Provider>

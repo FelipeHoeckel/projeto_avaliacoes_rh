@@ -10,7 +10,7 @@ import { User, Mail, Phone, Lock, Camera, Loader2, Trash2 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 export default function PerfilTab() {
-  const { profile } = useAuth()
+  const { profile, refreshProfile } = useAuth()
   const { toast } = useToast()
 
   const [nome, setNome] = useState(profile?.nome || '')
@@ -61,6 +61,8 @@ export default function PerfilTab() {
         if (errColab) throw errColab
       }
 
+      await refreshProfile()
+
       toast({
         title: 'Perfil atualizado',
         description: 'Seus dados foram atualizados com sucesso.',
@@ -109,6 +111,8 @@ export default function PerfilTab() {
       }
 
       setAvatarUrl(publicUrl)
+      await refreshProfile()
+
       toast({
         title: 'Foto atualizada',
         description: 'Sua foto de perfil foi atualizada com sucesso.',
@@ -144,6 +148,8 @@ export default function PerfilTab() {
       }
 
       setAvatarUrl('')
+      await refreshProfile()
+
       toast({
         title: 'Foto removida',
         description: 'Sua foto de perfil foi removida com sucesso.',
