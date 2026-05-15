@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const payload = await req.json()
-    const { action, id, email, password, nome, role, status } = payload
+    const { action, id, email, password, nome, role, status, grupo_id } = payload
 
     if (action === 'createUser') {
       const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
@@ -45,8 +45,8 @@ Deno.serve(async (req: Request) => {
         nome,
         role,
         status,
+        grupo_id: grupo_id || null,
       })
-
       if (dbError) {
         await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
         return new Response(JSON.stringify({ error: dbError.message }), {
@@ -169,6 +169,7 @@ Deno.serve(async (req: Request) => {
             nome,
             role: role || 'Colaborador',
             status: status !== undefined ? status : true,
+            grupo_id: grupo_id || null,
           },
           { onConflict: 'id' },
         )
@@ -199,6 +200,7 @@ Deno.serve(async (req: Request) => {
             nome,
             role: role || 'Colaborador',
             status: status !== undefined ? status : true,
+            grupo_id: grupo_id || null,
           },
           { onConflict: 'id' },
         )

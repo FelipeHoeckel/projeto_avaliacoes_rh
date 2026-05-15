@@ -64,6 +64,7 @@ Deno.serve(async (req: Request) => {
       atualizar_data_base_recorrente,
       nova_contratacao,
       avatar_url,
+      grupo_id,
     } = body
 
     if (!colaborador_id || !nome || !nome.trim()) {
@@ -114,6 +115,13 @@ Deno.serve(async (req: Request) => {
       .eq('id', colaborador_id)
 
     if (errUpdateColab) throw errUpdateColab
+
+    if (grupo_id !== undefined && email) {
+      await supabase
+        .from('usuarios')
+        .update({ grupo_id: grupo_id || null })
+        .eq('email', email.trim())
+    }
 
     const todayStr = new Date().toISOString().split('T')[0]
 

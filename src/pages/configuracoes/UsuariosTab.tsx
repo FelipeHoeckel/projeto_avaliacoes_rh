@@ -21,6 +21,13 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -356,18 +363,24 @@ export default function UsuariosTab() {
             </div>
             <div className="space-y-2">
               <Label>Grupo de Permissão</Label>
-              <select
-                value={formData.grupo_id || ''}
-                onChange={(e) => setFormData({ ...formData, grupo_id: e.target.value })}
-                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#ea5543] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              <Select
+                value={formData.grupo_id || 'none'}
+                onValueChange={(v) =>
+                  setFormData({ ...formData, grupo_id: v === 'none' ? null : v })
+                }
               >
-                <option value="">Nenhum</option>
-                {grupos.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.nome}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="focus-visible:ring-[#ea5543]">
+                  <SelectValue placeholder="Nenhum" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhum</SelectItem>
+                  {grupos.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>Nova Senha (opcional)</Label>

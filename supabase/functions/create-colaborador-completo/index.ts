@@ -59,6 +59,7 @@ Deno.serve(async (req: Request) => {
       necessidade_experiencia,
       ciclos_selecionados,
       avatar_url,
+      grupo_id,
     } = body
 
     const dataIngresso = data_contratacao || data_inicio
@@ -119,6 +120,13 @@ Deno.serve(async (req: Request) => {
     if (colabError || !colab) throw new Error('Falha ao inserir colaborador')
 
     const colaborador_id = colab.id
+
+    if (grupo_id !== undefined && email) {
+      await supabase
+        .from('usuarios')
+        .update({ grupo_id: grupo_id || null })
+        .eq('email', email.trim())
+    }
 
     await supabase.from('historico_contratos').insert({
       colaborador_id,

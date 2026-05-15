@@ -134,6 +134,7 @@ const defaultWizardData = {
   ciclos_experiencia_ids: [] as string[],
   contract_id: '',
   avatar_url: '',
+  grupo_id: '',
 }
 
 function ErrorMsg({ message }: { message?: string }) {
@@ -154,6 +155,7 @@ export default function ColaboradoresTab() {
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
   const [ciclosExperiencia, setCiclosExperiencia] = useState<any[]>([])
+  const [gruposPermissao, setGruposPermissao] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errorState, setErrorState] = useState<string | null>(null)
@@ -204,7 +206,7 @@ export default function ColaboradoresTab() {
   const fetchData = async () => {
     setLoading(true)
     setErrorState(null)
-    const [resColab, resCargos, resSetores, resCiclos] = await Promise.all([
+    const [resColab, resCargos, resSetores, resCiclos, resGrupos, resUsuarios] = await Promise.all([
       supabase
         .from('colaboradores')
         .select(`
@@ -227,6 +229,8 @@ export default function ColaboradoresTab() {
         .eq('tipo', 'Experiência')
         .eq('status', 'Ativo')
         .order('nome'),
+      supabase.from('grupos_permissao').select('id, nome').order('nome'),
+      supabase.from('usuarios').select('email, grupo_id'),
     ])
 
     if (resColab.error) {
@@ -261,6 +265,7 @@ export default function ColaboradoresTab() {
           .sort((a: any, b: any) => a.data_vencimento.localeCompare(b.data_vencimento))
 
         const nextEval = avaliacoesPendente[0] || null
+        const usuario = (resUsuarios.data || []).find((u: any) => u.email === c.email)
 
         return {
           ...c,
@@ -268,6 +273,7 @@ export default function ColaboradoresTab() {
           latestSetor: activeSetor,
           nextEvaluationDate: nextEval?.data_vencimento || null,
           nextEvaluationCycle: nextEval?.ciclo || null,
+          grupo_id: usuario?.grupo_id || '',
         }
       })
       setColaboradores(mapped)
@@ -275,6 +281,7 @@ export default function ColaboradoresTab() {
     if (resCargos.data) setCargos(resCargos.data)
     if (resSetores.data) setSetores(resSetores.data)
     if (resCiclos.data) setCiclosExperiencia(resCiclos.data)
+    if (resGrupos.data) setGruposPermissao(resGrupos.data)
 
     setLoading(false)
   }
@@ -388,6 +395,7 @@ export default function ColaboradoresTab() {
           emp.latestCargo?.ciclos_experiencia_ids || emp.latestSetor?.ciclos_experiencia_ids || [],
         contract_id: activeContract?.id || '',
         avatar_url: emp.avatar_url || '',
+        grupo_id: emp.grupo_id || '',
       })
       if (emp.status === 'Inativo') {
         setWizardStep(0)
@@ -626,6 +634,7 @@ export default function ColaboradoresTab() {
         atualizar_data_base_recorrente: false,
         nova_contratacao: isNovaContratacao,
         avatar_url: wizardData.avatar_url,
+        grupo_id: wizardData.grupo_id || null,
       }
 
       const { data, error } = await supabase.functions.invoke('update-colaborador-completo', {
@@ -689,6 +698,7 @@ export default function ColaboradoresTab() {
           ? wizardData.ciclos_experiencia_ids
           : [],
         avatar_url: wizardData.avatar_url,
+        grupo_id: wizardData.grupo_id || null,
       }
 
       const { data, error } = await supabase.functions.invoke('create-colaborador-completo', {
@@ -762,6 +772,7 @@ export default function ColaboradoresTab() {
         nome: colaboradorToInvite.nome,
         role: colaboradorToInvite.eh_gestor ? 'Gestor' : 'Colaborador',
         status: true,
+        grupo_id: colaboradorToInvite.grupo_id || null,
       },
     })
 
@@ -1469,6 +1480,31 @@ export default function ColaboradoresTab() {
                           }}
                         />
                         <ErrorMsg message={wizardErrors.email} />
+                      </div>
+
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="wiz_grupo" className="text-sm">
+                          Grupo de Permissão (Opcional)
+                        </Label>
+                        <Select
+                          value={wizardData.grupo_id || 'none'}
+                          onValueChange={(v) =>
+                            setWizardData({ ...wizardData, grupo_id: v === 'none' ? '' : v })
+                          }
+                          disabled={isInactiveReadOnly}
+                        >
+                          <SelectTrigger id="wiz_grupo" className="text-base focus:ring-primary">
+                            <SelectValue placeholder="Selecione um grupo" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Nenhum</SelectItem>
+                            {gruposPermissao.map((g) => (
+                              <SelectItem key={g.id} value={g.id}>
+                                {g.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       <div className="flex items-center space-x-3 pt-4 md:col-span-2 border-t border-border mt-2">
