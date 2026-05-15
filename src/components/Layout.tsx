@@ -9,7 +9,6 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
   SidebarInset,
-  SidebarFooter,
 } from '@/components/ui/sidebar'
 import {
   DropdownMenu,
@@ -141,19 +140,6 @@ export default function Layout() {
               })}
             </SidebarMenu>
           </SidebarContent>
-          <SidebarFooter className="p-4 border-t">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center border text-muted-foreground shrink-0">
-                <User className="h-4 w-4" />
-              </div>
-              <div className="flex flex-col overflow-hidden">
-                <span className="text-sm font-medium truncate">{profile?.nome || 'Usuário'}</span>
-                <span className="text-xs text-muted-foreground truncate">
-                  {profile?.role || 'Acesso'}
-                </span>
-              </div>
-            </div>
-          </SidebarFooter>
         </Sidebar>
 
         <SidebarInset className="flex-1 flex flex-col w-full overflow-hidden min-h-screen">
