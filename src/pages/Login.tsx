@@ -47,8 +47,10 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md space-y-8 rounded-2xl border bg-card p-8 shadow-lg">
         <div className="flex flex-col items-center space-y-2">
-          <img src={logoImg} alt="Dicorpo" className="h-10 w-auto object-contain mb-2" />
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">PDI Dicorpo</h1>
+          <div className="flex items-center gap-3 mb-2">
+            <img src={logoImg} alt="Dicorpo" className="h-10 w-auto object-contain" />
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">PDI</h1>
+          </div>
           <p className="text-sm text-muted-foreground text-center">
             Entre com suas credenciais para acessar a plataforma
           </p>
