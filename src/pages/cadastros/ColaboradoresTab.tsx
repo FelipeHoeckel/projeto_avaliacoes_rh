@@ -36,6 +36,7 @@ import {
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   Dialog,
   DialogContent,
@@ -1025,9 +1026,20 @@ export default function ColaboradoresTab() {
                     <TableRow key={emp.id} className="group hover:bg-muted/50 transition-colors">
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center border border-muted shrink-0">
-                            <User className="h-4 w-4 text-muted-foreground" />
-                          </div>
+                          <Avatar className="h-9 w-9 shrink-0 border border-muted">
+                            <AvatarImage
+                              src={emp.avatar_url || ''}
+                              alt={emp.nome}
+                              className="object-cover"
+                            />
+                            <AvatarFallback className="bg-muted text-muted-foreground">
+                              {emp.nome ? (
+                                emp.nome.charAt(0).toUpperCase()
+                              ) : (
+                                <User className="h-4 w-4" />
+                              )}
+                            </AvatarFallback>
+                          </Avatar>
                           <span className="font-medium text-foreground">{emp.nome}</span>
                           {emp.status === 'Inativo' && (
                             <Badge
