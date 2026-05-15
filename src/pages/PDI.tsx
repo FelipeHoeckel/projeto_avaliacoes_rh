@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -434,7 +434,7 @@ export default function PDI() {
   useEffect(() => {
     supabase
       .from('colaboradores')
-      .select('id, nome')
+      .select('id, nome, avatar_url')
       .eq('status', 'Ativo')
       .order('nome')
       .then(({ data }) => {
@@ -755,6 +755,7 @@ export default function PDI() {
           x: currentEvalData.performance,
           y: currentEvalData.potencial,
           name: colaboradores.find((c) => c.id === selectedColab)?.nome || 'Colaborador',
+          avatar_url: colaboradores.find((c) => c.id === selectedColab)?.avatar_url,
           ciclo: currentEvalData.ciclo,
           dataFormatada: currentEvalData.dataFormatada,
           labelX: currentEvalData.labelX,
@@ -785,17 +786,31 @@ export default function PDI() {
     if (active && payload && payload.length) {
       const data = payload[0].payload
       return (
-        <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm">
-          <p className="font-semibold mb-1">{data.name}</p>
-          {data.labelX && <p className="text-xs text-muted-foreground mb-2">{data.labelX}</p>}
-          <p className="text-muted-foreground flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#ea5543]" />
-            Performance: <span className="font-medium text-foreground">{data.x}</span>
-          </p>
-          <p className="text-muted-foreground flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
-            Potencial: <span className="font-medium text-foreground">{data.y}</span>
-          </p>
+        <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative pointer-events-none">
+          <div className="flex items-center gap-2">
+            <Avatar className="h-8 w-8 border-2">
+              {data.avatar_url && (
+                <AvatarImage src={data.avatar_url} alt={data.name} className="object-cover" />
+              )}
+              <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
+                {data.name.substring(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <p className="font-semibold leading-none">{data.name}</p>
+              {data.labelX && <p className="text-xs text-muted-foreground mt-1">{data.labelX}</p>}
+            </div>
+          </div>
+          <div className="mt-1 space-y-1">
+            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <span className="w-2 h-2 rounded-full bg-[#ea5543]" />
+              Performance: <span className="font-medium text-foreground">{data.x}</span>
+            </p>
+            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
+              Potencial: <span className="font-medium text-foreground">{data.y}</span>
+            </p>
+          </div>
         </div>
       )
     }
@@ -993,6 +1008,13 @@ export default function PDI() {
                   <CardContent className="p-6 flex flex-col h-full justify-center">
                     <div className="flex items-center gap-4 mb-6">
                       <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
+                        {colabDetails.colab?.avatar_url && (
+                          <AvatarImage
+                            src={colabDetails.colab.avatar_url}
+                            alt={colabNome}
+                            className="object-cover"
+                          />
+                        )}
                         <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
                           {colabNome.substring(0, 2).toUpperCase()}
                         </AvatarFallback>

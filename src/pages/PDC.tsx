@@ -66,7 +66,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { cn } from '@/lib/utils'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
 
 const formatDate = (dateStr?: string | null) => {
@@ -150,6 +150,9 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
       <div className="bg-card text-card-foreground p-3 border rounded-lg shadow-sm text-sm flex flex-col gap-2 z-50 relative pointer-events-none">
         <div className="flex items-center gap-2">
           <Avatar className="h-8 w-8 border-2" style={{ borderColor: data.color }}>
+            {data.avatar_url && (
+              <AvatarImage src={data.avatar_url} alt={data.name} className="object-cover" />
+            )}
             <AvatarFallback
               className="text-[10px] bg-background font-bold"
               style={{ color: data.color }}
@@ -349,6 +352,9 @@ const RankingList = ({
                     {idx + 1}º
                   </div>
                   <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: item.color }}>
+                    {item.avatar_url && (
+                      <AvatarImage src={item.avatar_url} alt={item.nome} className="object-cover" />
+                    )}
                     <AvatarFallback
                       className="text-[10px] bg-background font-bold"
                       style={{ color: item.color }}
@@ -669,7 +675,7 @@ export default function PDC() {
         const [gestoresRes, setoresRes] = await Promise.all([
           supabase
             .from('colaboradores')
-            .select('id, nome, email')
+            .select('id, nome, email, avatar_url')
             .eq('eh_gestor', true)
             .eq('status', 'Ativo')
             .order('nome'),
@@ -714,7 +720,7 @@ export default function PDC() {
             `
             id, ciclo, data_vencimento, data_limite, created_at, status,
             colaborador:colaboradores!avaliacoes_colaborador_id_fkey(
-              id, nome, status, eh_gestor,
+              id, nome, status, eh_gestor, avatar_url,
               historico_setores(setor_id, status, setor:setores(id, nome))
             ),
             respostas:respostas_avaliacao(
@@ -871,6 +877,7 @@ export default function PDC() {
         membersMap.set(colab.id, {
           id: colab.id,
           nome: colab.nome,
+          avatar_url: colab.avatar_url,
           avaliacoes: [],
         })
       }
@@ -958,6 +965,7 @@ export default function PDC() {
       return {
         id: member.id,
         nome: member.nome,
+        avatar_url: member.avatar_url,
         performance: Number(performance.toFixed(2)),
         potencial: Number(potencial.toFixed(2)),
         mediaGeral: Number(mediaGeral.toFixed(2)),
@@ -981,6 +989,7 @@ export default function PDC() {
       name: m.nome,
       id: m.id,
       color: m.color,
+      avatar_url: m.avatar_url,
     }))
   }, [teamData.members])
 
@@ -1380,8 +1389,15 @@ export default function PDC() {
           <CardContent className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16 border-4 border-primary/10 shadow-sm shrink-0">
+                {avaliadorDetails.colab?.avatar_url && (
+                  <AvatarImage
+                    src={avaliadorDetails.colab.avatar_url}
+                    alt={avaliadorDetails.colab?.nome}
+                    className="object-cover"
+                  />
+                )}
                 <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
-                  {avaliadorDetails.colab?.nome.substring(0, 2).toUpperCase()}
+                  {avaliadorDetails.colab?.nome?.substring(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="flex flex-col items-start text-left">
@@ -1783,6 +1799,13 @@ export default function PDC() {
                             >
                               <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap sticky left-0 z-20 bg-background transition-colors group-hover:bg-muted/50">
                                 <Avatar className="h-6 w-6 border" style={{ borderColor: m.color }}>
+                                  {m.avatar_url && (
+                                    <AvatarImage
+                                      src={m.avatar_url}
+                                      alt={m.nome}
+                                      className="object-cover"
+                                    />
+                                  )}
                                   <AvatarFallback
                                     className="text-[9px] font-bold bg-background"
                                     style={{ color: m.color }}
@@ -1933,6 +1956,13 @@ export default function PDC() {
                             >
                               <TableCell className="font-medium flex items-center gap-2 whitespace-nowrap sticky left-0 z-20 bg-background transition-colors group-hover:bg-muted/50">
                                 <Avatar className="h-6 w-6 border" style={{ borderColor: m.color }}>
+                                  {m.avatar_url && (
+                                    <AvatarImage
+                                      src={m.avatar_url}
+                                      alt={m.nome}
+                                      className="object-cover"
+                                    />
+                                  )}
                                   <AvatarFallback
                                     className="text-[9px] font-bold bg-background"
                                     style={{ color: m.color }}
