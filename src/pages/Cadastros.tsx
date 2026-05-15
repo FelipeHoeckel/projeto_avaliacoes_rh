@@ -92,6 +92,14 @@ export default function Cadastros() {
           )}
         </div>
       </Tabs>
+
+      <div className="fixed bottom-4 left-4 z-40 pointer-events-none">
+        <img
+          src="/logo-dicorpo-sem-fundo-preto3-7982b.png"
+          alt="Dicorpo Logo"
+          className="h-10 w-auto opacity-70"
+        />
+      </div>
     </div>
   )
 }
