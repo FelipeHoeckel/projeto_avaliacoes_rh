@@ -752,6 +752,7 @@ export default function PDI() {
   const nineBoxData = currentEvalData
     ? [
         {
+          id: selectedColab,
           x: currentEvalData.performance,
           y: currentEvalData.potencial,
           name: colaboradores.find((c) => c.id === selectedColab)?.nome || 'Colaborador',
@@ -822,7 +823,9 @@ export default function PDI() {
     if (cx === undefined || cy === undefined) return null
 
     const name = payload?.name || 'C'
+    const id = payload?.id || 'pdi-colab'
     const initials = name.substring(0, 2).toUpperCase()
+    const avatarUrl = payload?.avatar_url
 
     return (
       <g transform={`translate(${cx},${cy})`}>
@@ -832,17 +835,36 @@ export default function PDI() {
           stroke="hsl(var(--primary))"
           strokeWidth={2}
         />
-        <text
-          x={0}
-          y={0}
-          dy={5}
-          textAnchor="middle"
-          fill="hsl(var(--primary))"
-          fontSize={12}
-          fontWeight="bold"
-        >
-          {initials}
-        </text>
+        {avatarUrl ? (
+          <>
+            <defs>
+              <clipPath id={`clip-${id}`}>
+                <circle cx="0" cy="0" r="15" />
+              </clipPath>
+            </defs>
+            <image
+              href={avatarUrl}
+              x="-15"
+              y="-15"
+              width="30"
+              height="30"
+              clipPath={`url(#clip-${id})`}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          </>
+        ) : (
+          <text
+            x={0}
+            y={0}
+            dy={5}
+            textAnchor="middle"
+            fill="hsl(var(--primary))"
+            fontSize={12}
+            fontWeight="bold"
+          >
+            {initials}
+          </text>
+        )}
       </g>
     )
   }

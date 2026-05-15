@@ -206,6 +206,7 @@ const CustomScatterShape = (props: any) => {
   const id = payload?.id
   const initials = name.substring(0, 2).toUpperCase()
   const color = payload?.color || 'hsl(var(--primary))'
+  const avatarUrl = payload?.avatar_url
 
   const isHighlighted = highlightedColab === id
   const isFaded = highlightedColab !== null && highlightedColab !== id
@@ -223,6 +224,37 @@ const CustomScatterShape = (props: any) => {
         strokeWidth={2}
         className="transition-all duration-300"
       />
+      {avatarUrl ? (
+        <>
+          <defs>
+            <clipPath id={`clip-${id || initials}`}>
+              <circle cx="0" cy="0" r="13" />
+            </clipPath>
+          </defs>
+          <image
+            href={avatarUrl}
+            x="-13"
+            y="-13"
+            width="26"
+            height="26"
+            clipPath={`url(#clip-${id || initials})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        </>
+      ) : (
+        <text
+          x={0}
+          y={0}
+          dy={4}
+          textAnchor="middle"
+          fill={color}
+          fontSize={10}
+          fontWeight="bold"
+          className="transition-all duration-300 pointer-events-none select-none"
+        >
+          {initials}
+        </text>
+      )}
       <circle
         r={isHighlighted ? 18 : 0}
         fill={color}
@@ -230,18 +262,6 @@ const CustomScatterShape = (props: any) => {
         stroke="none"
         className="transition-all duration-300 pointer-events-none"
       />
-      <text
-        x={0}
-        y={0}
-        dy={4}
-        textAnchor="middle"
-        fill={color}
-        fontSize={10}
-        fontWeight="bold"
-        className="transition-all duration-300 pointer-events-none select-none"
-      >
-        {initials}
-      </text>
     </g>
   )
 }
