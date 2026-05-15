@@ -46,14 +46,16 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md space-y-8 rounded-2xl border bg-card p-8 shadow-lg">
-        <div className="flex flex-col items-center space-y-2">
-          <div className="flex items-center gap-3 mb-2">
-            <img src={logoImg} alt="Dicorpo" className="h-10 w-auto object-contain" />
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">PDI</h1>
+        <div className="flex flex-col items-center space-y-4">
+          <img src={logoImg} alt="Dicorpo" className="h-14 w-auto object-contain" />
+          <div className="flex flex-col items-center space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground text-center">
+              Plano de Desenvolvimento Individual
+            </h1>
+            <p className="text-sm text-muted-foreground text-center">
+              Entre com suas credenciais para acessar a plataforma
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground text-center">
-            Entre com suas credenciais para acessar a plataforma
-          </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-6">
