@@ -4,7 +4,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
-  SidebarFooter,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
@@ -142,28 +141,6 @@ export default function Layout() {
               })}
             </SidebarMenu>
           </SidebarContent>
-          <SidebarFooter className="p-6 flex items-center justify-center group-data-[collapsible=icon]:hidden mt-auto">
-            <svg
-              viewBox="0 0 360 80"
-              className="h-8 w-auto fill-current text-foreground"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-label="Dicorpo Logo"
-            >
-              <text
-                x="0"
-                y="60"
-                fontFamily="Arial, sans-serif"
-                fontWeight="900"
-                fontSize="58"
-                letterSpacing="1"
-              >
-                DICORPO
-              </text>
-              <text x="315" y="24" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="18">
-                ®
-              </text>
-            </svg>
-          </SidebarFooter>
         </Sidebar>
 
         <SidebarInset className="flex-1 flex flex-col w-full overflow-hidden min-h-screen">
