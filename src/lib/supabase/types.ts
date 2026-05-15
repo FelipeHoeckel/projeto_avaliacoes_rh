@@ -198,6 +198,7 @@ export type Database = {
           created_at: string
           eh_gestor: boolean
           email: string | null
+          grupo_id: string | null
           id: string
           nome: string
           status: string
@@ -209,6 +210,7 @@ export type Database = {
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
+          grupo_id?: string | null
           id?: string
           nome: string
           status?: string
@@ -220,12 +222,21 @@ export type Database = {
           created_at?: string
           eh_gestor?: boolean
           email?: string | null
+          grupo_id?: string | null
           id?: string
           nome?: string
           status?: string
           telefone?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'colaboradores_grupo_id_fkey'
+            columns: ['grupo_id']
+            isOneToOne: false
+            referencedRelation: 'grupos_permissao'
+            referencedColumns: ['id']
+          },
+        ]
       }
       configuracoes: {
         Row: {
@@ -1164,6 +1175,7 @@ export const Constants = {
 //   eh_gestor: boolean (not null, default: false)
 //   status: character varying (not null, default: 'Ativo'::character varying)
 //   avatar_url: text (nullable)
+//   grupo_id: uuid (nullable)
 // Table: configuracoes
 //   id: uuid (not null, default: gen_random_uuid())
 //   chave: character varying (not null)
@@ -1324,6 +1336,7 @@ export const Constants = {
 //   CHECK ciclos_avaliacao_tipo_check: CHECK (((tipo)::text = ANY ((ARRAY['Início Experiência'::character varying, 'Fim de Experiência'::character varying, 'Normal'::character varying, 'Experiência'::character varying, 'Recorrente'::character varying])::text[])))
 // Table: colaboradores
 //   UNIQUE colaboradores_cpf_key: UNIQUE (cpf)
+//   FOREIGN KEY colaboradores_grupo_id_fkey: FOREIGN KEY (grupo_id) REFERENCES grupos_permissao(id) ON DELETE SET NULL
 //   PRIMARY KEY colaboradores_pkey: PRIMARY KEY (id)
 // Table: configuracoes
 //   UNIQUE configuracoes_chave_key: UNIQUE (chave)
@@ -2088,6 +2101,46 @@ export const Constants = {
 //   END;
 //   $function$
 //
+// FUNCTION sync_grupo_id_to_colaboradores()
+//   CREATE OR REPLACE FUNCTION public.sync_grupo_id_to_colaboradores()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//     IF TG_OP = 'INSERT' THEN
+//       IF NEW.grupo_id IS NOT NULL AND NEW.email IS NOT NULL THEN
+//         UPDATE public.colaboradores SET grupo_id = NEW.grupo_id WHERE email = NEW.email;
+//       END IF;
+//     ELSIF TG_OP = 'UPDATE' THEN
+//       IF (NEW.grupo_id IS DISTINCT FROM OLD.grupo_id OR NEW.email IS DISTINCT FROM OLD.email) AND NEW.email IS NOT NULL THEN
+//         UPDATE public.colaboradores SET grupo_id = NEW.grupo_id WHERE email = NEW.email;
+//       END IF;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
+// FUNCTION sync_grupo_id_to_usuarios()
+//   CREATE OR REPLACE FUNCTION public.sync_grupo_id_to_usuarios()
+//    RETURNS trigger
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   BEGIN
+//     IF TG_OP = 'INSERT' THEN
+//       IF NEW.grupo_id IS NOT NULL AND NEW.email IS NOT NULL THEN
+//         UPDATE public.usuarios SET grupo_id = NEW.grupo_id WHERE email = NEW.email;
+//       END IF;
+//     ELSIF TG_OP = 'UPDATE' THEN
+//       IF (NEW.grupo_id IS DISTINCT FROM OLD.grupo_id OR NEW.email IS DISTINCT FROM OLD.email) AND NEW.email IS NOT NULL THEN
+//         UPDATE public.usuarios SET grupo_id = NEW.grupo_id WHERE email = NEW.email;
+//       END IF;
+//     END IF;
+//     RETURN NEW;
+//   END;
+//   $function$
+//
 // FUNCTION trigger_assign_gestor_to_setor_webhook()
 //   CREATE OR REPLACE FUNCTION public.trigger_assign_gestor_to_setor_webhook()
 //    RETURNS trigger
@@ -2491,6 +2544,7 @@ export const Constants = {
 //   trg_audit_colaboradores: CREATE TRIGGER trg_audit_colaboradores AFTER INSERT OR DELETE OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 //   trg_native_update_gestor_id_setor: CREATE TRIGGER trg_native_update_gestor_id_setor AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION native_update_gestor_id_setor()
 //   trg_sync_avatar_to_usuarios: CREATE TRIGGER trg_sync_avatar_to_usuarios AFTER INSERT OR UPDATE ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION sync_avatar_to_usuarios()
+//   trg_sync_grupo_id_to_usuarios: CREATE TRIGGER trg_sync_grupo_id_to_usuarios AFTER INSERT OR UPDATE OF grupo_id, email ON public.colaboradores FOR EACH ROW EXECUTE FUNCTION sync_grupo_id_to_usuarios()
 // Table: descritivos_funcao
 //   trg_audit_descritivos_funcao: CREATE TRIGGER trg_audit_descritivos_funcao AFTER INSERT OR DELETE OR UPDATE ON public.descritivos_funcao FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: dimensoes_avaliacao
@@ -2513,6 +2567,7 @@ export const Constants = {
 //   trg_audit_setores: CREATE TRIGGER trg_audit_setores AFTER INSERT OR DELETE OR UPDATE ON public.setores FOR EACH ROW EXECUTE FUNCTION fn_audit_logger()
 // Table: usuarios
 //   trg_sync_avatar_to_colaboradores: CREATE TRIGGER trg_sync_avatar_to_colaboradores AFTER INSERT OR UPDATE ON public.usuarios FOR EACH ROW EXECUTE FUNCTION sync_avatar_to_colaboradores()
+//   trg_sync_grupo_id_to_colaboradores: CREATE TRIGGER trg_sync_grupo_id_to_colaboradores AFTER INSERT OR UPDATE OF grupo_id, email ON public.usuarios FOR EACH ROW EXECUTE FUNCTION sync_grupo_id_to_colaboradores()
 
 // --- INDEXES ---
 // Table: agendamentos_recorrentes

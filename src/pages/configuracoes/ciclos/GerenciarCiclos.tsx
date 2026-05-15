@@ -56,8 +56,13 @@ import type { Database } from '@/lib/supabase/types'
 
 type Ciclo = Database['public']['Tables']['ciclos_avaliacao']['Row'] & { descricao?: string | null }
 
+import { useAuth } from '@/hooks/use-auth'
+
 export default function GerenciarCiclos() {
   const { toast } = useToast()
+  const { profile, permissionDetails } = useAuth()
+  const canEdit = profile?.role === 'Admin' || permissionDetails['ciclos']?.editar === true
+
   const [ciclos, setCiclos] = useState<Ciclo[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -247,12 +252,14 @@ export default function GerenciarCiclos() {
             Crie blocos de avaliação isolados para compor suas regras e fluxos.
           </CardDescription>
         </div>
-        <Button
-          onClick={handleNew}
-          className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4 mr-2" /> Novo Ciclo
-        </Button>
+        {canEdit && (
+          <Button
+            onClick={handleNew}
+            className="bg-[#ea5543] hover:bg-[#ea5543]/90 text-white w-full sm:w-auto"
+          >
+            <Plus className="h-4 w-4 mr-2" /> Novo Ciclo
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="px-0 md:px-6 space-y-4">
         <div className="flex items-center gap-3 px-4 md:px-0">
@@ -299,19 +306,22 @@ export default function GerenciarCiclos() {
                 >
                   <div className="flex items-center">Status {getSortIcon('status')}</div>
                 </TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                {canEdit && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
+                  <TableCell colSpan={canEdit ? 5 : 4} className="text-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin text-[#ea5543] mx-auto" />
                   </TableCell>
                 </TableRow>
               ) : filteredAndSortedCiclos.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell
+                    colSpan={canEdit ? 5 : 4}
+                    className="text-center py-8 text-muted-foreground"
+                  >
                     Nenhum ciclo encontrado.
                   </TableCell>
                 </TableRow>
@@ -352,27 +362,29 @@ export default function GerenciarCiclos() {
                         {c.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(c)}
-                        className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setDeletingId(c.id)
-                          setDeleteOpen(true)
-                        }}
-                        className="text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(c)}
+                          className="text-[#ea5543] hover:text-[#ee725f] hover:bg-[#f9c3ad]/20"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setDeletingId(c.id)
+                            setDeleteOpen(true)
+                          }}
+                          className="text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

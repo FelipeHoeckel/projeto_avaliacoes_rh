@@ -52,7 +52,7 @@ const MODULES = [
   { id: 'colaboradores', label: 'Cadastros: Colaboradores', type: 'boolean' },
   { id: 'estrutura', label: 'Cadastros: Estrutura', type: 'boolean' },
   { id: 'dimensoes', label: 'Dimensões de Avaliação', type: 'boolean' },
-  { id: 'ciclos', label: 'Ciclos de Avaliação', type: 'boolean' },
+  { id: 'ciclos', label: 'Ciclos de Avaliação', type: 'level' },
   { id: 'criterios', label: 'Critérios', type: 'boolean' },
 ]
 
@@ -75,7 +75,10 @@ export default function PermissoesTab() {
 
   const [formGroup, setFormGroup] = useState({ nome: '', descricao: '' })
   const [formPerms, setFormPerms] = useState<
-    Record<string, { permissao: boolean; nivel_acesso: string; usuarios_especificos: string[] }>
+    Record<
+      string,
+      { permissao: boolean; editar: boolean; nivel_acesso: string; usuarios_especificos: string[] }
+    >
   >({})
 
   const fetchData = async () => {
@@ -123,6 +126,7 @@ export default function PermissoesTab() {
     MODULES.forEach((m) => {
       initialPerms[m.id] = {
         permissao: false,
+        editar: false,
         nivel_acesso: m.type === 'level' ? 'equipe' : '',
         usuarios_especificos: [],
       }
@@ -134,6 +138,7 @@ export default function PermissoesTab() {
         if (initialPerms[p.funcionalidade]) {
           initialPerms[p.funcionalidade] = {
             permissao: p.permissao,
+            editar: p.editar || false,
             nivel_acesso: p.nivel_acesso || 'equipe',
             usuarios_especificos: p.usuarios_especificos || [],
           }
@@ -151,6 +156,7 @@ export default function PermissoesTab() {
     MODULES.forEach((m) => {
       initialPerms[m.id] = {
         permissao: false,
+        editar: false,
         nivel_acesso: m.type === 'level' ? 'equipe' : '',
         usuarios_especificos: [],
       }
@@ -165,6 +171,7 @@ export default function PermissoesTab() {
       if (initialPerms[p.funcionalidade]) {
         initialPerms[p.funcionalidade] = {
           permissao: p.permissao,
+          editar: p.editar || false,
           nivel_acesso: p.nivel_acesso || 'equipe',
           usuarios_especificos: p.usuarios_especificos || [],
         }
@@ -209,6 +216,7 @@ export default function PermissoesTab() {
           p_permissao: p.permissao,
           p_nivel_acesso: p.nivel_acesso || null,
           p_usuarios_especificos: p.usuarios_especificos || [],
+          p_editar: p.editar || false,
         })
       }
       toast({ title: 'Sucesso', description: 'Grupo salvo com sucesso.' })
@@ -232,6 +240,7 @@ export default function PermissoesTab() {
           p_permissao: p.permissao,
           p_nivel_acesso: p.nivel_acesso || null,
           p_usuarios_especificos: p.usuarios_especificos || [],
+          p_editar: p.editar || false,
         })
       }
       toast({ title: 'Sucesso', description: 'Permissões salvas com sucesso.' })
@@ -274,26 +283,49 @@ export default function PermissoesTab() {
               className="data-[state=checked]:bg-[#ea5543]"
             />
           </div>
-          {m.type === 'level' && formPerms[m.id]?.permissao && (
-            <div className="pt-2 border-t space-y-2 animate-in fade-in">
-              <Label className="text-xs text-muted-foreground">Nível de Acesso</Label>
-              <select
-                value={formPerms[m.id]?.nivel_acesso || 'equipe'}
-                onChange={(e) =>
-                  setFormPerms((prev) => ({
-                    ...prev,
-                    [m.id]: { ...prev[m.id], nivel_acesso: e.target.value },
-                  }))
-                }
-                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {ACCESS_LEVELS.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-              {formPerms[m.id]?.nivel_acesso === 'especificos' && (
+          {formPerms[m.id]?.permissao && (
+            <div className="pt-2 border-t space-y-3 animate-in fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">Ação Permitida</Label>
+                  <select
+                    value={formPerms[m.id]?.editar ? 'editar' : 'visualizar'}
+                    onChange={(e) =>
+                      setFormPerms((prev) => ({
+                        ...prev,
+                        [m.id]: { ...prev[m.id], editar: e.target.value === 'editar' },
+                      }))
+                    }
+                    className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543]"
+                  >
+                    <option value="visualizar">Apenas Visualizar</option>
+                    <option value="editar">Visualizar e Editar</option>
+                  </select>
+                </div>
+                {m.type === 'level' && (
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Escopo de Dados</Label>
+                    <select
+                      value={formPerms[m.id]?.nivel_acesso || 'equipe'}
+                      onChange={(e) =>
+                        setFormPerms((prev) => ({
+                          ...prev,
+                          [m.id]: { ...prev[m.id], nivel_acesso: e.target.value },
+                        }))
+                      }
+                      className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543]"
+                    >
+                      {ACCESS_LEVELS.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {m.type === 'level' && formPerms[m.id]?.nivel_acesso === 'especificos' && (
                 <div className="pt-2 animate-in fade-in">
                   <Label className="text-xs text-muted-foreground mb-1 block">
                     Selecione os usuários

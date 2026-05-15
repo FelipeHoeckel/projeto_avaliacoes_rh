@@ -53,7 +53,7 @@ import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
 
 export default function Avaliacoes() {
   const { toast } = useToast()
-  const { profile } = useAuth()
+  const { profile, permissionDetails } = useAuth()
   const [avaliacoes, setAvaliacoes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [colaboradores, setColaboradores] = useState<any[]>([])
@@ -264,7 +264,10 @@ export default function Avaliacoes() {
   }
 
   const openEvaluation = async (avaliacao: any) => {
-    const canEdit = profile?.role === 'Admin' || profile?.role === 'RH'
+    const canEdit =
+      profile?.role === 'Admin' ||
+      profile?.role === 'RH' ||
+      permissionDetails['avaliacoes']?.editar === true
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
@@ -999,7 +1002,9 @@ export default function Avaliacoes() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">Gestão de Avaliações</h1>
-        {(profile?.role === 'Admin' || profile?.role === 'RH') && (
+        {(profile?.role === 'Admin' ||
+          profile?.role === 'RH' ||
+          permissionDetails['avaliacoes']?.editar === true) && (
           <Button
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-[#ea5543] hover:bg-[#ee725f] text-white shadow-sm flex items-center gap-2"
@@ -1136,7 +1141,9 @@ export default function Avaliacoes() {
               ) : (
                 filteredAvaliacoes.map((av) => {
                   const canEditAv =
-                    (profile?.role === 'Admin' || profile?.role === 'RH') &&
+                    (profile?.role === 'Admin' ||
+                      profile?.role === 'RH' ||
+                      permissionDetails['avaliacoes']?.editar === true) &&
                     av.status !== 'Concluído'
 
                   return (
@@ -1205,7 +1212,9 @@ export default function Avaliacoes() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          {(profile?.role === 'Admin' || profile?.role === 'RH') && (
+                          {(profile?.role === 'Admin' ||
+                            profile?.role === 'RH' ||
+                            permissionDetails['avaliacoes']?.editar === true) && (
                             <Button
                               variant="outline"
                               size="sm"

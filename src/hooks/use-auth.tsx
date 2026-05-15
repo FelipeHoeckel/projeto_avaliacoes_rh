@@ -6,6 +6,7 @@ export interface PermissaoDetalhe {
   permissao: boolean
   nivel_acesso?: string
   usuarios_especificos?: string[]
+  editar?: boolean
 }
 
 export interface UserProfile {
@@ -87,6 +88,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           permissao: p.permissao,
           nivel_acesso: p.nivel_acesso,
           usuarios_especificos: p.usuarios_especificos,
+          editar: p.editar,
         }
       })
 
@@ -97,6 +99,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             permissao: p.permissao,
             nivel_acesso: p.nivel_acesso,
             usuarios_especificos: p.usuarios_especificos,
+            editar: p.editar,
           }
         })
       }
