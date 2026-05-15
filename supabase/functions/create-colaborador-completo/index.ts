@@ -58,6 +58,7 @@ Deno.serve(async (req: Request) => {
       status,
       necessidade_experiencia,
       ciclos_selecionados,
+      avatar_url,
     } = body
 
     const dataIngresso = data_contratacao || data_inicio
@@ -110,6 +111,7 @@ Deno.serve(async (req: Request) => {
         telefone: telefone ? telefone.replace(/\D/g, '') : null,
         eh_gestor: isGestor,
         status: 'Ativo',
+        avatar_url: avatar_url || null,
       })
       .select('id')
       .single()

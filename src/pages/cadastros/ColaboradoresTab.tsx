@@ -14,6 +14,7 @@ import {
   AlertCircle,
   ArrowRight,
   Mail,
+  Camera,
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -132,6 +133,7 @@ const defaultWizardData = {
   necessita_experiencia: false,
   ciclos_experiencia_ids: [] as string[],
   contract_id: '',
+  avatar_url: '',
 }
 
 function ErrorMsg({ message }: { message?: string }) {
@@ -168,6 +170,7 @@ export default function ColaboradoresTab() {
   const [wizardStep, setWizardStep] = useState(1)
   const [wizardData, setWizardData] = useState(defaultWizardData)
   const [wizardErrors, setWizardErrors] = useState<Record<string, string>>({})
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
 
   const [isNovaContratacao, setIsNovaContratacao] = useState(false)
   const [isInactivateConfirmOpen, setIsInactivateConfirmOpen] = useState(false)
@@ -384,6 +387,7 @@ export default function ColaboradoresTab() {
         ciclos_experiencia_ids:
           emp.latestCargo?.ciclos_experiencia_ids || emp.latestSetor?.ciclos_experiencia_ids || [],
         contract_id: activeContract?.id || '',
+        avatar_url: emp.avatar_url || '',
       })
       if (emp.status === 'Inativo') {
         setWizardStep(0)
@@ -485,6 +489,36 @@ export default function ColaboradoresTab() {
     setWizardStep((s) => s + 1)
   }
 
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    try {
+      setUploadingAvatar(true)
+      const fileExt = file.name.split('.').pop()
+      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`
+      const filePath = `colaboradores/${fileName}`
+
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file)
+      if (uploadError) throw uploadError
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatars').getPublicUrl(filePath)
+
+      setWizardData((prev) => ({ ...prev, avatar_url: publicUrl }))
+      toast({ title: 'Sucesso', description: 'Foto carregada com sucesso.' })
+    } catch (error: any) {
+      toast({
+        title: 'Erro',
+        description: error.message || 'Falha ao fazer upload da foto.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   const handleSaveWizard = async (isInactivatingParam: boolean | any = false) => {
     const isInactivating = isInactivatingParam === true
     const errors: Record<string, string> = {}
@@ -554,6 +588,7 @@ export default function ColaboradoresTab() {
         ciclos_selecionados: isNovaContratacao ? wizardData.ciclos_experiencia_ids : [],
         atualizar_data_base_recorrente: false,
         nova_contratacao: isNovaContratacao,
+        avatar_url: wizardData.avatar_url,
       }
 
       const { data, error } = await supabase.functions.invoke('update-colaborador-completo', {
@@ -616,6 +651,7 @@ export default function ColaboradoresTab() {
         ciclos_selecionados: wizardData.necessita_experiencia
           ? wizardData.ciclos_experiencia_ids
           : [],
+        avatar_url: wizardData.avatar_url,
       }
 
       const { data, error } = await supabase.functions.invoke('create-colaborador-completo', {
@@ -1242,6 +1278,54 @@ export default function ColaboradoresTab() {
                         Preencha as informações básicas do colaborador.
                       </p>
                     </div>
+
+                    <div className="flex justify-center mb-6">
+                      <div className="relative group rounded-full">
+                        <Avatar className="w-24 h-24 border-2 border-border shadow-sm">
+                          <AvatarImage
+                            src={wizardData.avatar_url || ''}
+                            alt={wizardData.nome}
+                            className="object-cover"
+                          />
+                          <AvatarFallback className="bg-muted text-muted-foreground text-2xl">
+                            {wizardData.nome ? (
+                              wizardData.nome.charAt(0).toUpperCase()
+                            ) : (
+                              <User className="h-10 w-10" />
+                            )}
+                          </AvatarFallback>
+                        </Avatar>
+
+                        {!isInactiveReadOnly && (
+                          <label
+                            htmlFor="avatar-upload"
+                            className={cn(
+                              'absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-white transition-opacity rounded-full cursor-pointer',
+                              uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                            )}
+                          >
+                            {uploadingAvatar ? (
+                              <Loader2 className="w-6 h-6 animate-spin" />
+                            ) : (
+                              <>
+                                <Camera className="w-6 h-6 mb-1" />
+                                <span className="text-[10px] font-medium">Alterar</span>
+                              </>
+                            )}
+                          </label>
+                        )}
+
+                        <input
+                          id="avatar-upload"
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleAvatarChange}
+                          disabled={isInactiveReadOnly || uploadingAvatar}
+                        />
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="wiz_nome" className="text-sm">

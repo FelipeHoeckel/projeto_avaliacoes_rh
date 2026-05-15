@@ -63,6 +63,7 @@ Deno.serve(async (req: Request) => {
       ciclos_selecionados,
       atualizar_data_base_recorrente,
       nova_contratacao,
+      avatar_url,
     } = body
 
     if (!colaborador_id || !nome || !nome.trim()) {
@@ -108,6 +109,7 @@ Deno.serve(async (req: Request) => {
         telefone: telefone ? telefone.replace(/\D/g, '') : null,
         eh_gestor,
         status: status || 'Ativo',
+        avatar_url: avatar_url || null,
       })
       .eq('id', colaborador_id)
 
