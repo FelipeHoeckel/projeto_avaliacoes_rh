@@ -111,6 +111,7 @@ Deno.serve(async (req: Request) => {
         eh_gestor,
         status: status || 'Ativo',
         avatar_url: avatar_url || null,
+        grupo_id: grupo_id || null,
       })
       .eq('id', colaborador_id)
 

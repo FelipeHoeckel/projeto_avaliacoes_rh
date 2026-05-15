@@ -113,6 +113,7 @@ Deno.serve(async (req: Request) => {
         eh_gestor: isGestor,
         status: 'Ativo',
         avatar_url: avatar_url || null,
+        grupo_id: grupo_id || null,
       })
       .select('id')
       .single()

@@ -365,9 +365,7 @@ export default function UsuariosTab() {
               <Label>Grupo de Permissão</Label>
               <Select
                 value={formData.grupo_id || 'none'}
-                onValueChange={(v) =>
-                  setFormData({ ...formData, grupo_id: v === 'none' ? null : v })
-                }
+                onValueChange={(v) => setFormData({ ...formData, grupo_id: v === 'none' ? '' : v })}
               >
                 <SelectTrigger className="focus-visible:ring-[#ea5543]">
                   <SelectValue placeholder="Nenhum" />

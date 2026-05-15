@@ -273,7 +273,7 @@ export default function ColaboradoresTab() {
           latestSetor: activeSetor,
           nextEvaluationDate: nextEval?.data_vencimento || null,
           nextEvaluationCycle: nextEval?.ciclo || null,
-          grupo_id: usuario?.grupo_id || '',
+          grupo_id: c.grupo_id || usuario?.grupo_id || '',
         }
       })
       setColaboradores(mapped)
