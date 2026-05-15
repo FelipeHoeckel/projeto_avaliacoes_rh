@@ -28,7 +28,7 @@ import {
   Settings,
   LogOut,
   User,
-  HeartPulse,
+  TrendingUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
@@ -111,9 +111,9 @@ export default function Layout() {
       <div className="flex min-h-screen w-full bg-background">
         <Sidebar variant="inset">
           <SidebarHeader className="h-16 flex items-center justify-center border-b px-4">
-            <Link to="/" className="flex items-center gap-2 font-bold text-sm text-[#ea5543]">
-              <HeartPulse className="h-6 w-6 shrink-0" />
-              <span className="leading-tight">Plano de Desenvolvimento Individual</span>
+            <Link to="/" className="flex items-center gap-2 font-bold text-xl text-[#ea5543]">
+              <TrendingUp className="h-6 w-6 shrink-0" />
+              <span className="leading-tight tracking-wider">PDI</span>
             </Link>
           </SidebarHeader>
           <SidebarContent className="px-2 py-4">
