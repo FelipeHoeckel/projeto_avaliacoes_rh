@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { Loader2, TrendingUp } from 'lucide-react'
-import logoImg from '@/assets/logo-dicorpo-sem-fundo-preto3-7982b.png'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -47,11 +46,12 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md space-y-8 rounded-2xl border bg-card p-8 shadow-lg">
         <div className="flex flex-col items-center space-y-4">
-          <img src={logoImg} alt="Dicorpo" className="h-14 w-auto object-contain" />
           <div className="flex flex-col items-center space-y-2">
             <div className="flex items-center justify-center space-x-2">
               <TrendingUp className="h-8 w-8 text-[#ea5543]" />
-              <h1 className="text-2xl font-bold tracking-tight text-foreground text-center">PDI</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground text-center">
+                PDI DICORPO
+              </h1>
             </div>
             <p className="text-sm text-muted-foreground text-center">
               Entre com suas credenciais para acessar a plataforma
