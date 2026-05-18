@@ -291,6 +291,7 @@ export default function Avaliacoes() {
       profile?.role === 'Admin' ||
       profile?.role === 'RH' ||
       permissionDetails['avaliacoes']?.editar === true ||
+      permissionDetails['Avaliações']?.editar === true ||
       isGestorDaAvaliacao
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
@@ -932,7 +933,9 @@ export default function Avaliacoes() {
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">Gestão de Avaliações</h1>
         {(profile?.role === 'Admin' ||
           profile?.role === 'RH' ||
-          permissionDetails['avaliacoes']?.editar === true) && (
+          profile?.role === 'Gestor' ||
+          permissionDetails['avaliacoes']?.editar === true ||
+          permissionDetails['Avaliações']?.editar === true) && (
           <Button
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-[#ea5543] hover:bg-[#ee725f] text-white shadow-sm flex items-center gap-2"
@@ -1075,6 +1078,7 @@ export default function Avaliacoes() {
                     (profile?.role === 'Admin' ||
                       profile?.role === 'RH' ||
                       permissionDetails['avaliacoes']?.editar === true ||
+                      permissionDetails['Avaliações']?.editar === true ||
                       isGestorDaAvaliacao) &&
                     av.status !== 'Concluído'
 
@@ -1152,6 +1156,7 @@ export default function Avaliacoes() {
                           {(profile?.role === 'Admin' ||
                             profile?.role === 'RH' ||
                             permissionDetails['avaliacoes']?.editar === true ||
+                            permissionDetails['Avaliações']?.editar === true ||
                             isGestorDaAvaliacao) && (
                             <Button
                               variant="outline"
