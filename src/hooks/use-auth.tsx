@@ -90,19 +90,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           .replace(/[\u0300-\u036f]/g, '')
       }
 
+      const consolidatedMap: Record<string, any> = {}
+
       groupPermsData.forEach((p) => {
         const key = p.funcionalidade?.trim() || ''
         if (!key) return
         const nKey = normalizeKey(key)
-        perms[key] = p.permissao || p.editar
-        perms[nKey] = p.permissao || p.editar
-        permsDet[key] = {
-          permissao: p.permissao,
-          nivel_acesso: p.nivel_acesso,
-          usuarios_especificos: p.usuarios_especificos,
-          editar: p.editar,
-        }
-        permsDet[nKey] = permsDet[key]
+        consolidatedMap[nKey] = p
+        consolidatedMap[key] = p
       })
 
       if (permsData) {
@@ -110,23 +105,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           const key = p.funcionalidade?.trim() || ''
           if (!key) return
           const nKey = normalizeKey(key)
-          const existingDet = permsDet[key] || permsDet[nKey] || {}
 
-          const mergedPermissao = p.permissao === true || existingDet.permissao === true
-          const mergedEditar = p.editar === true || existingDet.editar === true
-
-          perms[key] = mergedPermissao || mergedEditar
-          perms[nKey] = mergedPermissao || mergedEditar
-
-          permsDet[key] = {
-            permissao: mergedPermissao,
-            nivel_acesso: p.nivel_acesso || existingDet.nivel_acesso,
-            usuarios_especificos: p.usuarios_especificos || existingDet.usuarios_especificos,
-            editar: mergedEditar,
-          }
-          permsDet[nKey] = permsDet[key]
+          // Permissões diretas do usuário sobrepõem as permissões do grupo
+          consolidatedMap[nKey] = p
+          consolidatedMap[key] = p
         })
       }
+
+      Object.keys(consolidatedMap).forEach((key) => {
+        const p = consolidatedMap[key]
+        const hasAccess = p.permissao === true || p.editar === true
+        perms[key] = hasAccess
+        permsDet[key] = {
+          permissao: p.permissao === true,
+          nivel_acesso: p.nivel_acesso,
+          usuarios_especificos: p.usuarios_especificos,
+          editar: p.editar === true,
+        }
+      })
 
       setProfile(profileData as UserProfile | null)
       setPermissions(perms)
@@ -152,6 +148,51 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let mounted = true
+    let realtimeSubscription: any = null
+
+    const setupRealtime = (userId: string) => {
+      if (realtimeSubscription) {
+        supabase.removeChannel(realtimeSubscription)
+      }
+      realtimeSubscription = supabase
+        .channel('auth-permissions')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'permissoes_usuario',
+            filter: `usuario_id=eq.${userId}`,
+          },
+          () => {
+            fetchProfileAndPermissions(userId)
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'permissoes_grupo',
+          },
+          () => {
+            fetchProfileAndPermissions(userId)
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'usuarios',
+            filter: `id=eq.${userId}`,
+          },
+          () => {
+            fetchProfileAndPermissions(userId)
+          },
+        )
+        .subscribe()
+    }
 
     const loadSession = async () => {
       const {
@@ -162,6 +203,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(session?.user ?? null)
         if (session?.user) {
           fetchProfileAndPermissions(session.user.id)
+          setupRealtime(session.user.id)
         } else {
           setLoading(false)
         }
@@ -178,9 +220,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (session?.user) {
         setLoading(true)
         fetchProfileAndPermissions(session.user.id)
+        setupRealtime(session.user.id)
       } else {
+        if (realtimeSubscription) {
+          supabase.removeChannel(realtimeSubscription)
+          realtimeSubscription = null
+        }
         setProfile(null)
         setPermissions({})
+        setPermissionDetails({})
         setLoading(false)
       }
     })
@@ -188,6 +236,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       mounted = false
       subscription.unsubscribe()
+      if (realtimeSubscription) {
+        supabase.removeChannel(realtimeSubscription)
+      }
     }
   }, [fetchProfileAndPermissions])
 

@@ -517,6 +517,19 @@ export default function Avaliacoes() {
   }
 
   const handleCreateEvaluation = async () => {
+    if (
+      profile?.role !== 'Admin' &&
+      permissionDetails['avaliacoes']?.editar !== true &&
+      permissionDetails['Avaliações']?.editar !== true
+    ) {
+      toast({
+        title: 'Acesso Negado',
+        description: 'Você não tem permissão para criar avaliações manualmente.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     if (!newEvaluation.colaboradorId || !newEvaluation.dataLimite) {
       toast({
         title: 'Preencha os campos obrigatórios (Colaborador e Data Vencimento)',
@@ -668,6 +681,24 @@ export default function Avaliacoes() {
   }
 
   const handleUpdateEvaluation = async () => {
+    const evaluatorId =
+      editingEvaluation.gestorId || getGestorForColaborador(editingEvaluation.colaborador_id)
+    const isGestorDaAvaliacao = evaluatorId === myColabId
+
+    if (
+      profile?.role !== 'Admin' &&
+      permissionDetails['avaliacoes']?.editar !== true &&
+      permissionDetails['Avaliações']?.editar !== true &&
+      !isGestorDaAvaliacao
+    ) {
+      toast({
+        title: 'Acesso Negado',
+        description: 'Você não tem permissão para editar esta avaliação.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     try {
       const { error } = await supabase
         .from('avaliacoes')

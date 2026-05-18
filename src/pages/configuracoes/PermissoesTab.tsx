@@ -171,11 +171,30 @@ export default function PermissoesTab() {
       }
     })
 
+    if (u.grupo_id) {
+      const { data: gData } = await supabase
+        .from('permissoes_grupo')
+        .select('*')
+        .eq('grupo_id', u.grupo_id)
+
+      gData?.forEach((p) => {
+        if (initialPerms[p.funcionalidade]) {
+          initialPerms[p.funcionalidade] = {
+            permissao: p.permissao,
+            editar: p.editar || false,
+            nivel_acesso: p.nivel_acesso || 'equipe',
+            usuarios_especificos: p.usuarios_especificos || [],
+          }
+        }
+      })
+    }
+
     const { data } = await supabase
       .from('permissoes_usuario' as any)
       .select('*')
       .eq('usuario_id', u.id)
       .is('setor_id', null)
+
     data?.forEach((p) => {
       if (initialPerms[p.funcionalidade]) {
         initialPerms[p.funcionalidade] = {
