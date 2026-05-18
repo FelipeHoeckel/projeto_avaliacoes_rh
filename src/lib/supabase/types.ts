@@ -1423,7 +1423,7 @@ export const Constants = {
 //   Policy "Allow authenticated users to insert audit_log" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "Allow authenticated users to read audit_log" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'auditoria'::character varying))
 // Table: avaliacoes
 //   Policy "Allow authenticated users to delete avaliacoes" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1452,11 +1452,12 @@ export const Constants = {
 //   Policy "Admins delete configuracoes" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
 //   Policy "Admins insert configuracoes" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'email'::character varying))
 //   Policy "Admins select configuracoes" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'email'::character varying))
 //   Policy "Admins update configuracoes" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'email'::character varying))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'email'::character varying))
 // Table: criterios_avaliacao
 //   Policy "rls_criterios_delete" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
@@ -1486,9 +1487,10 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 // Table: grupos_permissao
 //   Policy "Admins manage grupos" (ALL, PERMISSIVE) roles={authenticated}
-//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 //   Policy "Users read own group" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: ((id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text))
+//     USING: ((id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 // Table: historico_cargos
 //   Policy "authenticated_delete_hc" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1547,19 +1549,20 @@ export const Constants = {
 //     WITH CHECK: true
 // Table: permissoes_grupo
 //   Policy "Admins manage permissoes_grupo" (ALL, PERMISSIVE) roles={authenticated}
-//     USING: ((get_user_role(auth.uid()))::text = 'Admin'::text)
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 //   Policy "Users read own group perms" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: ((grupo_id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text))
+//     USING: ((grupo_id IN ( SELECT usuarios.grupo_id    FROM usuarios   WHERE (usuarios.id = auth.uid()))) OR ((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 // Table: permissoes_usuario
 //   Policy "Admins atualizam" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
-//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 //   Policy "Admins deletam" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 //   Policy "Admins inserem" (INSERT, PERMISSIVE) roles={authenticated}
-//     WITH CHECK: (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text))))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 //   Policy "Ver proprias permissoes ou ser admin" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: ((usuario_id = auth.uid()) OR (EXISTS ( SELECT 1    FROM usuarios   WHERE ((usuarios.id = auth.uid()) AND ((usuarios.role)::text = 'Admin'::text)))))
+//     USING: ((usuario_id = auth.uid()) OR ((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'permissoes'::character varying))
 // Table: respostas_avaliacao
 //   Policy "Allow authenticated users to delete respostas_avaliacao" (DELETE, PERMISSIVE) roles={authenticated}
 //     USING: true
@@ -1581,12 +1584,12 @@ export const Constants = {
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
 // Table: usuarios
 //   Policy "Allow authenticated to delete usuarios" (DELETE, PERMISSIVE) roles={authenticated}
-//     USING: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'usuarios'::character varying))
 //   Policy "Allow authenticated to insert usuarios" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "Allow authenticated to update usuarios" (UPDATE, PERMISSIVE) roles={authenticated}
-//     USING: true
-//     WITH CHECK: true
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'usuarios'::character varying) OR (id = auth.uid()))
+//     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'usuarios'::character varying) OR (id = auth.uid()))
 //   Policy "Allow authenticated users to read usuarios" (SELECT, PERMISSIVE) roles={authenticated}
 //     USING: true
 
