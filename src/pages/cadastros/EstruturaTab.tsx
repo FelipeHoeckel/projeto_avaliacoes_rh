@@ -16,8 +16,13 @@ import { NodeData, buildTree, filterTree } from './utils'
 import { TreeItem } from './components/TreeItem'
 import { NodeDetailsModal } from './components/NodeDetailsModal'
 
+import { useAuth } from '@/hooks/use-auth'
+
 export default function EstruturaTab() {
   const { toast } = useToast()
+  const { profile, permissionDetails } = useAuth()
+  const canEdit = profile?.role === 'Admin' || permissionDetails['estrutura']?.editar === true
+
   const [sectors, setSectors] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -94,6 +99,13 @@ export default function EstruturaTab() {
   }
 
   const handleEdit = (node: NodeData) => {
+    if (!canEdit) {
+      return toast({
+        title: 'Acesso Negado',
+        description: 'Você não tem permissão para editar.',
+        variant: 'destructive',
+      })
+    }
     toast({
       title: 'Editar Registro',
       description: `A edição detalhada de "${node.name}" está em desenvolvimento.`,
@@ -101,6 +113,13 @@ export default function EstruturaTab() {
   }
 
   const handleDelete = async (node: NodeData) => {
+    if (!canEdit) {
+      return toast({
+        title: 'Acesso Negado',
+        description: 'Você não tem permissão para excluir.',
+        variant: 'destructive',
+      })
+    }
     if (node.type === 'dept') {
       if (node.children && node.children.length > 0) {
         toast({

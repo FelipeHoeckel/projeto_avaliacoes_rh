@@ -55,22 +55,29 @@ const ProtectedRoute = ({
   const isAdmin = profile?.role === 'Admin'
 
   if (!isAdmin) {
-    if (allowedRoles && (!profile || !allowedRoles.includes(profile.role))) {
-      return <UnauthorizedRedirect />
-    }
+    const normalizeKey = (k: string) =>
+      k
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
 
+    let hasFeature = false
     if (requiredFeatures && requiredFeatures.length > 0) {
-      const normalizeKey = (k: string) =>
-        k
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-      const hasPermission = requiredFeatures.some(
+      hasFeature = requiredFeatures.some(
         (feat) => permissions[feat] || permissions[normalizeKey(feat)],
       )
-      if (!hasPermission) {
+    } else {
+      hasFeature = true
+    }
+
+    let hasRole = allowedRoles ? profile && allowedRoles.includes(profile.role) : true
+
+    if (requiredFeatures && requiredFeatures.length > 0) {
+      if (!hasFeature) {
         return <UnauthorizedRedirect />
       }
+    } else if (!hasRole) {
+      return <UnauthorizedRedirect />
     }
   }
 

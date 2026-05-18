@@ -93,8 +93,13 @@ const defaultDescFields = {
   criterios_avaliacao: [],
 }
 
+import { useAuth } from '@/hooks/use-auth'
+
 export default function DescritivosTab() {
   const { toast } = useToast()
+  const { profile, permissionDetails } = useAuth()
+  const canEdit = profile?.role === 'Admin' || permissionDetails['descritivos']?.editar === true
+
   const [descriptions, setDescriptions] = useState<Descritivo[]>([])
   const [dimensions, setDimensions] = useState<Dimension[]>([])
   const [loading, setLoading] = useState(true)
@@ -398,12 +403,14 @@ export default function DescritivosTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button
-          onClick={() => openDialog()}
-          className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
-        >
-          <Plus className="w-4 h-4 mr-1.5" /> Novo Descritivo
-        </Button>
+        {canEdit && (
+          <Button
+            onClick={() => openDialog()}
+            className="bg-[#ea5543] hover:bg-[#ee725f] text-white transition-transform active:scale-[0.98]"
+          >
+            <Plus className="w-4 h-4 mr-1.5" /> Novo Descritivo
+          </Button>
+        )}
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
@@ -465,30 +472,32 @@ export default function DescritivosTab() {
                     </TableCell>
                     <TableCell className="text-[#6b7280] text-sm">{desc.tipo || '-'}</TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={() => openDialog(desc)}
-                          >
-                            <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                            onClick={() => requestDeleteDesc(desc)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {canEdit && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={() => openDialog(desc)}
+                            >
+                              <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                              onClick={() => requestDeleteDesc(desc)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

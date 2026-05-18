@@ -149,8 +149,13 @@ function ErrorMsg({ message }: { message?: string }) {
 
 const SelectSkeleton = () => <Skeleton className="h-10 w-full rounded-md" />
 
+import { useAuth } from '@/hooks/use-auth'
+
 export default function ColaboradoresTab() {
   const { toast } = useToast()
+  const { profile, permissionDetails } = useAuth()
+  const canEdit = profile?.role === 'Admin' || permissionDetails['colaboradores']?.editar === true
+
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [cargos, setCargos] = useState<any[]>([])
   const [setores, setSetores] = useState<any[]>([])
@@ -1012,12 +1017,14 @@ export default function ColaboradoresTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button
-          onClick={() => openDialog()}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground w-full lg:w-auto transition-transform active:scale-[0.98]"
-        >
-          <Plus className="mr-2 h-4 w-4" /> Novo Colaborador
-        </Button>
+        {canEdit && (
+          <Button
+            onClick={() => openDialog()}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground w-full lg:w-auto transition-transform active:scale-[0.98]"
+          >
+            <Plus className="mr-2 h-4 w-4" /> Novo Colaborador
+          </Button>
+        )}
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
@@ -1059,12 +1066,14 @@ export default function ColaboradoresTab() {
               Você ainda não possui colaboradores no sistema. Comece adicionando o primeiro
               colaborador para gerenciar contratos, cargos e avaliações.
             </p>
-            <Button
-              onClick={() => openDialog()}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
-            >
-              <Plus className="mr-2 h-4 w-4" /> Adicionar Colaborador
-            </Button>
+            {canEdit && (
+              <Button
+                onClick={() => openDialog()}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground transition-transform active:scale-[0.98]"
+              >
+                <Plus className="mr-2 h-4 w-4" /> Adicionar Colaborador
+              </Button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto min-h-[400px]">
@@ -1196,36 +1205,39 @@ export default function ColaboradoresTab() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10 hover:text-primary"
-                            >
-                              <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onClick={() => openDialog(emp)}
-                            >
-                              <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onClick={() => requestInvite(emp)}
-                            >
-                              <Mail className="mr-2 h-4 w-4 text-muted-foreground" /> Enviar Convite
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                              onClick={() => requestDelete(emp)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {canEdit && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10 hover:text-primary"
+                              >
+                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                className="cursor-pointer"
+                                onClick={() => openDialog(emp)}
+                              >
+                                <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="cursor-pointer"
+                                onClick={() => requestInvite(emp)}
+                              >
+                                <Mail className="mr-2 h-4 w-4 text-muted-foreground" /> Enviar
+                                Convite
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                onClick={() => requestDelete(emp)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

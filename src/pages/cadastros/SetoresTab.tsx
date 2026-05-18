@@ -58,8 +58,13 @@ export type Sector = {
 
 export const initialSectors: any[] = []
 
+import { useAuth } from '@/hooks/use-auth'
+
 export default function SetoresTab() {
   const { toast } = useToast()
+  const { profile, permissionDetails } = useAuth()
+  const canEdit = profile?.role === 'Admin' || permissionDetails['setores']?.editar === true
+
   const [sectors, setSectors] = useState<Sector[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -277,12 +282,14 @@ export default function SetoresTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button
-          onClick={() => openDialog()}
-          className="bg-[#ea5543] hover:bg-[#ee725f] text-white w-full xl:w-auto transition-transform active:scale-[0.98] shrink-0"
-        >
-          <Plus className="mr-2 h-4 w-4" /> Novo Setor
-        </Button>
+        {canEdit && (
+          <Button
+            onClick={() => openDialog()}
+            className="bg-[#ea5543] hover:bg-[#ee725f] text-white w-full xl:w-auto transition-transform active:scale-[0.98] shrink-0"
+          >
+            <Plus className="mr-2 h-4 w-4" /> Novo Setor
+          </Button>
+        )}
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
@@ -338,30 +345,32 @@ export default function SetoresTab() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={() => openDialog(sector)}
-                          >
-                            <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                            onClick={() => requestDelete(sector)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {canEdit && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#f9c3ad]/20 hover:text-[#ea5543]"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={() => openDialog(sector)}
+                            >
+                              <Edit2 className="mr-2 h-4 w-4 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                              onClick={() => requestDelete(sector)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

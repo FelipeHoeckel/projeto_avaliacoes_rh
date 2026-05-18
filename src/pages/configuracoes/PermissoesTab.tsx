@@ -47,13 +47,13 @@ const MODULES = [
   { id: 'avaliacoes', label: 'Avaliações', type: 'level' },
   { id: 'pdi', label: 'PDI', type: 'level' },
   { id: 'pdc', label: 'PDC', type: 'level' },
-  { id: 'setores', label: 'Cadastros: Setores', type: 'boolean' },
-  { id: 'descritivos', label: 'Cadastros: Descritivos', type: 'boolean' },
-  { id: 'colaboradores', label: 'Cadastros: Colaboradores', type: 'boolean' },
-  { id: 'estrutura', label: 'Cadastros: Estrutura', type: 'boolean' },
-  { id: 'dimensoes', label: 'Dimensões de Avaliação', type: 'boolean' },
+  { id: 'setores', label: 'Cadastros: Setores', type: 'level' },
+  { id: 'descritivos', label: 'Cadastros: Descritivos', type: 'level' },
+  { id: 'colaboradores', label: 'Cadastros: Colaboradores', type: 'level' },
+  { id: 'estrutura', label: 'Cadastros: Estrutura', type: 'level' },
+  { id: 'dimensoes', label: 'Dimensões de Avaliação', type: 'level' },
   { id: 'ciclos', label: 'Ciclos de Avaliação', type: 'level' },
-  { id: 'criterios', label: 'Critérios', type: 'boolean' },
+  { id: 'criterios', label: 'Critérios', type: 'level' },
 ]
 
 export default function PermissoesTab() {
