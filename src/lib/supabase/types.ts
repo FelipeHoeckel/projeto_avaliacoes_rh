@@ -930,6 +930,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_read_colaborador_as_evaluated: {
+        Args: { p_colab_id: string; p_uid: string }
+        Returns: boolean
+      }
       can_read_colaborador_as_evaluator: {
         Args: { p_colab_id: string; p_uid: string }
         Returns: boolean
@@ -1448,7 +1452,7 @@ export const Constants = {
 //   Policy "authenticated_insert_colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "authenticated_select_colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'especificos'::text) AND (id IN ( SELECT (jsonb_array_elements_text(get_combined_specific_users(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying])))::uuid AS jsonb_array_elements_text))) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'equipe'::text) AND (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = colaboradores.id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))) OR can_read_colaborador_as_evaluator(id, auth.uid()))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'especificos'::text) AND (id IN ( SELECT (jsonb_array_elements_text(get_combined_specific_users(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying])))::uuid AS jsonb_array_elements_text))) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying, 'avaliacoes'::character varying, 'pdi'::character varying, 'pdc'::character varying]))::text = 'equipe'::text) AND (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = colaboradores.id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))) OR can_read_colaborador_as_evaluator(id, auth.uid()) OR can_read_colaborador_as_evaluated(id, auth.uid()))
 //   Policy "authenticated_update_colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1598,6 +1602,60 @@ export const Constants = {
 //     USING: true
 
 // --- DATABASE FUNCTIONS ---
+// FUNCTION can_read_colaborador_as_evaluated(uuid, uuid)
+//   CREATE OR REPLACE FUNCTION public.can_read_colaborador_as_evaluated(p_colab_id uuid, p_uid uuid)
+//    RETURNS boolean
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//     DECLARE
+//       v_my_colab_id uuid;
+//     BEGIN
+//       SELECT c.id INTO v_my_colab_id
+//       FROM public.colaboradores c
+//       JOIN public.usuarios u ON u.email = c.email
+//       WHERE u.id = p_uid
+//       LIMIT 1;
+//
+//       IF v_my_colab_id IS NULL THEN
+//         RETURN false;
+//       END IF;
+//
+//       -- Avaliador direto em alguma avaliação
+//       IF EXISTS (SELECT 1 FROM public.avaliacoes WHERE colaborador_id = v_my_colab_id AND gestor_id = p_colab_id) THEN
+//         RETURN true;
+//       END IF;
+//
+//       -- Avaliador direto em algum PDI
+//       IF EXISTS (SELECT 1 FROM public.pdis WHERE colaborador_id = v_my_colab_id AND gestor_id = p_colab_id) THEN
+//         RETURN true;
+//       END IF;
+//
+//       -- Gestor do setor ativo do colaborador
+//       IF EXISTS (
+//         SELECT 1
+//         FROM public.historico_setores hs
+//         JOIN public.setores s ON s.id = hs.setor_id
+//         WHERE hs.colaborador_id = v_my_colab_id AND hs.status = 'Ativo' AND s.gestor_id = p_colab_id
+//       ) THEN
+//         RETURN true;
+//       END IF;
+//
+//       -- Gestor do setor pai do setor ativo do colaborador
+//       IF EXISTS (
+//         SELECT 1
+//         FROM public.historico_setores hs
+//         JOIN public.setores s ON s.id = hs.setor_id
+//         JOIN public.setores sp ON sp.id = s.setor_pai_id
+//         WHERE hs.colaborador_id = v_my_colab_id AND hs.status = 'Ativo' AND sp.gestor_id = p_colab_id
+//       ) THEN
+//         RETURN true;
+//       END IF;
+//
+//       RETURN false;
+//     END;
+//     $function$
+//
 // FUNCTION can_read_colaborador_as_evaluator(uuid, uuid)
 //   CREATE OR REPLACE FUNCTION public.can_read_colaborador_as_evaluator(p_colab_id uuid, p_uid uuid)
 //    RETURNS boolean

@@ -16,6 +16,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { DateRange } from 'react-day-picker'
@@ -123,6 +124,7 @@ export default function PDI() {
   const [colaboradores, setColaboradores] = useState<any[]>([])
   const [isExporting, setIsExporting] = useState(false)
   const { toast } = useToast()
+  const { user, profile } = useAuth()
 
   const handleExportPDF = async () => {
     if (!selectedColab || !processedData || processedData.length === 0) return
@@ -432,15 +434,49 @@ export default function PDI() {
   }, [selectedAvaliacao, selectedColab])
 
   useEffect(() => {
-    supabase
-      .from('colaboradores')
-      .select('id, nome, avatar_url')
-      .eq('status', 'Ativo')
-      .order('nome')
-      .then(({ data }) => {
-        if (data) setColaboradores(data)
-      })
-  }, [])
+    const fetchColabs = async () => {
+      if (!user) return
+
+      try {
+        const { data: pdiLevel } = await supabase.rpc('get_max_access_level', {
+          p_uid: user.id,
+          p_features: ['pdi'],
+        })
+
+        let query = supabase
+          .from('colaboradores')
+          .select('id, nome, avatar_url, email')
+          .eq('status', 'Ativo')
+          .order('nome')
+
+        const isAdmin = profile?.role === 'Admin'
+        const hasElevatedPdiAccess =
+          pdiLevel === 'todos' || pdiLevel === 'equipe' || pdiLevel === 'especificos'
+
+        if (!isAdmin && !hasElevatedPdiAccess) {
+          if (user.email) {
+            query = query.eq('email', user.email)
+          }
+        }
+
+        const { data } = await query
+
+        if (data) {
+          setColaboradores(data)
+          if (data.length === 1) {
+            setSelectedColab(data[0].id)
+          } else if (!isAdmin && !hasElevatedPdiAccess && user.email) {
+            const myColab = data.find((c: any) => c.email === user.email)
+            if (myColab) setSelectedColab(myColab.id)
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao buscar colaboradores:', err)
+      }
+    }
+
+    fetchColabs()
+  }, [user, profile])
 
   useEffect(() => {
     if (!selectedColab) {
@@ -931,8 +967,12 @@ export default function PDI() {
             <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Colaborador
             </label>
-            <Select value={selectedColab} onValueChange={setSelectedColab}>
-              <SelectTrigger className="w-full bg-background">
+            <Select
+              value={selectedColab}
+              onValueChange={setSelectedColab}
+              disabled={colaboradores.length <= 1}
+            >
+              <SelectTrigger className="w-full bg-background disabled:opacity-100">
                 <SelectValue placeholder="Selecione um colaborador..." />
               </SelectTrigger>
               <SelectContent>
