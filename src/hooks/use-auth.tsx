@@ -82,25 +82,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const perms: Record<string, boolean> = {}
       const permsDet: Record<string, PermissaoDetalhe> = {}
 
+      const normalizeKey = (k: string) => {
+        if (!k) return ''
+        return k
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+      }
+
       groupPermsData.forEach((p) => {
-        perms[p.funcionalidade] = p.permissao
-        permsDet[p.funcionalidade] = {
+        const key = p.funcionalidade
+        const nKey = normalizeKey(key)
+        perms[key] = p.permissao || p.editar
+        perms[nKey] = p.permissao || p.editar
+        permsDet[key] = {
           permissao: p.permissao,
           nivel_acesso: p.nivel_acesso,
           usuarios_especificos: p.usuarios_especificos,
           editar: p.editar,
         }
+        permsDet[nKey] = permsDet[key]
       })
 
       if (permsData) {
         permsData.forEach((p: any) => {
-          perms[p.funcionalidade] = p.permissao
-          permsDet[p.funcionalidade] = {
+          const key = p.funcionalidade
+          const nKey = normalizeKey(key)
+          perms[key] = p.permissao || p.editar
+          perms[nKey] = p.permissao || p.editar
+          permsDet[key] = {
             permissao: p.permissao,
             nivel_acesso: p.nivel_acesso,
             usuarios_especificos: p.usuarios_especificos,
             editar: p.editar,
           }
+          permsDet[nKey] = permsDet[key]
         })
       }
 

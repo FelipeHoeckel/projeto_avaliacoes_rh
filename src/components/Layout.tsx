@@ -47,21 +47,21 @@ const allNavigation = [
     href: '/avaliacoes',
     icon: CheckSquare,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
-    features: ['avaliacoes'],
+    features: ['avaliacoes', 'pdi', 'pdc'],
   },
   {
     name: 'PDI',
     href: '/pdi',
     icon: Target,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
-    features: ['pdi'],
+    features: ['pdi', 'avaliacoes'],
   },
   {
     name: 'PDC',
     href: '/pdc',
     icon: UsersRound,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
-    features: ['pdc'],
+    features: ['pdc', 'avaliacoes'],
   },
   {
     name: 'Configurações',
@@ -90,7 +90,12 @@ export default function Layout() {
     if (item.roles && !item.roles.includes(profile.role)) return false
 
     if (item.features && item.features.length > 0) {
-      const hasFeature = item.features.some((f) => permissions[f])
+      const normalizeKey = (k: string) =>
+        k
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+      const hasFeature = item.features.some((f) => permissions[f] || permissions[normalizeKey(f)])
       if (!hasFeature) return false
     }
 

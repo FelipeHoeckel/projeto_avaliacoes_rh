@@ -60,7 +60,14 @@ const ProtectedRoute = ({
     }
 
     if (requiredFeatures && requiredFeatures.length > 0) {
-      const hasPermission = requiredFeatures.some((feat) => permissions[feat])
+      const normalizeKey = (k: string) =>
+        k
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+      const hasPermission = requiredFeatures.some(
+        (feat) => permissions[feat] || permissions[normalizeKey(feat)],
+      )
       if (!hasPermission) {
         return <UnauthorizedRedirect />
       }
