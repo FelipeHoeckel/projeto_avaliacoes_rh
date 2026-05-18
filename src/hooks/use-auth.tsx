@@ -91,7 +91,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       groupPermsData.forEach((p) => {
-        const key = p.funcionalidade
+        const key = p.funcionalidade?.trim() || ''
+        if (!key) return
         const nKey = normalizeKey(key)
         perms[key] = p.permissao || p.editar
         perms[nKey] = p.permissao || p.editar
@@ -106,15 +107,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (permsData) {
         permsData.forEach((p: any) => {
-          const key = p.funcionalidade
+          const key = p.funcionalidade?.trim() || ''
+          if (!key) return
           const nKey = normalizeKey(key)
-          perms[key] = p.permissao || p.editar
-          perms[nKey] = p.permissao || p.editar
+          const existingDet = permsDet[key] || permsDet[nKey] || {}
+
+          const mergedPermissao = p.permissao === true || existingDet.permissao === true
+          const mergedEditar = p.editar === true || existingDet.editar === true
+
+          perms[key] = mergedPermissao || mergedEditar
+          perms[nKey] = mergedPermissao || mergedEditar
+
           permsDet[key] = {
-            permissao: p.permissao,
-            nivel_acesso: p.nivel_acesso,
-            usuarios_especificos: p.usuarios_especificos,
-            editar: p.editar,
+            permissao: mergedPermissao,
+            nivel_acesso: p.nivel_acesso || existingDet.nivel_acesso,
+            usuarios_especificos: p.usuarios_especificos || existingDet.usuarios_especificos,
+            editar: mergedEditar,
           }
           permsDet[nKey] = permsDet[key]
         })
