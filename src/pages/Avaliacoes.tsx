@@ -264,10 +264,14 @@ export default function Avaliacoes() {
   }
 
   const openEvaluation = async (avaliacao: any) => {
+    const evaluatorId = avaliacao.gestor_id || getGestorForColaborador(avaliacao.colaborador_id)
+    const isGestorDaAvaliacao = evaluatorId === myColabId
+
     const canEdit =
       profile?.role === 'Admin' ||
       profile?.role === 'RH' ||
-      permissionDetails['avaliacoes']?.editar === true
+      permissionDetails['avaliacoes']?.editar === true ||
+      isGestorDaAvaliacao
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
     setSelectedAvaliacao(avaliacao)
@@ -1140,10 +1144,14 @@ export default function Avaliacoes() {
                 </TableRow>
               ) : (
                 filteredAvaliacoes.map((av) => {
+                  const evaluatorId = av.gestor_id || getGestorForColaborador(av.colaborador_id)
+                  const isGestorDaAvaliacao = evaluatorId === myColabId
+
                   const canEditAv =
                     (profile?.role === 'Admin' ||
                       profile?.role === 'RH' ||
-                      permissionDetails['avaliacoes']?.editar === true) &&
+                      permissionDetails['avaliacoes']?.editar === true ||
+                      isGestorDaAvaliacao) &&
                     av.status !== 'Concluído'
 
                   return (
@@ -1214,7 +1222,8 @@ export default function Avaliacoes() {
                         <div className="flex justify-end gap-2">
                           {(profile?.role === 'Admin' ||
                             profile?.role === 'RH' ||
-                            permissionDetails['avaliacoes']?.editar === true) && (
+                            permissionDetails['avaliacoes']?.editar === true ||
+                            isGestorDaAvaliacao) && (
                             <Button
                               variant="outline"
                               size="sm"

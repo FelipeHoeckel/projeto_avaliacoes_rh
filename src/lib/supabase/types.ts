@@ -1464,7 +1464,7 @@ export const Constants = {
 //   Policy "rls_criterios_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
 //   Policy "rls_criterios_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying))
 //   Policy "rls_criterios_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
 // Table: descritivos_funcao
@@ -1482,7 +1482,7 @@ export const Constants = {
 //   Policy "rls_dimensoes_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 //   Policy "rls_dimensoes_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Dimensões de avaliações'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: dimensoes de avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying))
 //   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 // Table: grupos_permissao
