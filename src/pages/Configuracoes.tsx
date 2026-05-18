@@ -59,34 +59,35 @@ export default function Configuracoes() {
             <User className="mr-2 h-4 w-4" /> Meu Perfil
           </Button>
 
-          {role === 'Admin' && (
-            <>
-              <Button
-                variant="ghost"
-                className={`w-full justify-start transition-colors ${
-                  activeTab === 'usuarios'
-                    ? 'bg-muted font-medium text-[#ea5543]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-                onClick={() => handleTabChange('usuarios')}
-              >
-                <Users className="mr-2 h-4 w-4" /> Usuários e Acessos
-              </Button>
-              <Button
-                variant="ghost"
-                className={`w-full justify-start transition-colors ${
-                  activeTab === 'permissoes'
-                    ? 'bg-muted font-medium text-[#ea5543]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-                onClick={() => handleTabChange('permissoes')}
-              >
-                <Shield className="mr-2 h-4 w-4" /> Matriz de Permissões
-              </Button>
-            </>
+          {(role === 'Admin' || permissions['usuarios']) && (
+            <Button
+              variant="ghost"
+              className={`w-full justify-start transition-colors ${
+                activeTab === 'usuarios'
+                  ? 'bg-muted font-medium text-[#ea5543]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+              onClick={() => handleTabChange('usuarios')}
+            >
+              <Users className="mr-2 h-4 w-4" /> Usuários e Acessos
+            </Button>
           )}
 
-          {['Admin', 'RH'].includes(role) && (
+          {(role === 'Admin' || permissions['permissoes']) && (
+            <Button
+              variant="ghost"
+              className={`w-full justify-start transition-colors ${
+                activeTab === 'permissoes'
+                  ? 'bg-muted font-medium text-[#ea5543]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+              onClick={() => handleTabChange('permissoes')}
+            >
+              <Shield className="mr-2 h-4 w-4" /> Matriz de Permissões
+            </Button>
+          )}
+
+          {(role === 'Admin' || permissions['dimensoes']) && (
             <Button
               variant="ghost"
               className={`w-full justify-start transition-colors ${
@@ -114,42 +115,53 @@ export default function Configuracoes() {
             </Button>
           )}
 
-          {['Admin', 'RH'].includes(role) && (
-            <>
-              <Button
-                variant="ghost"
-                className={`w-full justify-start transition-colors ${
-                  activeTab === 'email'
-                    ? 'bg-muted font-medium text-[#ea5543]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-                onClick={() => handleTabChange('email')}
-              >
-                <Send className="mr-2 h-4 w-4" /> E-mail
-              </Button>
-              <Button
-                variant="ghost"
-                className={`w-full justify-start transition-colors ${
-                  activeTab === 'auditoria'
-                    ? 'bg-muted font-medium text-[#ea5543]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-                onClick={() => handleTabChange('auditoria')}
-              >
-                <History className="mr-2 h-4 w-4" /> Auditoria
-              </Button>
-            </>
+          {(role === 'Admin' || permissions['email']) && (
+            <Button
+              variant="ghost"
+              className={`w-full justify-start transition-colors ${
+                activeTab === 'email'
+                  ? 'bg-muted font-medium text-[#ea5543]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+              onClick={() => handleTabChange('email')}
+            >
+              <Send className="mr-2 h-4 w-4" /> E-mail
+            </Button>
+          )}
+
+          {(role === 'Admin' || permissions['auditoria']) && (
+            <Button
+              variant="ghost"
+              className={`w-full justify-start transition-colors ${
+                activeTab === 'auditoria'
+                  ? 'bg-muted font-medium text-[#ea5543]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+              onClick={() => handleTabChange('auditoria')}
+            >
+              <History className="mr-2 h-4 w-4" /> Auditoria
+            </Button>
           )}
         </div>
 
         <div className="md:col-span-3">
           {activeTab === 'perfil' && <PerfilTab />}
-          {activeTab === 'usuarios' && <UsuariosTab />}
-          {activeTab === 'permissoes' && <PermissoesTab />}
-          {activeTab === 'dimensoes' && <DimensoesTab />}
+          {activeTab === 'usuarios' && (role === 'Admin' || permissions['usuarios']) && (
+            <UsuariosTab />
+          )}
+          {activeTab === 'permissoes' && (role === 'Admin' || permissions['permissoes']) && (
+            <PermissoesTab />
+          )}
+          {activeTab === 'dimensoes' && (role === 'Admin' || permissions['dimensoes']) && (
+            <DimensoesTab />
+          )}
           {activeTab === 'ciclos' && (role === 'Admin' || permissions['ciclos']) && <CiclosTab />}
-          {activeTab === 'email' && <ComunicacaoTab />}
-          {activeTab === 'auditoria' && <AuditoriaTab />}
+          {activeTab === 'email' && (role === 'Admin' || permissions['email']) && (
+            <ComunicacaoTab />
+          )}
+          {activeTab === 'auditoria' && (role === 'Admin' || permissions['auditoria']) && (
+            <AuditoriaTab />
+          )}
         </div>
       </div>
     </div>

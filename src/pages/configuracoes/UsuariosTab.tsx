@@ -40,6 +40,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
+import { useAuth } from '@/hooks/use-auth'
 
 interface Usuario {
   id: string
@@ -51,6 +52,10 @@ interface Usuario {
 }
 
 export default function UsuariosTab() {
+  const { profile, permissionDetails } = useAuth()
+  const isAdmin = profile?.role === 'Admin'
+  const canEdit = isAdmin || permissionDetails['usuarios']?.editar
+
   const { toast } = useToast()
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [grupos, setGrupos] = useState<any[]>([])
@@ -290,6 +295,7 @@ export default function UsuariosTab() {
                           checked={u.status}
                           onCheckedChange={() => handleToggleStatus(u.id, u.status)}
                           className="data-[state=checked]:bg-[#ea5543]"
+                          disabled={!canEdit}
                         />
                         <span className="text-sm text-muted-foreground">
                           {u.status ? 'Ativo' : 'Inativo'}
@@ -297,36 +303,40 @@ export default function UsuariosTab() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Enviar E-mail de Redefinição de Senha"
-                        onClick={() => handleResetPassword(u.email)}
-                        className="text-muted-foreground hover:text-blue-600"
-                      >
-                        <Mail className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Editar"
-                        onClick={() => handleEdit(u)}
-                        className="text-muted-foreground hover:text-[#ea5543]"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Remover"
-                        onClick={() => {
-                          setDeletingId(u.id)
-                          setDeleteDialogOpen(true)
-                        }}
-                        className="text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Enviar E-mail de Redefinição de Senha"
+                            onClick={() => handleResetPassword(u.email)}
+                            className="text-muted-foreground hover:text-blue-600"
+                          >
+                            <Mail className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Editar"
+                            onClick={() => handleEdit(u)}
+                            className="text-muted-foreground hover:text-[#ea5543]"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Remover"
+                            onClick={() => {
+                              setDeletingId(u.id)
+                              setDeleteDialogOpen(true)
+                            }}
+                            className="text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

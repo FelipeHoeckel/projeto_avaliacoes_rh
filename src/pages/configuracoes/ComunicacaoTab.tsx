@@ -14,8 +14,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
+import { useAuth } from '@/hooks/use-auth'
 
 export default function ComunicacaoTab() {
+  const { profile, permissionDetails } = useAuth()
+  const isAdmin = profile?.role === 'Admin'
+  const canEdit = isAdmin || permissionDetails['email']?.editar
+
   const { toast } = useToast()
   const [isTesting, setIsTesting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -139,6 +144,7 @@ export default function ComunicacaoTab() {
                 value={smtp.email}
                 onChange={(e) => setSmtp({ ...smtp, email: e.target.value })}
                 className="focus-visible:ring-[#ea5543]"
+                disabled={!canEdit}
                 required
               />
             </div>
@@ -150,6 +156,7 @@ export default function ComunicacaoTab() {
                 value={smtp.password}
                 onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
                 className="focus-visible:ring-[#ea5543]"
+                disabled={!canEdit}
                 required
               />
             </div>
@@ -161,6 +168,7 @@ export default function ComunicacaoTab() {
                 onChange={(e) => setSmtp({ ...smtp, server: e.target.value })}
                 className="focus-visible:ring-[#ea5543]"
                 placeholder="Ex: smtp.office365.com, smtp.gmail.com"
+                disabled={!canEdit}
                 required
               />
             </div>
@@ -172,6 +180,7 @@ export default function ComunicacaoTab() {
                 value={smtp.port}
                 onChange={(e) => setSmtp({ ...smtp, port: e.target.value })}
                 className="focus-visible:ring-[#ea5543]"
+                disabled={!canEdit}
                 required
               />
             </div>
@@ -190,41 +199,46 @@ export default function ComunicacaoTab() {
               checked={smtp.tls}
               onCheckedChange={(checked) => setSmtp({ ...smtp, tls: checked })}
               className="data-[state=checked]:bg-[#ea5543]"
+              disabled={!canEdit}
             />
           </div>
         </CardContent>
-        <CardFooter className="bg-muted/30 pt-6">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleTestConnection}
-            disabled={isTesting || !smtp.server || !smtp.email}
-            className="w-full sm:w-auto text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20"
-          >
-            {isTesting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <MailCheck className="h-4 w-4 mr-2" />
-            )}
-            Testar Conexão
-          </Button>
-        </CardFooter>
+        {canEdit && (
+          <CardFooter className="bg-muted/30 pt-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleTestConnection}
+              disabled={isTesting || !smtp.server || !smtp.email}
+              className="w-full sm:w-auto text-[#ea5543] border-[#ea5543]/30 hover:bg-[#f9c3ad]/20"
+            >
+              {isTesting ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <MailCheck className="h-4 w-4 mr-2" />
+              )}
+              Testar Conexão
+            </Button>
+          </CardFooter>
+        )}
       </Card>
 
-      <div className="flex justify-end pb-10">
-        <Button
-          type="submit"
-          disabled={isSaving}
-          className="w-full sm:w-auto bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
-        >
-          {isSaving ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="h-4 w-4 mr-2" />
-          )}
-          Salvar Configurações
-        </Button>
-      </div>
+      {canEdit && (
+        <div className="flex justify-end pb-10">
+          <Button
+            type="submit"
+            disabled={isSaving}
+            className="w-full sm:w-auto bg-[#ea5543] hover:bg-[#ea5543]/90 text-white"
+          >
+            {isSaving ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
+            Salvar Configurações
+          </Button>
+        </div>
+      )}
     </form>
   )
 }

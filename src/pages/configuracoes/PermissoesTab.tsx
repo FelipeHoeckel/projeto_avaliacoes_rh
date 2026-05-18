@@ -35,6 +35,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { supabase } from '@/lib/supabase/client'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useAuth } from '@/hooks/use-auth'
 
 const ACCESS_LEVELS = [
   { id: 'todos', label: 'Todos os Usuários' },
@@ -54,9 +55,17 @@ const MODULES = [
   { id: 'dimensoes', label: 'Dimensões de Avaliação', type: 'level' },
   { id: 'ciclos', label: 'Ciclos de Avaliação', type: 'level' },
   { id: 'criterios', label: 'Critérios', type: 'level' },
+  { id: 'usuarios', label: 'Configurações: Usuários e Acessos', type: 'level' },
+  { id: 'permissoes', label: 'Configurações: Matriz de Permissões', type: 'level' },
+  { id: 'email', label: 'Configurações: E-mail', type: 'level' },
+  { id: 'auditoria', label: 'Configurações: Auditoria', type: 'level' },
 ]
 
 export default function PermissoesTab() {
+  const { profile, permissionDetails } = useAuth()
+  const isAdmin = profile?.role === 'Admin'
+  const canEdit = isAdmin || permissionDetails['permissoes']?.editar
+
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -424,12 +433,14 @@ export default function PermissoesTab() {
 
           <TabsContent value="grupos" className="mt-0">
             <div className="px-4 md:px-0 mb-4 flex justify-end">
-              <Button
-                onClick={() => openGroupDialog()}
-                className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
-              >
-                <Plus className="w-4 h-4 mr-2" /> Novo Grupo
-              </Button>
+              {canEdit && (
+                <Button
+                  onClick={() => openGroupDialog()}
+                  className="bg-[#ea5543] hover:bg-[#ee725f] text-white"
+                >
+                  <Plus className="w-4 h-4 mr-2" /> Novo Grupo
+                </Button>
+              )}
             </div>
             <div className="rounded-md border mx-4 md:mx-0 overflow-x-auto">
               <Table className="min-w-[500px]">
@@ -459,25 +470,29 @@ export default function PermissoesTab() {
                         <TableCell className="font-medium">{g.nome}</TableCell>
                         <TableCell className="text-muted-foreground">{g.descricao}</TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openGroupDialog(g)}
-                            className="text-muted-foreground hover:text-[#ea5543]"
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              setEditingGroupId(g.id)
-                              setDeleteGroupOpen(true)
-                            }}
-                            className="text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {canEdit && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openGroupDialog(g)}
+                                className="text-muted-foreground hover:text-[#ea5543]"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setEditingGroupId(g.id)
+                                  setDeleteGroupOpen(true)
+                                }}
+                                className="text-destructive hover:bg-destructive/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))
@@ -521,14 +536,16 @@ export default function PermissoesTab() {
                           {grupos.find((g) => g.id === u.grupo_id)?.nome || '-'}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openUserDialog(u)}
-                            className="text-muted-foreground hover:text-[#ea5543]"
-                          >
-                            <Edit2 className="h-3 w-3 mr-2" /> Editar Permissões
-                          </Button>
+                          {canEdit && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openUserDialog(u)}
+                              className="text-muted-foreground hover:text-[#ea5543]"
+                            >
+                              <Edit2 className="h-3 w-3 mr-2" /> Editar Permissões
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))
