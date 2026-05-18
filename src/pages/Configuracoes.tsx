@@ -12,12 +12,19 @@ import PerfilTab from '@/pages/configuracoes/PerfilTab'
 import { useAuth } from '@/hooks/use-auth'
 
 export default function Configuracoes() {
-  const { profile } = useAuth()
+  const { profile, permissions } = useAuth()
   const role = profile?.role || 'Colaborador'
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
 
-  const defaultTab = role === 'Gestor' ? 'ciclos' : role === 'Colaborador' ? 'perfil' : 'dimensoes'
+  const defaultTab =
+    role === 'Gestor'
+      ? permissions['ciclos']
+        ? 'ciclos'
+        : 'perfil'
+      : role === 'Colaborador'
+        ? 'perfil'
+        : 'dimensoes'
   const [activeTab, setActiveTab] = useState(tabFromUrl || defaultTab)
 
   useEffect(() => {
@@ -93,7 +100,7 @@ export default function Configuracoes() {
             </Button>
           )}
 
-          {['Admin', 'Gestor', 'RH'].includes(role) && (
+          {(role === 'Admin' || permissions['ciclos']) && (
             <Button
               variant="ghost"
               className={`w-full justify-start transition-colors ${
@@ -140,7 +147,7 @@ export default function Configuracoes() {
           {activeTab === 'usuarios' && <UsuariosTab />}
           {activeTab === 'permissoes' && <PermissoesTab />}
           {activeTab === 'dimensoes' && <DimensoesTab />}
-          {activeTab === 'ciclos' && <CiclosTab />}
+          {activeTab === 'ciclos' && (role === 'Admin' || permissions['ciclos']) && <CiclosTab />}
           {activeTab === 'email' && <ComunicacaoTab />}
           {activeTab === 'auditoria' && <AuditoriaTab />}
         </div>
