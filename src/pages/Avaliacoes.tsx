@@ -212,14 +212,15 @@ export default function Avaliacoes() {
     return sortedCargos[0]?.descritivo_funcao_id
   }
 
-  const getCurrentCriterios = (colabId?: string) => {
+  const getCurrentCriterios = (colabId?: string, fallbackCargoId?: string) => {
     if (!colabId) return []
-    const cargoId = getActiveCargoId(colabId)
+    let cargoId = getActiveCargoId(colabId)
+    if (!cargoId && fallbackCargoId) cargoId = fallbackCargoId
     return criterios.filter((c) => c.descritivo_funcao_id === cargoId)
   }
 
   const currentCriterios = selectedAvaliacao
-    ? getCurrentCriterios(selectedAvaliacao.colaborador_id)
+    ? getCurrentCriterios(selectedAvaliacao.colaborador_id, selectedAvaliacao.activeCargoId)
     : []
 
   const requiredCriteria = currentCriterios.filter((c) =>
@@ -263,7 +264,29 @@ export default function Avaliacoes() {
     }
   }
 
-  const openEvaluation = async (avaliacao: any) => {
+  const openEvaluation = async (avaliacaoRaw: any) => {
+    const avaliacao = {
+      ...avaliacaoRaw,
+      colaborador: Array.isArray(avaliacaoRaw.colaborador)
+        ? avaliacaoRaw.colaborador[0]
+        : avaliacaoRaw.colaborador,
+      gestor: Array.isArray(avaliacaoRaw.gestor) ? avaliacaoRaw.gestor[0] : avaliacaoRaw.gestor,
+    }
+
+    let activeCargoId = getActiveCargoId(avaliacao.colaborador_id)
+    if (!activeCargoId) {
+      const { data: hc } = await supabase
+        .from('historico_cargos')
+        .select('descritivo_funcao_id')
+        .eq('colaborador_id', avaliacao.colaborador_id)
+        .eq('status', 'Ativo')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (hc) activeCargoId = hc.descritivo_funcao_id
+    }
+    const evalWithCargo = { ...avaliacao, activeCargoId }
+
     const evaluatorId = avaliacao.gestor_id || getGestorForColaborador(avaliacao.colaborador_id)
     const isGestorDaAvaliacao = evaluatorId === myColabId
 
@@ -274,7 +297,7 @@ export default function Avaliacoes() {
       isGestorDaAvaliacao
 
     setIsReadOnly(!canEdit || avaliacao.status === 'Concluído')
-    setSelectedAvaliacao(avaliacao)
+    setSelectedAvaliacao(evalWithCargo)
     setIsFullscreen(false)
     setNotas({})
     setActiveTab(avaliacao.status === 'Concluído' ? 'resultados' : 'performance')
@@ -1160,9 +1183,14 @@ export default function Avaliacoes() {
                       className="cursor-pointer hover:bg-slate-50 transition-colors"
                       onClick={() => openEvaluation(av)}
                     >
-                      <TableCell className="font-medium">{av.colaborador?.nome || 'N/A'}</TableCell>
+                      <TableCell className="font-medium">
+                        {(Array.isArray(av.colaborador)
+                          ? av.colaborador[0]?.nome
+                          : av.colaborador?.nome) || 'N/A'}
+                      </TableCell>
                       <TableCell>
-                        {av.gestor?.nome || getAvaliadorName(av.colaborador_id)}
+                        {(Array.isArray(av.gestor) ? av.gestor[0]?.nome : av.gestor?.nome) ||
+                          getAvaliadorName(av.colaborador_id)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
