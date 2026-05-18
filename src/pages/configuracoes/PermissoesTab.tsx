@@ -6,6 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -38,13 +45,27 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuth } from '@/hooks/use-auth'
 
 const ACCESS_LEVELS = [
-  { id: 'todos', label: 'Todos os usuários - Permite visualizar todos os usuários' },
-  { id: 'proprio', label: 'Apenas seu usuário - Permite acessar registros apenas do seu usuário' },
+  { id: 'todos', title: 'Todos os usuários', description: 'Permite visualizar todos os usuários' },
+  {
+    id: 'proprio',
+    title: 'Apenas seu usuário',
+    description: 'Permite acessar registros apenas do seu usuário',
+  },
   {
     id: 'equipe',
-    label: 'Sua equipe e você - Permite acessar tudo sobre seu usuário e seus avaliados',
+    title: 'Sua equipe e você',
+    description: 'Permite acessar tudo sobre seu usuário e seus avaliados',
   },
-  { id: 'especificos', label: 'Usuários específicos - Permite validar os usuários cadastrados' },
+  {
+    id: 'especificos',
+    title: 'Usuários específicos',
+    description: 'Permite validar os usuários cadastrados',
+  },
+]
+
+const EDIT_LEVELS = [
+  { id: 'visualizar', title: 'Visualizar', description: 'Apenas visualizar sem edição e criação' },
+  { id: 'editar', title: 'Visualizar e editar', description: 'Permite visualizar, editar e criar' },
 ]
 
 const MODULES = [
@@ -319,45 +340,65 @@ export default function PermissoesTab() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Nível 1 (Ação Permitida)</Label>
-                  <select
+                  <Select
                     value={formPerms[m.id]?.editar ? 'editar' : 'visualizar'}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       setFormPerms((prev) => ({
                         ...prev,
-                        [m.id]: { ...prev[m.id], editar: e.target.value === 'editar' },
+                        [m.id]: { ...prev[m.id], editar: val === 'editar' },
                       }))
                     }
-                    className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543]"
                   >
-                    <option value="visualizar">
-                      Visualizar - Apenas visualizar sem edição e criação
-                    </option>
-                    <option value="editar">
-                      Visualizar e editar - Permite visualizar, editar e criar
-                    </option>
-                  </select>
+                    <SelectTrigger className="w-full h-auto min-h-9 py-2 focus:ring-[#ea5543] [&_[data-description]]:hidden">
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EDIT_LEVELS.map((level) => (
+                        <SelectItem key={level.id} value={level.id} className="py-2">
+                          <div className="flex flex-col text-left items-start">
+                            <span className="font-medium text-sm">{level.title}</span>
+                            <span data-description className="text-xs text-muted-foreground mt-0.5">
+                              {level.description}
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 {m.type === 'level' && (
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">
                       Nível 2 (Escopo de Dados)
                     </Label>
-                    <select
+                    <Select
                       value={formPerms[m.id]?.nivel_acesso || 'equipe'}
-                      onChange={(e) =>
+                      onValueChange={(val) =>
                         setFormPerms((prev) => ({
                           ...prev,
-                          [m.id]: { ...prev[m.id], nivel_acesso: e.target.value },
+                          [m.id]: { ...prev[m.id], nivel_acesso: val },
                         }))
                       }
-                      className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543]"
                     >
-                      {ACCESS_LEVELS.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.label}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger className="w-full h-auto min-h-9 py-2 focus:ring-[#ea5543] [&_[data-description]]:hidden">
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ACCESS_LEVELS.map((level) => (
+                          <SelectItem key={level.id} value={level.id} className="py-2">
+                            <div className="flex flex-col text-left items-start">
+                              <span className="font-medium text-sm">{level.title}</span>
+                              <span
+                                data-description
+                                className="text-xs text-muted-foreground mt-0.5"
+                              >
+                                {level.description}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
               </div>
