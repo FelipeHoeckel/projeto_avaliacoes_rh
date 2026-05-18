@@ -289,7 +289,6 @@ export default function Avaliacoes() {
 
     const canEdit =
       profile?.role === 'Admin' ||
-      profile?.role === 'RH' ||
       permissionDetails['avaliacoes']?.editar === true ||
       permissionDetails['Avaliações']?.editar === true ||
       isGestorDaAvaliacao
@@ -932,8 +931,6 @@ export default function Avaliacoes() {
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">Gestão de Avaliações</h1>
         {(profile?.role === 'Admin' ||
-          profile?.role === 'RH' ||
-          profile?.role === 'Gestor' ||
           permissionDetails['avaliacoes']?.editar === true ||
           permissionDetails['Avaliações']?.editar === true) && (
           <Button
@@ -1076,7 +1073,6 @@ export default function Avaliacoes() {
 
                   const canEditAv =
                     (profile?.role === 'Admin' ||
-                      profile?.role === 'RH' ||
                       permissionDetails['avaliacoes']?.editar === true ||
                       permissionDetails['Avaliações']?.editar === true ||
                       isGestorDaAvaliacao) &&
@@ -1154,7 +1150,6 @@ export default function Avaliacoes() {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           {(profile?.role === 'Admin' ||
-                            profile?.role === 'RH' ||
                             permissionDetails['avaliacoes']?.editar === true ||
                             permissionDetails['Avaliações']?.editar === true ||
                             isGestorDaAvaliacao) && (
