@@ -413,7 +413,7 @@ const RankingList = ({
 }
 
 export default function PDC() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const [gestores, setGestores] = useState<any[]>([])
   const [isExporting, setIsExporting] = useState(false)
   const { toast } = useToast()
@@ -691,11 +691,18 @@ export default function PDC() {
 
   useEffect(() => {
     async function loadInitialData() {
+      if (!user) return
       try {
+        const { data: pdcLevel } = await supabase.rpc('get_max_access_level', {
+          p_uid: user.id,
+          p_features: ['pdc'],
+        })
+        const isAdmin = profile?.role === 'Admin'
+
         const [gestoresRes, setoresRes] = await Promise.all([
           supabase
             .from('colaboradores')
-            .select('id, nome, email, avatar_url')
+            .select('id, nome, email, avatar_url, historico_setores(setor_id, status)')
             .eq('eh_gestor', true)
             .eq('status', 'Ativo')
             .order('nome'),
@@ -705,12 +712,43 @@ export default function PDC() {
         if (setoresRes.data) setSetores(setoresRes.data)
 
         if (gestoresRes.data && gestoresRes.data.length > 0) {
-          setGestores(gestoresRes.data)
+          let filteredGestores = gestoresRes.data
+
+          if (!isAdmin && pdcLevel !== 'todos') {
+            if (pdcLevel === 'equipe') {
+              const { data: sectors } = await supabase.rpc('get_user_accessible_sectors', {
+                p_uid: user.id,
+              })
+              const sectorIds = sectors || []
+              filteredGestores = gestoresRes.data.filter(
+                (g: any) =>
+                  g.email === user.email ||
+                  g.historico_setores?.some(
+                    (hs: any) => hs.status === 'Ativo' && sectorIds.includes(hs.setor_id),
+                  ),
+              )
+            } else if (pdcLevel === 'especificos') {
+              const { data: specUsers } = await supabase.rpc('get_feature_specific_users', {
+                p_uid: user.id,
+                p_feature: 'pdc',
+              })
+              const specificIds = specUsers || []
+              filteredGestores = gestoresRes.data.filter(
+                (g: any) => g.email === user.email || specificIds.includes(g.id),
+              )
+            } else {
+              filteredGestores = gestoresRes.data.filter((g: any) => g.email === user.email)
+            }
+          }
+
+          setGestores(filteredGestores)
           const currentUserColab = user
-            ? gestoresRes.data.find((g: any) => g.email === user.email)
+            ? filteredGestores.find((g: any) => g.email === user.email)
             : null
           if (currentUserColab) {
             setSelectedAvaliador(currentUserColab.id)
+          } else if (filteredGestores.length > 0) {
+            setSelectedAvaliador(filteredGestores[0].id)
           }
         }
       } catch (error) {
@@ -718,7 +756,7 @@ export default function PDC() {
       }
     }
     loadInitialData()
-  }, [user])
+  }, [user, profile])
 
   useEffect(() => {
     setSelectedColaboradores([])

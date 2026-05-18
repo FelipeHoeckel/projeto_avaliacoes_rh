@@ -445,28 +445,49 @@ export default function PDI() {
 
         let query = supabase
           .from('colaboradores')
-          .select('id, nome, avatar_url, email')
+          .select('id, nome, avatar_url, email, historico_setores(setor_id, status)')
           .eq('status', 'Ativo')
           .order('nome')
 
         const isAdmin = profile?.role === 'Admin'
-        const hasElevatedPdiAccess =
-          pdiLevel === 'todos' || pdiLevel === 'equipe' || pdiLevel === 'especificos'
-
-        if (!isAdmin && !hasElevatedPdiAccess) {
-          if (user.email) {
-            query = query.eq('email', user.email)
-          }
-        }
 
         const { data } = await query
 
         if (data) {
-          setColaboradores(data)
-          if (data.length === 1) {
-            setSelectedColab(data[0].id)
-          } else if (!isAdmin && !hasElevatedPdiAccess && user.email) {
-            const myColab = data.find((c: any) => c.email === user.email)
+          let filteredData = data
+
+          if (!isAdmin && pdiLevel !== 'todos') {
+            if (pdiLevel === 'equipe') {
+              const { data: sectors } = await supabase.rpc('get_user_accessible_sectors', {
+                p_uid: user.id,
+              })
+              const sectorIds = sectors || []
+              filteredData = data.filter(
+                (c: any) =>
+                  c.email === user.email ||
+                  c.historico_setores?.some(
+                    (hs: any) => hs.status === 'Ativo' && sectorIds.includes(hs.setor_id),
+                  ),
+              )
+            } else if (pdiLevel === 'especificos') {
+              const { data: specUsers } = await supabase.rpc('get_feature_specific_users', {
+                p_uid: user.id,
+                p_feature: 'pdi',
+              })
+              const specificIds = specUsers || []
+              filteredData = data.filter(
+                (c: any) => c.email === user.email || specificIds.includes(c.id),
+              )
+            } else {
+              filteredData = data.filter((c: any) => c.email === user.email)
+            }
+          }
+
+          setColaboradores(filteredData)
+          if (filteredData.length === 1) {
+            setSelectedColab(filteredData[0].id)
+          } else if (!isAdmin && pdiLevel !== 'todos' && user.email) {
+            const myColab = filteredData.find((c: any) => c.email === user.email)
             if (myColab) setSelectedColab(myColab.id)
           }
         }
