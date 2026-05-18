@@ -105,7 +105,7 @@ const AppRoutes = () => {
           element={
             <ProtectedRoute
               allowedRoles={['Admin', 'Gestor', 'RH', 'Colaborador']}
-              requiredFeatures={['avaliacoes']}
+              requiredFeatures={['avaliacoes', 'pdi', 'pdc']}
             >
               <Avaliacoes />
             </ProtectedRoute>
