@@ -49,7 +49,6 @@ import {
   Repeat,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { AvaliacoesResumo } from '@/components/AvaliacoesResumo'
 
 export default function Avaliacoes() {
   const { toast } = useToast()
@@ -77,8 +76,6 @@ export default function Avaliacoes() {
   const [isReadOnly, setIsReadOnly] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [activeTab, setActiveTab] = useState('performance')
-
-  const [historicoAvaliacoes, setHistoricoAvaliacoes] = useState<any[]>([])
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newEvaluation, setNewEvaluation] = useState({
@@ -300,7 +297,7 @@ export default function Avaliacoes() {
     setSelectedAvaliacao(evalWithCargo)
     setIsFullscreen(false)
     setNotas({})
-    setActiveTab(avaliacao.status === 'Concluído' ? 'resultados' : 'performance')
+    setActiveTab('performance')
 
     const { data: existingNotas } = await supabase
       .from('respostas_avaliacao')
@@ -314,15 +311,6 @@ export default function Avaliacoes() {
       })
       setNotas(notasMap)
     }
-
-    const { data: hist } = await supabase
-      .from('avaliacoes' as any)
-      .select('*, notas:respostas_avaliacao(*)')
-      .eq('colaborador_id', avaliacao.colaborador_id)
-      .eq('status', 'Concluído')
-      .order('data_limite', { ascending: true })
-
-    if (hist) setHistoricoAvaliacoes(hist)
   }
 
   const handleSaveDraft = async () => {
@@ -439,16 +427,7 @@ export default function Avaliacoes() {
       }
       setSelectedAvaliacao(updatedAv)
       setIsReadOnly(true)
-      setActiveTab('resultados')
-
-      const { data: hist } = await supabase
-        .from('avaliacoes' as any)
-        .select('*, notas:respostas_avaliacao(*)')
-        .eq('colaborador_id', updatedAv.colaborador_id)
-        .eq('status', 'Concluído')
-        .order('data_limite', { ascending: true })
-
-      if (hist) setHistoricoAvaliacoes(hist)
+      setActiveTab('performance')
     } catch (error) {
       console.error(error)
       toast({
@@ -663,84 +642,6 @@ export default function Avaliacoes() {
       }
     })
     return totalWeight > 0 ? totalWeightedScore / totalWeight : 0
-  }
-
-  const getDimensionScoresData = (customCriterios: any[]) => {
-    const validDims = dimensoes.filter((d) => customCriterios.some((c) => c.dimensao_id === d.id))
-    return validDims.map((d) => ({
-      name: d.nome,
-      id: d.id,
-      score: Number(getDimensionScore(d.id, customCriterios).toFixed(1)),
-    }))
-  }
-
-  const getHistoricalData = () => {
-    return historicoAvaliacoes.map((av) => {
-      let totalWeightedScore = 0
-      let totalWeight = 0
-      const evaluatedCritIds = av.notas?.map((n: any) => n.criterio_id) || []
-
-      const validDims = dimensoes.filter((d) =>
-        criterios.some((c) => c.dimensao_id === d.id && evaluatedCritIds.includes(c.id)),
-      )
-
-      validDims.forEach((d) => {
-        const crits = criterios.filter(
-          (c) => c.dimensao_id === d.id && evaluatedCritIds.includes(c.id),
-        )
-        let filledCount = 0
-        const sum = crits.reduce((acc, c) => {
-          const notaObj = av.notas?.find((n: any) => n.criterio_id === c.id)
-          const notaVal = notaObj?.nota || 0
-          if (notaVal > 0) filledCount++
-          return acc + notaVal
-        }, 0)
-        const dimScore = filledCount > 0 ? sum / filledCount : 0
-
-        if (dimScore > 0) {
-          totalWeightedScore += dimScore * (d.peso || 0)
-          totalWeight += d.peso || 0
-        }
-      })
-
-      return {
-        ciclo: av.ciclo,
-        data: new Date(av.data_limite).toLocaleDateString('pt-BR'),
-        pontuacao: totalWeight > 0 ? Number((totalWeightedScore / totalWeight).toFixed(1)) : 0,
-      }
-    })
-  }
-
-  const handleGeneratePDI = async (customCriterios: any[]) => {
-    if (!selectedAvaliacao) return
-    const scores = getDimensionScoresData(customCriterios)
-    if (scores.length === 0) return
-
-    const sorted = [...scores].sort((a, b) => a.score - b.score)
-    const lowest = sorted[0]
-
-    try {
-      const { error } = await supabase.from('pdis' as any).insert({
-        colaborador_id: selectedAvaliacao.colaborador_id,
-        objetivo: `Desenvolver competências em: ${lowest.name}`,
-        descricao: `PDI gerado automaticamente a partir do ciclo ${selectedAvaliacao.ciclo}. Área de foco identificada com menor pontuação (${lowest.score.toFixed(1)}): ${lowest.name}.`,
-        status: 'Em andamento',
-        progresso: 0,
-        data_limite: new Date(new Date().setMonth(new Date().getMonth() + 3))
-          .toISOString()
-          .split('T')[0],
-      })
-
-      if (error) throw error
-
-      toast({
-        title: 'PDI Gerado com Sucesso',
-        description: `Um Plano de Desenvolvimento para '${lowest.name}' foi criado.`,
-        className: 'bg-[#2ecc71] text-white border-none',
-      })
-    } catch (error) {
-      toast({ title: 'Erro ao gerar PDI', variant: 'destructive' })
-    }
   }
 
   const filteredAvaliacoes = avaliacoes.filter((av) => {
@@ -1717,10 +1618,7 @@ export default function Avaliacoes() {
 
             <div className="px-4 sm:px-6 py-3 border-b bg-white shrink-0 shadow-sm z-10">
               <TabsList
-                className={cn(
-                  'w-full grid bg-slate-100 p-1.5 rounded-xl h-auto',
-                  selectedAvaliacao?.status === 'Concluído' ? 'grid-cols-3' : 'grid-cols-2',
-                )}
+                className={cn('w-full grid bg-slate-100 p-1.5 rounded-xl h-auto', 'grid-cols-2')}
               >
                 <TabsTrigger
                   value="performance"
@@ -1734,14 +1632,6 @@ export default function Avaliacoes() {
                 >
                   Potencial
                 </TabsTrigger>
-                {selectedAvaliacao?.status === 'Concluído' && (
-                  <TabsTrigger
-                    value="resultados"
-                    className="data-[state=active]:bg-white data-[state=active]:text-[#ea5543] data-[state=active]:shadow-md rounded-lg py-2 sm:py-2.5 font-bold text-xs sm:text-sm transition-all"
-                  >
-                    Resultados
-                  </TabsTrigger>
-                )}
               </TabsList>
             </div>
 
@@ -1753,42 +1643,6 @@ export default function Avaliacoes() {
                 <TabsContent value="potencial" className="mt-0 focus-visible:outline-none">
                   {renderDimensionList('potencial', 'Potencial', currentCriterios)}
                 </TabsContent>
-                {selectedAvaliacao?.status === 'Concluído' && (
-                  <TabsContent
-                    value="resultados"
-                    className="mt-0 focus-visible:outline-none space-y-6"
-                  >
-                    <div className="bg-white border border-[#f9c3ad]/30 rounded-xl p-6 shadow-sm mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      <div>
-                        <h2 className="text-2xl font-black text-[#ea5543] tracking-tight flex items-center gap-2">
-                          Resultados da Avaliação
-                        </h2>
-                        <p className="text-sm text-slate-500 mt-1">
-                          Análise gráfica e histórico de avaliações do colaborador.
-                        </p>
-                      </div>
-                      <div className="bg-[#f9c3ad]/10 px-4 py-2 rounded-xl border border-[#f9c3ad]/30 flex flex-col items-end shrink-0 shadow-sm">
-                        <span className="text-[10px] uppercase font-bold text-[#ea5543] tracking-wider mb-0.5">
-                          Média Geral
-                        </span>
-                        <span
-                          className={cn(
-                            'text-2xl font-black',
-                            getScoreTextColor(getOverallScore(currentCriterios)),
-                          )}
-                        >
-                          {getOverallScore(currentCriterios).toFixed(1)}
-                        </span>
-                      </div>
-                    </div>
-                    <AvaliacoesResumo
-                      scoresData={getDimensionScoresData(currentCriterios)}
-                      historicalData={getHistoricalData()}
-                      onGeneratePDI={() => handleGeneratePDI(currentCriterios)}
-                      showPDIButton={profile?.role !== 'Colaborador'}
-                    />
-                  </TabsContent>
-                )}
               </div>
             </ScrollArea>
           </Tabs>

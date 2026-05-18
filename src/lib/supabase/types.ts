@@ -930,6 +930,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_read_colaborador_as_evaluator: {
+        Args: { p_colab_id: string; p_uid: string }
+        Returns: boolean
+      }
       check_and_notify_deadlines: { Args: never; Returns: undefined }
       cleanup_test_database: { Args: never; Returns: Json }
       get_combined_specific_users: {
@@ -1444,7 +1448,7 @@ export const Constants = {
 //   Policy "authenticated_insert_colaboradores" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: true
 //   Policy "authenticated_select_colaboradores" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'especificos'::text) AND (id IN ( SELECT (jsonb_array_elements_text(get_combined_specific_users(auth.uid(), ARRAY['colaboradores'::character varying])))::uuid AS jsonb_array_elements_text))) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'equipe'::text) AND (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = colaboradores.id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'especificos'::text) AND (id IN ( SELECT (jsonb_array_elements_text(get_combined_specific_users(auth.uid(), ARRAY['colaboradores'::character varying])))::uuid AS jsonb_array_elements_text))) OR ((email)::text = (( SELECT usuarios.email    FROM usuarios   WHERE (usuarios.id = auth.uid())))::text) OR (((get_max_access_level(auth.uid(), ARRAY['colaboradores'::character varying]))::text = 'equipe'::text) AND (EXISTS ( SELECT 1    FROM historico_setores hs   WHERE ((hs.colaborador_id = colaboradores.id) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))) OR can_read_colaborador_as_evaluator(id, auth.uid()))
 //   Policy "authenticated_update_colaboradores" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: true
 //     WITH CHECK: true
@@ -1464,7 +1468,7 @@ export const Constants = {
 //   Policy "rls_criterios_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
 //   Policy "rls_criterios_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR has_feature_permission(auth.uid(), 'pdc'::character varying))
 //   Policy "rls_criterios_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'criterios'::character varying))
 // Table: descritivos_funcao
@@ -1473,7 +1477,7 @@ export const Constants = {
 //   Policy "rls_descritivos_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
 //   Policy "rls_descritivos_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['descritivos'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['descritivos'::character varying]))::text = 'equipe'::text) AND (id IN ( SELECT hc.descritivo_funcao_id    FROM (historico_cargos hc      JOIN historico_setores hs ON ((hs.colaborador_id = hc.colaborador_id)))   WHERE (((hc.status)::text = 'Ativo'::text) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['descritivos'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['descritivos'::character varying]))::text = 'equipe'::text) AND (id IN ( SELECT hc.descritivo_funcao_id    FROM (historico_cargos hc      JOIN historico_setores hs ON ((hs.colaborador_id = hc.colaborador_id)))   WHERE (((hc.status)::text = 'Ativo'::text) AND ((hs.status)::text = 'Ativo'::text) AND (hs.setor_id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))))) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR has_feature_permission(auth.uid(), 'pdc'::character varying))
 //   Policy "rls_descritivos_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'descritivos'::character varying))
 // Table: dimensoes_avaliacao
@@ -1482,7 +1486,7 @@ export const Constants = {
 //   Policy "rls_dimensoes_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 //   Policy "rls_dimensoes_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Dimensões de avaliações'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: dimensoes de avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Dimensões de avaliações'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: dimensoes de avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'criterios'::character varying) OR has_feature_permission(auth.uid(), 'Configurações: Critérios'::character varying) OR has_feature_permission(auth.uid(), 'configuracoes: criterios'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR has_feature_permission(auth.uid(), 'pdc'::character varying))
 //   Policy "rls_dimensoes_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'dimensoes'::character varying))
 // Table: grupos_permissao
@@ -1579,7 +1583,7 @@ export const Constants = {
 //   Policy "rls_setores_insert" (INSERT, PERMISSIVE) roles={authenticated}
 //     WITH CHECK: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
 //   Policy "rls_setores_select" (SELECT, PERMISSIVE) roles={authenticated}
-//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'equipe'::text) AND (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))) OR (((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'proprio'::text) AND (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))
+//     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR ((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'todos'::text) OR (((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'equipe'::text) AND (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))) OR (((get_max_access_level(auth.uid(), ARRAY['setores'::character varying]))::text = 'proprio'::text) AND (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors))) OR has_feature_permission(auth.uid(), 'colaboradores'::character varying) OR has_feature_permission(auth.uid(), 'avaliacoes'::character varying) OR has_feature_permission(auth.uid(), 'pdi'::character varying) OR has_feature_permission(auth.uid(), 'pdc'::character varying) OR (id IN ( SELECT get_user_accessible_sectors(auth.uid()) AS get_user_accessible_sectors)))
 //   Policy "rls_setores_update" (UPDATE, PERMISSIVE) roles={authenticated}
 //     USING: (((get_user_role(auth.uid()))::text = 'Admin'::text) OR has_feature_permission(auth.uid(), 'setores'::character varying))
 // Table: usuarios
@@ -1594,6 +1598,40 @@ export const Constants = {
 //     USING: true
 
 // --- DATABASE FUNCTIONS ---
+// FUNCTION can_read_colaborador_as_evaluator(uuid, uuid)
+//   CREATE OR REPLACE FUNCTION public.can_read_colaborador_as_evaluator(p_colab_id uuid, p_uid uuid)
+//    RETURNS boolean
+//    LANGUAGE plpgsql
+//    SECURITY DEFINER
+//   AS $function$
+//   DECLARE
+//     v_gestor_id uuid;
+//   BEGIN
+//     -- Identifica o colaborador vinculado ao usuario logado ignorando RLS
+//     SELECT c.id INTO v_gestor_id
+//     FROM public.colaboradores c
+//     JOIN public.usuarios u ON u.email = c.email
+//     WHERE u.id = p_uid
+//     LIMIT 1;
+//
+//     IF v_gestor_id IS NULL THEN
+//       RETURN false;
+//     END IF;
+//
+//     -- Verifica se ele e o avaliador daquele colaborador
+//     IF EXISTS (SELECT 1 FROM public.avaliacoes WHERE colaborador_id = p_colab_id AND gestor_id = v_gestor_id) THEN
+//       RETURN true;
+//     END IF;
+//
+//     -- Verifica se ele e o gestor do pdi daquele colaborador
+//     IF EXISTS (SELECT 1 FROM public.pdis WHERE colaborador_id = p_colab_id AND gestor_id = v_gestor_id) THEN
+//       RETURN true;
+//     END IF;
+//
+//     RETURN false;
+//   END;
+//   $function$
+//
 // FUNCTION check_and_notify_deadlines()
 //   CREATE OR REPLACE FUNCTION public.check_and_notify_deadlines()
 //    RETURNS void
