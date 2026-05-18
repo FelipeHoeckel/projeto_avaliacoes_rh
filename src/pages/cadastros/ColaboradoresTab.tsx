@@ -783,8 +783,22 @@ export default function ColaboradoresTab() {
 
     setSaving(false)
 
-    if (res.error || res.data?.error) {
-      const errorMsg = res.error?.message || res.data?.error || 'Falha ao enviar convite.'
+    let errorMsg = res.data?.error
+    if (res.error) {
+      errorMsg = res.error.message
+      try {
+        const context = (res.error as any).context
+        if (context && typeof context.json === 'function') {
+          const clonedResponse = context.clone()
+          const errData = await clonedResponse.json()
+          if (errData?.error) errorMsg = errData.error
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (errorMsg) {
       if (
         errorMsg.toLowerCase().includes('already registered') ||
         errorMsg.toLowerCase().includes('já existe')
@@ -816,10 +830,25 @@ export default function ColaboradoresTab() {
       body: { id: colaboradorToDelete.id },
     })
 
-    if (error || data?.error) {
+    let errorMsg = data?.error
+    if (error) {
+      errorMsg = error.message
+      try {
+        const context = (error as any).context
+        if (context && typeof context.json === 'function') {
+          const clonedResponse = context.clone()
+          const errData = await clonedResponse.json()
+          if (errData?.error) errorMsg = errData.error
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (errorMsg) {
       toast({
         title: 'Erro',
-        description: error?.message || data?.error || 'Não foi possível excluir o colaborador.',
+        description: errorMsg || 'Não foi possível excluir o colaborador.',
         variant: 'destructive',
       })
     } else {
@@ -880,10 +909,25 @@ export default function ColaboradoresTab() {
       },
     })
 
-    if (res.error || res.data?.error) {
+    let errorMsg = res.data?.error
+    if (res.error) {
+      errorMsg = res.error.message
+      try {
+        const context = (res.error as any).context
+        if (context && typeof context.json === 'function') {
+          const clonedResponse = context.clone()
+          const errData = await clonedResponse.json()
+          if (errData?.error) errorMsg = errData.error
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (errorMsg) {
       toast({
         title: 'Erro',
-        description: res.error?.message || res.data?.error || 'Falha ao mudar setor.',
+        description: errorMsg || 'Falha ao mudar setor.',
         variant: 'destructive',
       })
       setSaving(false)
@@ -942,10 +986,25 @@ export default function ColaboradoresTab() {
       },
     })
 
-    if (res.error || res.data?.error) {
+    let errorMsg = res.data?.error
+    if (res.error) {
+      errorMsg = res.error.message
+      try {
+        const context = (res.error as any).context
+        if (context && typeof context.json === 'function') {
+          const clonedResponse = context.clone()
+          const errData = await clonedResponse.json()
+          if (errData?.error) errorMsg = errData.error
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (errorMsg) {
       toast({
         title: 'Erro',
-        description: res.error?.message || res.data?.error || 'Falha ao mudar cargo.',
+        description: errorMsg || 'Falha ao mudar cargo.',
         variant: 'destructive',
       })
       setSaving(false)

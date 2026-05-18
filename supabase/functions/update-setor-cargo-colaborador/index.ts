@@ -42,15 +42,15 @@ Deno.serve(async (req: Request) => {
 
     if (!colaborador_id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
-        status: 400,
-        headers: corsHeaders,
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
     if (!novo_setor_id && !novo_cargo_id) {
       return new Response(
         JSON.stringify({ error: 'É necessário informar o novo setor ou novo cargo.' }),
-        { status: 400, headers: corsHeaders },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
     ) {
       return new Response(
         JSON.stringify({ error: 'Selecione pelo menos um ciclo de experiência.' }),
-        { status: 400, headers: corsHeaders },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
@@ -73,8 +73,8 @@ Deno.serve(async (req: Request) => {
       .single()
     if (!colaborador)
       return new Response(JSON.stringify({ error: 'Colaborador não encontrado.' }), {
-        status: 400,
-        headers: corsHeaders,
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
 
     if (novo_setor_id) {
@@ -85,8 +85,8 @@ Deno.serve(async (req: Request) => {
         .single()
       if (!setor || !setor.ativo)
         return new Response(JSON.stringify({ error: 'Setor inválido ou inativo.' }), {
-          status: 400,
-          headers: corsHeaders,
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
 
       if (colaborador.eh_gestor) {
@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
         if (sectorManagers && sectorManagers.length > 0) {
           return new Response(
             JSON.stringify({ error: 'Este setor já possui um gestor responsável.' }),
-            { status: 400, headers: corsHeaders },
+            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           )
         }
       }
@@ -117,13 +117,13 @@ Deno.serve(async (req: Request) => {
         .single()
       if (!cargo || !cargo.ativo)
         return new Response(JSON.stringify({ error: 'Cargo inválido ou inativo.' }), {
-          status: 400,
-          headers: corsHeaders,
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       if (cargo.eh_cargo_gestao !== colaborador.eh_gestor) {
         return new Response(JSON.stringify({ error: 'Incompatibilidade de gestor/cargo.' }), {
-          status: 400,
-          headers: corsHeaders,
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
     }
@@ -228,12 +228,12 @@ Deno.serve(async (req: Request) => {
 
     return new Response(
       JSON.stringify({ data: { message: 'Atualização concluída com sucesso.' } }),
-      { status: 200, headers: corsHeaders },
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: corsHeaders,
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 })

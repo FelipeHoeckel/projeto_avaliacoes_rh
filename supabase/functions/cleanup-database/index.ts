@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ error: 'Cabeçalho de autorização ausente. É necessário estar logado.' }),
         {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         },
       )
@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ error: 'Método inválido. Utilize uma requisição POST.' }),
         {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         },
       )
@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
       : 'Ocorreu um erro ao limpar o banco de dados. Foi feito rollback e nenhuma alteração foi consolidada.'
 
     return new Response(JSON.stringify({ error: errorMessage }), {
-      status: 500,
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

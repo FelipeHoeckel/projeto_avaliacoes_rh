@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
 
     if (!id) {
       return new Response(JSON.stringify({ error: 'O ID do colaborador é obrigatório.' }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
     })
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message || 'Erro ao deletar colaborador.' }), {
-      status: 500,
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

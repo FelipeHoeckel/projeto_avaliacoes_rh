@@ -35,8 +35,8 @@ Deno.serve(async (req: Request) => {
 
       if (authError)
         return new Response(JSON.stringify({ error: authError.message }), {
-          headers: corsHeaders,
-          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         })
 
       const { error: dbError } = await supabaseAdmin.from('usuarios').insert({
@@ -50,8 +50,8 @@ Deno.serve(async (req: Request) => {
       if (dbError) {
         await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
         return new Response(JSON.stringify({ error: dbError.message }), {
-          headers: corsHeaders,
-          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         })
       }
 
@@ -80,8 +80,8 @@ Deno.serve(async (req: Request) => {
         })
       } catch (err: any) {
         return new Response(JSON.stringify({ error: err.message }), {
-          headers: corsHeaders,
-          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         })
       }
     }
@@ -114,8 +114,8 @@ Deno.serve(async (req: Request) => {
 
         if (linkError)
           return new Response(JSON.stringify({ error: linkError.message }), {
-            headers: corsHeaders,
-            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
           })
 
         const actionLink = linkData.properties?.action_link
@@ -158,7 +158,7 @@ Deno.serve(async (req: Request) => {
             JSON.stringify({
               error: 'Falha ao enviar e-mail via SMTP configurado: ' + mailError.message,
             }),
-            { headers: corsHeaders, status: 500 },
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 },
           )
         }
 
@@ -189,8 +189,8 @@ Deno.serve(async (req: Request) => {
 
         if (authError)
           return new Response(JSON.stringify({ error: authError.message }), {
-            headers: corsHeaders,
-            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
           })
 
         const { error: dbError } = await supabaseAdmin.from('usuarios').upsert(
@@ -219,8 +219,8 @@ Deno.serve(async (req: Request) => {
       const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(id)
       if (authError)
         return new Response(JSON.stringify({ error: authError.message }), {
-          headers: corsHeaders,
-          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         })
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -233,8 +233,8 @@ Deno.serve(async (req: Request) => {
       })
       if (authError)
         return new Response(JSON.stringify({ error: authError.message }), {
-          headers: corsHeaders,
-          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         })
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -268,8 +268,8 @@ Deno.serve(async (req: Request) => {
 
         if (linkError)
           return new Response(JSON.stringify({ error: linkError.message }), {
-            headers: corsHeaders,
-            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
           })
 
         const actionLink = linkData.properties?.action_link
@@ -311,7 +311,7 @@ Deno.serve(async (req: Request) => {
             JSON.stringify({
               error: 'Falha ao enviar e-mail via SMTP configurado: ' + mailError.message,
             }),
-            { headers: corsHeaders, status: 500 },
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 },
           )
         }
 
@@ -323,8 +323,8 @@ Deno.serve(async (req: Request) => {
 
         if (authError)
           return new Response(JSON.stringify({ error: authError.message }), {
-            headers: corsHeaders,
-            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
           })
 
         return new Response(JSON.stringify({ success: true }), {
@@ -334,13 +334,13 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(JSON.stringify({ error: 'Invalid action' }), {
-      headers: corsHeaders,
-      status: 400,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
     })
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {
-      headers: corsHeaders,
-      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
     })
   }
 })

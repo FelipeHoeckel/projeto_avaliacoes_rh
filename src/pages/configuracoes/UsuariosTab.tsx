@@ -169,7 +169,21 @@ export default function UsuariosTab() {
           const { data, error: passError } = await supabase.functions.invoke('manage-users', {
             body: { action: 'updateUserPassword', id: editingId, password: formData.novaSenha },
           })
-          if (passError || data?.error) throw new Error(passError?.message || data?.error)
+          let errorMsg = data?.error
+          if (passError) {
+            errorMsg = passError.message
+            try {
+              const context = (passError as any).context
+              if (context && typeof context.json === 'function') {
+                const clonedResponse = context.clone()
+                const errData = await clonedResponse.json()
+                if (errData?.error) errorMsg = errData.error
+              }
+            } catch (e) {
+              // ignore
+            }
+          }
+          if (errorMsg) throw new Error(errorMsg)
         }
 
         toast({ title: 'Sucesso', description: 'Usuário atualizado com sucesso.' })
@@ -190,7 +204,21 @@ export default function UsuariosTab() {
       const { data, error } = await supabase.functions.invoke('manage-users', {
         body: { action: 'deleteUser', id: deletingId },
       })
-      if (error || data?.error) throw new Error(error?.message || data?.error)
+      let errorMsg = data?.error
+      if (error) {
+        errorMsg = error.message
+        try {
+          const context = (error as any).context
+          if (context && typeof context.json === 'function') {
+            const clonedResponse = context.clone()
+            const errData = await clonedResponse.json()
+            if (errData?.error) errorMsg = errData.error
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+      if (errorMsg) throw new Error(errorMsg)
       toast({ title: 'Removido', description: 'O usuário foi removido do sistema.' })
       setDeleteDialogOpen(false)
       fetchUsuarios()
@@ -206,7 +234,21 @@ export default function UsuariosTab() {
       const { data, error } = await supabase.functions.invoke('manage-users', {
         body: { action: 'resetPassword', email },
       })
-      if (error || data?.error) throw new Error(error?.message || data?.error)
+      let errorMsg = data?.error
+      if (error) {
+        errorMsg = error.message
+        try {
+          const context = (error as any).context
+          if (context && typeof context.json === 'function') {
+            const clonedResponse = context.clone()
+            const errData = await clonedResponse.json()
+            if (errData?.error) errorMsg = errData.error
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+      if (errorMsg) throw new Error(errorMsg)
       toast({
         title: 'E-mail Enviado',
         description: 'O e-mail de redefinição de senha foi enviado.',

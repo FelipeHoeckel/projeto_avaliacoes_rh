@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
     if (!authHeader) {
       return new Response(
         JSON.stringify({ error: 'Não autorizado. Header Authorization ausente.' }),
-        { status: 401, headers: corsHeaders },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
@@ -35,8 +35,8 @@ Deno.serve(async (req: Request) => {
     } = await supabaseAuth.auth.getUser()
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Não autorizado.' }), {
-        status: 401,
-        headers: corsHeaders,
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
@@ -67,8 +67,8 @@ Deno.serve(async (req: Request) => {
 
     if (!nome || !cpf || !dataIngresso || !setor_id || !cargo_id) {
       return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes.' }), {
-        status: 400,
-        headers: corsHeaders,
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
     if (existingCpf) {
       return new Response(
         JSON.stringify({ error: 'Já existe um colaborador cadastrado com este CPF.' }),
-        { status: 400, headers: corsHeaders },
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       )
     }
 
@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
       if (sectorManagers && sectorManagers.length > 0) {
         return new Response(
           JSON.stringify({ error: 'Este setor já possui um gestor responsável.' }),
-          { status: 400, headers: corsHeaders },
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         )
       }
     }
@@ -200,12 +200,12 @@ Deno.serve(async (req: Request) => {
 
     return new Response(JSON.stringify({ data: { colaborador_id } }), {
       status: 200,
-      headers: corsHeaders,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err: any) {
     return new Response(
       JSON.stringify({ error: err.message || 'Erro interno ao criar colaborador.' }),
-      { status: 500, headers: corsHeaders },
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   }
 })
