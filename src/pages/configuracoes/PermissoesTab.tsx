@@ -38,10 +38,13 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuth } from '@/hooks/use-auth'
 
 const ACCESS_LEVELS = [
-  { id: 'todos', label: 'Todos os Usuários' },
-  { id: 'proprio', label: 'Apenas seu usuário' },
-  { id: 'equipe', label: 'Sua equipe e você' },
-  { id: 'especificos', label: 'Usuários Específicos' },
+  { id: 'todos', label: 'Todos os usuários - Permite visualizar todos os usuários' },
+  { id: 'proprio', label: 'Apenas seu usuário - Permite acessar registros apenas do seu usuário' },
+  {
+    id: 'equipe',
+    label: 'Sua equipe e você - Permite acessar tudo sobre seu usuário e seus avaliados',
+  },
+  { id: 'especificos', label: 'Usuários específicos - Permite validar os usuários cadastrados' },
 ]
 
 const MODULES = [
@@ -315,7 +318,7 @@ export default function PermissoesTab() {
             <div className="pt-2 border-t space-y-3 animate-in fade-in">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Ação Permitida</Label>
+                  <Label className="text-xs text-muted-foreground">Nível 1 (Ação Permitida)</Label>
                   <select
                     value={formPerms[m.id]?.editar ? 'editar' : 'visualizar'}
                     onChange={(e) =>
@@ -326,13 +329,19 @@ export default function PermissoesTab() {
                     }
                     className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#ea5543]"
                   >
-                    <option value="visualizar">Apenas Visualizar</option>
-                    <option value="editar">Visualizar e Editar</option>
+                    <option value="visualizar">
+                      Visualizar - Apenas visualizar sem edição e criação
+                    </option>
+                    <option value="editar">
+                      Visualizar e editar - Permite visualizar, editar e criar
+                    </option>
                   </select>
                 </div>
                 {m.type === 'level' && (
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Escopo de Dados</Label>
+                    <Label className="text-xs text-muted-foreground">
+                      Nível 2 (Escopo de Dados)
+                    </Label>
                     <select
                       value={formPerms[m.id]?.nivel_acesso || 'equipe'}
                       onChange={(e) =>
