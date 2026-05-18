@@ -54,14 +54,14 @@ const allNavigation = [
     href: '/pdi',
     icon: Target,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
-    features: ['pdi', 'avaliacoes'],
+    features: ['pdi'],
   },
   {
     name: 'PDC',
     href: '/pdc',
     icon: UsersRound,
     roles: ['Admin', 'Gestor', 'RH', 'Colaborador'],
-    features: ['pdc', 'avaliacoes'],
+    features: ['pdc'],
   },
   {
     name: 'Configurações',
