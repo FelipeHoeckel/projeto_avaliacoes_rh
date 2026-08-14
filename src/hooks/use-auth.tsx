@@ -195,9 +195,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const loadSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
+      let session: Session | null = null
+      try {
+        const {
+          data: { session: s },
+        } = await supabase.auth.getSession()
+        session = s
+      } catch (err) {
+        console.warn('getSession lock contention, retrying via getUser:', err)
+        try {
+          // Aguarda um breve momento antes de tentar o fallback
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          const {
+            data: { user: currentUser },
+          } = await supabase.auth.getUser()
+          if (currentUser) {
+            // Recria a sessão via getUser e, se houver token válido, getSession agora deve funcionar
+            const {
+              data: { session: s2 },
+            } = await supabase.auth.getSession()
+            session = s2
+          } else {
+            session = null
+          }
+        } catch (err2) {
+          console.error('Fallback getUser também falhou:', err2)
+          session = null
+        }
+      }
+
       if (mounted) {
         setSession(session)
         setUser(session?.user ?? null)
