@@ -11,8 +11,8 @@ type Modo = 'login' | 'recuperar'
 
 export default function Login() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('adm@dicorpo.com.br')
-  const [password, setPassword] = useState('inovacao2026*')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [modo, setModo] = useState<Modo>('login')
