@@ -282,11 +282,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signIn = async (email: string, password: string) => {
     setLoading(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        setLoading(false)
+      }
+      return { error }
+    } catch (err) {
+      // Falha inesperada (ex.: rede): nunca propaga exceção para a tela de login.
       setLoading(false)
+      return { error: err }
     }
-    return { error }
   }
 
   const signOut = async () => {
