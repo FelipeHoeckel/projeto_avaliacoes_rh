@@ -195,58 +195,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const loadSession = async () => {
-      let session: Session | null = null
+      let current: Session | null = null
       try {
         const {
           data: { session: s },
         } = await supabase.auth.getSession()
-        session = s
+        current = s
       } catch (err) {
-        console.warn('getSession lock contention, retrying via getUser:', err)
+        // Contenção de lock: espera e tenta de novo. Nunca limpa a sessão por causa de erro de lock;
+        // se a segunda tentativa falhar, o onAuthStateChange (INITIAL_SESSION) entrega a sessão.
+        console.warn('getSession lock contention, retrying:', err)
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        if (!mounted) return
         try {
-          // Aguarda um breve momento antes de tentar o fallback
-          await new Promise((resolve) => setTimeout(resolve, 500))
           const {
-            data: { user: currentUser },
-          } = await supabase.auth.getUser()
-          if (currentUser) {
-            // Recria a sessão via getUser e, se houver token válido, getSession agora deve funcionar
-            const {
-              data: { session: s2 },
-            } = await supabase.auth.getSession()
-            session = s2
-          } else {
-            session = null
-          }
+            data: { session: s2 },
+          } = await supabase.auth.getSession()
+          current = s2
         } catch (err2) {
-          console.error('Fallback getUser também falhou:', err2)
-          session = null
+          console.error('Retry do getSession falhou:', err2)
+          return
         }
       }
 
-      if (mounted) {
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          fetchProfileAndPermissions(session.user.id)
-          setupRealtime(session.user.id)
-        } else {
-          setLoading(false)
-        }
-      }
+      if (!mounted) return
+      applySession(current)
     }
 
-    loadSession()
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        setLoading(true)
-        fetchProfileAndPermissions(session.user.id)
-        setupRealtime(session.user.id)
+    // Aplica a sessão ao estado. Chamadas ao Supabase ficam fora do callback de auth.
+    const applySession = (current: Session | null) => {
+      setSession(current)
+      setUser(current?.user ?? null)
+      if (current?.user) {
+        setupRealtime(current.user.id)
+        fetchProfileAndPermissions(current.user.id)
       } else {
         if (realtimeSubscription) {
           supabase.removeChannel(realtimeSubscription)
@@ -256,6 +238,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setPermissions({})
         setPermissionDetails({})
         setLoading(false)
+      }
+    }
+
+    loadSession()
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, current) => {
+      // Estado síncrono apenas; o trabalho com o Supabase (queries/realtime) é adiado
+      // para fora do ciclo de lock do auth, evitando "lock stolen" e travamentos no login.
+      setSession(current)
+      setUser(current?.user ?? null)
+      if (current?.user) {
+        setLoading(true)
+        setTimeout(() => {
+          if (mounted) applySession(current)
+        }, 0)
+      } else {
+        setTimeout(() => {
+          if (mounted) applySession(null)
+        }, 0)
       }
     })
 
