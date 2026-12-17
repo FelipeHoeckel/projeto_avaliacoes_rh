@@ -1,20 +1,20 @@
 {
   "_versions": {
-    "audit-logger": 2,
-    "manage-users": 8,
-    "notify-deadlines": 5,
-    "process-notifications": 4,
-    "manage-history": 7,
-    "trigger-recurrent-evaluations": 13,
-    "create-recurrent-evaluations": 35,
-    "create-experience-evaluations": 22,
-    "create-colaborador-completo": 13,
-    "update-setor-cargo-colaborador": 9,
-    "update-colaborador-completo": 13,
-    "cleanup-database": 2,
-    "delete-colaborador": 2,
-    "get-colaboradores": 1,
-    "recalculate-recurrent-evaluations": 6,
-    "generate-pdf": 11
+    "update-setor-cargo-colaborador": 10,
+    "create-colaborador-completo": 14,
+    "get-colaboradores": 2,
+    "trigger-recurrent-evaluations": 14,
+    "manage-users": 9,
+    "cleanup-database": 3,
+    "audit-logger": 3,
+    "create-experience-evaluations": 23,
+    "create-recurrent-evaluations": 36,
+    "manage-history": 8,
+    "notify-deadlines": 6,
+    "delete-colaborador": 3,
+    "generate-pdf": 12,
+    "recalculate-recurrent-evaluations": 7,
+    "update-colaborador-completo": 14,
+    "process-notifications": 5
   }
 }
